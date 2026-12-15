@@ -40,7 +40,7 @@ const HomeVideoCard = ({ content, embedUrl = HOME_VIDEO_EMBED_URL, href = HOME_V
             </span>
             <span className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 p-4">
               <span className="min-w-0">
-                <span className="block text-[11px] font-semibold tracking-[0.2em] uppercase text-brand">{content.eyebrow}</span>
+                <span className="block text-xs font-semibold text-brand">{content.eyebrow}</span>
                 <span className="block truncate text-base font-bold text-textPrimary">{content.title}</span>
               </span>
               <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-borderStrong bg-surface px-3 py-1.5 text-xs font-semibold text-textPrimary" aria-hidden="true">

@@ -34,7 +34,7 @@ const HomeStats = ({ protocolStats, statsLoading, statsError, fetchStats, lang }
         {tiles.map((tile) => (
           <div key={tile.k} className={`min-w-0 overflow-hidden bg-surface border p-4 rounded-2xl relative ${tile.danger ? 'border-danger/30 col-span-2 md:col-span-1' : 'border-borderSubtle'}`}>
             {tile.danger && <Flame className="absolute -right-2 -bottom-2 w-14 h-14 text-danger/10" strokeWidth={1.8} aria-hidden="true" />}
-            <p className={`text-[10px] font-bold tracking-widest uppercase mb-2 ${tile.danger ? 'text-danger' : 'text-textMuted'}`}>{tile.label}</p>
+            <p className={`text-xs font-semibold mb-2 ${tile.danger ? 'text-danger' : 'text-textMuted'}`}>{tile.label}</p>
             {statsLoading && protocolStats == null ? (
               <div className="h-7 w-20 rounded-md bg-elevated animate-pulse" />
             ) : (
