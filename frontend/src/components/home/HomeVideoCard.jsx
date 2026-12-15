@@ -40,7 +40,7 @@ const HomeVideoCard = ({ content, embedUrl = HOME_VIDEO_EMBED_URL, href = HOME_V
             </span>
             {/* [TR] Tek oynat işareti ortadaki daire; ayrı "Oynat" hapı yok. [EN] The centre disc is the only play cue. */}
             <span className="absolute inset-x-0 bottom-0 min-w-0 p-4">
-              <span className="block text-xs font-semibold text-brand">{content.eyebrow}</span>
+              <span className="block text-xs font-semibold text-textSecondary [:root[data-theme=night]_&]:text-brand">{content.eyebrow}</span>
               <span className="block truncate text-base font-bold text-textPrimary">{content.title}</span>
             </span>
           </button>
@@ -48,7 +48,7 @@ const HomeVideoCard = ({ content, embedUrl = HOME_VIDEO_EMBED_URL, href = HOME_V
       </div>
       <div className="mt-3 flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
         <p className="min-w-0 flex-1 text-xs text-textMuted leading-relaxed">{content.text}</p>
-        <a href={href} target="_blank" rel="noopener noreferrer" className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-brand hover:underline" data-testid="home-video-link">
+        <a href={href} target="_blank" rel="noopener noreferrer" className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-textSecondary [:root[data-theme=night]_&]:text-brand hover:underline" data-testid="home-video-link">
           {content.openLink}<ExternalLink className="h-3 w-3" strokeWidth={2} aria-hidden="true" />
         </a>
       </div>

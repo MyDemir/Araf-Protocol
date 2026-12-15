@@ -50,7 +50,7 @@ const HomeStats = ({ protocolStats, statsLoading, statsError, fetchStats, lang }
       {statsError && (
         <p className="text-center pt-3 text-textMuted text-xs">
           {tr ? 'İstatistik verisi alınamadı.' : 'Failed to load stats.'}
-          <button type="button" onClick={fetchStats} className="ml-2 text-brand font-semibold hover:underline">{tr ? 'Tekrar dene' : 'Retry'}</button>
+          <button type="button" onClick={fetchStats} className="ml-2 text-textSecondary [:root[data-theme=night]_&]:text-brand font-semibold hover:underline">{tr ? 'Tekrar dene' : 'Retry'}</button>
         </p>
       )}
     </div>

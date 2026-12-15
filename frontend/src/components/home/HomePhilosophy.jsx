@@ -9,7 +9,7 @@ const BLEED_TONES = ['bg-textMuted/25', 'bg-warning/50', 'bg-danger/70'];
 const HomePhilosophy = ({ content }) => (
   <section className="mb-10 md:mb-14 min-w-0 overflow-hidden rounded-3xl border border-borderSubtle bg-surface" data-testid="home-philosophy" aria-labelledby="home-philosophy-title">
     <div className="p-6 md:p-10">
-      <p className="text-sm font-semibold text-brand mb-2">{content.eyebrow}</p>
+      <p className="text-sm font-semibold text-textSecondary [:root[data-theme=night]_&]:text-brand mb-2">{content.eyebrow}</p>
       <h2 id="home-philosophy-title" className="text-2xl sm:text-3xl md:text-4xl font-extrabold tracking-tight text-textPrimary text-balance">{content.motto}</h2>
       <p className="mt-1 text-sm md:text-base italic text-textMuted">{content.mottoAlt}</p>
       <p className="mt-4 max-w-2xl text-sm md:text-base text-textSecondary leading-relaxed">{content.lead}</p>
