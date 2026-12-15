@@ -38,14 +38,10 @@ const HomeVideoCard = ({ content, embedUrl = HOME_VIDEO_EMBED_URL, href = HOME_V
             <span className="absolute left-1/2 top-[42%] -translate-x-1/2 -translate-y-1/2 flex h-16 w-16 items-center justify-center rounded-full bg-brand text-black shadow-lg transition group-hover:scale-105" aria-hidden="true">
               <Play className="h-7 w-7 translate-x-0.5" strokeWidth={2} fill="currentColor" />
             </span>
-            <span className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 p-4">
-              <span className="min-w-0">
-                <span className="block text-xs font-semibold text-brand">{content.eyebrow}</span>
-                <span className="block truncate text-base font-bold text-textPrimary">{content.title}</span>
-              </span>
-              <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-borderStrong bg-surface px-3 py-1.5 text-xs font-semibold text-textPrimary" aria-hidden="true">
-                <Play className="h-3.5 w-3.5" strokeWidth={2} />{content.cta}
-              </span>
+            {/* [TR] Tek oynat işareti ortadaki daire; ayrı "Oynat" hapı yok. [EN] The centre disc is the only play cue. */}
+            <span className="absolute inset-x-0 bottom-0 min-w-0 p-4">
+              <span className="block text-xs font-semibold text-brand">{content.eyebrow}</span>
+              <span className="block truncate text-base font-bold text-textPrimary">{content.title}</span>
             </span>
           </button>
         )}

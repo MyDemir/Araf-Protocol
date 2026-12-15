@@ -35,8 +35,7 @@ const TR = {
   video: {
     eyebrow: 'Tanıtım videosu',
     title: 'Araf’ı izleyin',
-    text: 'Protokolün nasıl çalıştığını anlatan kısa tanıtım. Oynat’a basana kadar Vimeo’ya bağlantı kurulmaz.',
-    cta: 'Oynat',
+    text: 'Protokolün nasıl çalıştığını anlatan kısa tanıtım. Videoyu başlatana kadar Vimeo’ya bağlantı kurulmaz.',
     playAria: 'Araf tanıtım videosunu oynat (Vimeo oynatıcısı yüklenir)',
     iframeTitle: 'Araf tanıtım videosu (Vimeo)',
     openLink: 'Vimeo’da aç',
@@ -138,8 +137,7 @@ const EN = {
   video: {
     eyebrow: 'Intro video',
     title: 'Watch Araf',
-    text: 'A short introduction to how the protocol works. Nothing connects to Vimeo until you press Play.',
-    cta: 'Play',
+    text: 'A short introduction to how the protocol works. Nothing connects to Vimeo until you start the video.',
     playAria: 'Play the Araf intro video (loads the Vimeo player)',
     iframeTitle: 'Araf intro video (Vimeo)',
     openLink: 'Open on Vimeo',
