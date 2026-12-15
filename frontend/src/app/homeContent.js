@@ -71,6 +71,7 @@ const TR = {
       { title: 'Dürüstsüzlük pahalı', text: 'Yalan söylemek ya da oyalamak yalan söyleyene de kaybettirir. Uzatmanın kimseye faydası yoktur.' },
     ],
     // ArafEscrow.sol:268 GRACE_PERIOD, :272 USDT_DECAY_START (+48 = 144. saat), :273 MAX_BLEEDING, :1095 burnExpired
+    // burnExpired kalan her şeyi (eriyen kısım dahil) hazineye yollar: ArafEscrow.sol:1105, :1112 (_payout _toTreasury)
     bleedTitle: 'İtirazda eriyen kasa',
     bleedSub: 'Saatler itirazın açılışından itibaren sayılır.',
     bleed: [
@@ -78,7 +79,7 @@ const TR = {
       { from: 48, to: 144, label: '48–144 sa', text: 'İki tarafın teminatı saat saat erir' },
       { from: 144, to: 240, label: '144–240 sa', text: 'Kilitli ana para da erimeye başlar' },
     ],
-    bleedEnd: '240. saat: kalan her şey yakılır (hazineye gider)',
+    bleedEnd: '240. saat: kalan her şey hazineye aktarılır',
   },
   features: {
     eyebrow: 'Özellikler',
@@ -93,7 +94,7 @@ const TR = {
       // ArafEscrow.sol:1133, :1161, :266, :1167-1178 (max(%2 bond, ücret); maker ücreti bond ile sınırlı)
       { key: 'ping', title: 'Ping ve otomatik serbest bırakma', text: 'Satıcı susarsa alıcı uyarır; 24 saat içinde yanıt yoksa kripto alıcıya geçer. Teminatı olan taraf teminatının en az %2’sini kaybeder (Tier 0’da teminat yoktur).' },
       // ArafEscrow.sol:268, :272-273, :292-294, :1095
-      { key: 'bleed', title: 'İtirazda erime ve yakım', text: 'İtirazda 48 saat sonra teminatlar, 144. saatten sonra ana para erir. 240. saatte kalan tutar yakılır.' },
+      { key: 'bleed', title: 'İtirazda erime ve hazineye aktarım', text: 'İtirazda 48 saat sonra teminatlar, 144. saatten sonra ana para erir. 240. saatte kalan tutar hazineye aktarılır.' },
       // ArafEscrow.sol:1039-1052 (LOCKED/PAID/CHALLENGED, iki onay); ArafSettlementLib.sol:154 (paylaşım yalnız CHALLENGED)
       { key: 'settle', title: 'Birlikte iptal, itirazda uzlaşma', text: 'İşlem açıkken (itiraz dahil) taraflar iki onayla birlikte iptal edebilir. İtiraz sürerken paylaşım teklifinde de anlaşabilirler.' },
       // README.md "Tiers"; ArafEscrow.sol:244-254, :256-257, :715, :1461-1472 / :1486-1497 (Tier 0 erken döner)
@@ -180,7 +181,7 @@ const EN = {
       { from: 48, to: 144, label: '48–144 h', text: 'Both bonds decay every hour' },
       { from: 144, to: 240, label: '144–240 h', text: 'The locked principal decays too' },
     ],
-    bleedEnd: 'Hour 240: everything left is burned (sent to the treasury)',
+    bleedEnd: 'Hour 240: everything left goes to the treasury',
   },
   features: {
     eyebrow: 'Features',
@@ -190,7 +191,7 @@ const EN = {
       { key: 'bond', title: 'Bonds on both sides', text: 'Seller and buyer both post a bond. By tier it is 0–8% for the seller and 0–10% for the buyer.' },
       { key: 'window', title: '48-hour payment window', text: 'If the buyer does not report payment within 48 hours the trade can be canceled; if the buyer posted a bond, 2% of it goes to the seller.' },
       { key: 'ping', title: 'Ping and auto-release', text: 'If the seller goes silent the buyer pings; with no reply within 24 hours the crypto goes to the buyer. Each side that posted a bond loses at least 2% of it (Tier 0 has no bond).' },
-      { key: 'bleed', title: 'Decay and burn in disputes', text: 'In a dispute, bonds decay after 48 hours and principal after hour 144. At hour 240 the rest is burned.' },
+      { key: 'bleed', title: 'Dispute decay and treasury transfer', text: 'In a dispute, bonds decay after 48 hours and principal after hour 144. At hour 240 the rest goes to the treasury.' },
       { key: 'settle', title: 'Cancel together, settle a dispute', text: 'While a trade is open (dispute included) the parties can cancel with both approvals. During a dispute they can also agree on a split proposal.' },
       { key: 'tier', title: 'On-chain reputation and tiers', text: 'Five tiers (0–4). Tier 0 has no bond; from Tier 1 to 4 the bond falls (seller 8%→2%, buyer 10%→2%). From Tier 1 up, a clean record (no risk points, at least one successful trade) lowers the rate by 1 percentage point; any risk points raise it by 3.' },
       { key: 'pause', title: 'Pause stops new trades only', text: 'Pause blocks new orders and fills; the exit functions of open trades are not affected by pause.' },
