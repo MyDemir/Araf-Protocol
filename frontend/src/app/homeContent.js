@@ -42,7 +42,6 @@ const TR = {
     openLink: 'Vimeo’da aç',
   },
   about: {
-    eyebrow: 'Proje',
     title: 'Banka havalesiyle stablecoin takası, aracı olmadan.',
     body: [
       'USDT veya USDC’yi banka hesabındaki parayla takas edenler bunu çoğunlukla eşten eşe yapar. Havale zincir dışında gerçekleşir; hiçbir kontrat paranın ulaşıp ulaşmadığını göremez. Bugünkü P2P platformları bunu ekran görüntüsü okuyan bir moderatörle çözer.',
@@ -115,7 +114,7 @@ const TR = {
       { key: 'dispute', title: 'İtiraz', text: 'Hakem yok: teminatlar ve sonra ana para erir. Hızlı uzlaşmak her iki taraf için en ucuz yoldur.' },
     ],
   },
-  faq: { eyebrow: 'Sık sorulanlar', title: 'Merak edilenler' },
+  faq: { title: 'Sık sorulanlar' },
 };
 
 const EN = {
@@ -146,7 +145,6 @@ const EN = {
     openLink: 'Open on Vimeo',
   },
   about: {
-    eyebrow: 'Project',
     title: 'Stablecoin for bank transfers, without a middleman.',
     body: [
       'People who swap USDT or USDC for money in a bank account usually do it peer to peer. The transfer happens off-chain, so no contract can see whether it arrived. Today’s P2P platforms solve this with a moderator who reads screenshots.',
@@ -208,7 +206,7 @@ const EN = {
       { key: 'dispute', title: 'Dispute', text: 'No arbitrator: bonds, then principal, decay. Settling fast is the cheapest path for both sides.' },
     ],
   },
-  faq: { eyebrow: 'FAQ', title: 'Common questions' },
+  faq: { title: 'Common questions' },
 };
 
 export const getHomeContent = (lang) => (lang === 'TR' ? TR : EN);
