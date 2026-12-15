@@ -28,7 +28,7 @@ const HomeVideoCard = ({ content, embedUrl = HOME_VIDEO_EMBED_URL, href = HOME_V
             onClick={() => setPlaying(true)}
             aria-label={content.playAria}
             data-testid="home-video-play"
-            className="group absolute inset-0 block h-full w-full text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand"
+            className="group absolute inset-0 block h-full w-full text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-textSecondary [:root[data-theme=night]_&]:focus-visible:ring-brand"
           >
             {/* [TR] Dekoratif poster: ızgara + saat halkaları. [EN] Decorative poster: grid + clock rings. */}
             <span className="absolute inset-0 opacity-60 [background-image:linear-gradient(var(--color-border-subtle)_1px,transparent_1px),linear-gradient(90deg,var(--color-border-subtle)_1px,transparent_1px)] [background-size:28px_28px]" aria-hidden="true" />
