@@ -21,7 +21,7 @@ const TR = {
     market: 'Pazara git',
     create: '+ Emir oluştur',
     // README.md:21, :289
-    status: 'Testnet yazılımı · harici denetim yapılmadı · gerçek fonla kullanmayın',
+    status: 'Bu yazılım yalnız testnet içindir ve harici denetim yapılmadı; gerçek fonla kullanmayın.',
     clockTitle: 'Kontratın saati',
     clockSub: 'Sorunsuz bir işlemde süreler',
     // ArafEscrow.sol:271 PAYMENT_WINDOW, :1133 GRACE_PERIOD, :1161 pingedAt + 24 hours
@@ -119,7 +119,7 @@ const EN = {
     lead: 'Non-custodial, arbitrator-free P2P USDT/USDC trading. The rules live in the contract.',
     market: 'Open market',
     create: '+ Create order',
-    status: 'Testnet software · not externally audited · do not use real funds',
+    status: 'This is testnet-only software and it is not externally audited; do not use real funds.',
     clockTitle: 'The contract clock',
     clockSub: 'Deadlines in a smooth trade',
     clock: [
