@@ -23,13 +23,14 @@ const TR = {
     // README.md:21, :289
     status: 'Bu yazılım yalnız testnet içindir ve harici denetim yapılmadı; gerçek fonla kullanmayın.',
     clockTitle: 'Kontratın saati',
-    clockSub: 'Sorunsuz bir işlemde süreler',
-    // ArafEscrow.sol:271 PAYMENT_WINDOW, :1133 GRACE_PERIOD, :1161 pingedAt + 24 hours
+    clockSub: 'İtiraz açılmayan bir işlemde süreler',
+    // ArafEscrow.sol:271 PAYMENT_WINDOW (:869 lockedAt'ten), :1133 paidAt + GRACE_PERIOD (ödeme bildiriminden),
+    // :1161 pingedAt + 24 hours (uyarıdan)
     clock: [
       { at: '0 sa', text: 'Satıcının kriptosu ve iki tarafın teminatı kilitlenir' },
       { at: '≤ 48 sa', text: 'Alıcı banka ödemesini yapar ve bildirir' },
-      { at: '+48 sa', text: 'Satıcı sessizse alıcı uyarı (ping) gönderebilir' },
-      { at: '+24 sa', text: 'Yanıt yoksa kripto alıcıya otomatik serbest kalır' },
+      { at: '+48 sa', text: 'Satıcı sessizse alıcı uyarı (ping) gönderebilir', from: 'Ödeme bildiriminden sayılır' },
+      { at: '+24 sa', text: 'Yanıt yoksa kripto alıcıya otomatik serbest kalır', from: 'Uyarıdan sayılır' },
     ],
   },
   video: {
@@ -121,12 +122,12 @@ const EN = {
     create: '+ Create order',
     status: 'This is testnet-only software and it is not externally audited; do not use real funds.',
     clockTitle: 'The contract clock',
-    clockSub: 'Deadlines in a smooth trade',
+    clockSub: 'Deadlines in a trade with no dispute',
     clock: [
       { at: '0 h', text: 'Seller crypto and both bonds are locked' },
       { at: '≤ 48 h', text: 'Buyer sends the bank payment and reports it' },
-      { at: '+48 h', text: 'If the seller is silent, the buyer can ping' },
-      { at: '+24 h', text: 'With no reply, crypto auto-releases to the buyer' },
+      { at: '+48 h', text: 'If the seller is silent, the buyer can ping', from: 'Counted from the payment report' },
+      { at: '+24 h', text: 'With no reply, crypto auto-releases to the buyer', from: 'Counted from the ping' },
     ],
   },
   video: {

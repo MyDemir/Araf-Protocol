@@ -41,7 +41,11 @@ const HomeHero = ({ content, onOpenMarket, onCreateOrder, newTxBlocked }) => (
           <li key={step.at} className="relative flex items-start gap-3 min-w-0">
             <span className="w-11 shrink-0 pt-0.5 text-right text-[11px] font-bold tabular-nums text-textSecondary">{step.at}</span>
             <span className={`relative z-10 mt-1 h-2.5 w-2.5 shrink-0 rounded-full ring-4 ring-surface ${i === content.clock.length - 1 ? 'bg-brand' : 'bg-textMuted'}`} aria-hidden="true" />
-            <span className="min-w-0 text-sm text-textPrimary leading-snug">{step.text}</span>
+            <span className="min-w-0 text-sm text-textPrimary leading-snug">
+              {step.text}
+              {/* [TR] Göreli sürenin neyden sayıldığı (kontrattaki başlangıç anı). [EN] What the relative time counts from. */}
+              {step.from && <span className="mt-0.5 block text-xs text-textMuted">{step.from}</span>}
+            </span>
           </li>
         ))}
       </ol>
