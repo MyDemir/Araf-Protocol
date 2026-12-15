@@ -2,7 +2,8 @@ import { Check } from 'lucide-react';
 import HomeSectionHeader from './HomeSectionHeader';
 import HomeVideoCard from './HomeVideoCard';
 
-// [TR] Proje bilgisi (ne, kimin için) ve yanında tanıtım videosu. Mobilde video metnin altına iner.
+// [TR] Proje bilgisi (ne, kimin için) ve yanında tanıtım videosu. Mobilde video metnin altına iner. Ağ/varlık/hakem
+//      bilgisi hero'da (üst etiket, başlık) zaten var; burada tekrarlanmaz.
 // [EN] Project info (what, who for) with the intro video beside it; on mobile the video stacks below.
 const HomeAbout = ({ about, video }) => (
   <section className="mb-10 md:mb-14 grid min-w-0 grid-cols-1 lg:grid-cols-2 gap-6 lg:gap-10 items-start" data-testid="home-about" aria-labelledby="home-about-title">
@@ -22,14 +23,6 @@ const HomeAbout = ({ about, video }) => (
           </li>
         ))}
       </ul>
-      <dl className="mt-6 grid grid-cols-3 gap-2">
-        {about.facts.map((f) => (
-          <div key={f.k} className="min-w-0 rounded-xl border border-borderSubtle bg-surface px-3 py-2.5">
-            <dt className="text-[10px] font-bold tracking-widest uppercase text-textMuted truncate">{f.k}</dt>
-            <dd className="text-sm font-semibold text-textPrimary break-words">{f.v}</dd>
-          </div>
-        ))}
-      </dl>
     </div>
     <div className="min-w-0">
       <HomeVideoCard content={video} />

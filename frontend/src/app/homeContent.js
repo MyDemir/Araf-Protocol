@@ -52,11 +52,6 @@ const TR = {
       'Fonlarını bir platformun personeline emanet etmek istemeyenler',
       'Kuralları önceden ve açıkça bilmek isteyenler',
     ],
-    facts: [
-      { k: 'Ağ', v: 'Base Sepolia' },
-      { k: 'Varlık', v: 'USDT · USDC' },
-      { k: 'Hakem', v: 'Yok' },
-    ],
   },
   philosophy: {
     eyebrow: 'Felsefe',
@@ -153,11 +148,6 @@ const EN = {
       'People buying or selling stablecoins against bank transfers',
       'People who do not want to trust a platform’s staff with their funds',
       'People who want the rules known up front',
-    ],
-    facts: [
-      { k: 'Network', v: 'Base Sepolia' },
-      { k: 'Assets', v: 'USDT · USDC' },
-      { k: 'Arbitrator', v: 'None' },
     ],
   },
   philosophy: {
