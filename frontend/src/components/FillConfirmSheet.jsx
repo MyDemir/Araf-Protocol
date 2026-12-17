@@ -153,13 +153,13 @@ export default function FillConfirmSheet({ summary, lang = 'EN', txGate = null, 
       panelClassName="sm:max-w-[440px]"
     >
       {summary.conditionsChanged ? (
-        <p role="status" className="mb-3 flex items-start gap-2.5 rounded-2xl border border-warning/40 bg-warning/10 px-3.5 py-2.5 text-xs font-semibold leading-snug text-textPrimary" data-testid="fill-confirm-changed">
+        <p role="status" className="mb-3 flex items-start gap-2.5 rounded-2xl border border-warning/40 bg-warning/10 px-3.5 py-2.5 text-sm font-semibold leading-snug text-textPrimary" data-testid="fill-confirm-changed">
           <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0 text-warning" strokeWidth={2} aria-hidden="true" />
           <span>{t.changed}</span>
         </p>
       ) : null}
       <div className="rounded-2xl border border-borderSubtle bg-elevated px-4 py-3.5">
-        <p className="text-xs font-semibold uppercase tracking-wide text-textMuted">{buying ? t.youBuy : t.youSell}</p>
+        <p className="text-sm font-semibold text-textSecondary">{buying ? t.youBuy : t.youSell}</p>
         <p className="mt-1 break-words text-2xl font-bold leading-tight tabular-nums text-textPrimary" data-testid="fill-confirm-amount">{amount ?? t.unknown}</p>
         <p className="mt-1 text-sm tabular-nums text-textSecondary" data-testid="fill-confirm-fiat">{fiatText ?? t.noRate}</p>
         {rateText && <p className="text-xs tabular-nums text-textMuted" data-testid="fill-confirm-rate">{rateText}</p>}
@@ -199,13 +199,13 @@ export default function FillConfirmSheet({ summary, lang = 'EN', txGate = null, 
         <p className="mt-1.5 text-xs text-textMuted">{buying ? t.totalHintBuy : t.totalHintSell}</p>
       </div>
 
-      <p className="mt-3 flex items-start gap-2.5 rounded-2xl bg-warning/10 px-3.5 py-3 text-xs leading-snug text-textPrimary" data-testid="fill-confirm-warning">
+      <p className="mt-3 flex items-start gap-2.5 rounded-2xl bg-warning/10 px-3.5 py-3 text-sm leading-snug text-textPrimary" data-testid="fill-confirm-warning">
         <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0 text-warning" strokeWidth={2} aria-hidden="true" />
         <span>{buying ? t.warnBuy : t.warnSell}</span>
       </p>
 
       {blocked && txGate?.message ? (
-        <p role="alert" className="mt-3 rounded-2xl border border-danger/40 bg-danger/10 px-3.5 py-2.5 text-xs leading-snug text-textPrimary" data-testid="fill-confirm-gate">
+        <p role="alert" className="mt-3 rounded-2xl border border-danger/40 bg-danger/10 px-3.5 py-2.5 text-sm leading-snug text-textPrimary" data-testid="fill-confirm-gate">
           {txGate.message}
         </p>
       ) : null}
