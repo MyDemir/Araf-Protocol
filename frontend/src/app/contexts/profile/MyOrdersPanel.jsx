@@ -69,7 +69,7 @@ export const MyOrdersPanel = ({
             )}
             {isConfirming && (
               <div className="mt-3 pt-3 border-t border-borderSubtle">
-                <p className="text-xs text-textSecondary mb-2">{isTR ? 'Kalan tutar ve teminat cüzdanınıza iade edilir.' : 'The remaining amount and bond return to your wallet.'}</p>
+                <p className="text-sm text-textSecondary mb-2">{isTR ? 'Kalan tutar ve teminat cüzdanınıza iade edilir.' : 'The remaining amount and bond return to your wallet.'}</p>
                 <div className="flex gap-2">
                   <button type="button" disabled={isContractLoading} onClick={() => handleDeleteOrder(order)} className="flex-1 bg-danger text-white text-xs font-bold py-2 rounded-lg disabled:opacity-50">
                     {isTR ? 'Evet, iptal et' : 'Yes, cancel'}

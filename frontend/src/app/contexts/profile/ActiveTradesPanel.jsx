@@ -40,7 +40,7 @@ export const ActiveTradesPanel = ({
       </div>
       <div className="space-y-2">
         {filteredEscrows.length === 0 && (
-          <p className="text-xs text-textMuted italic border border-borderSubtle rounded-xl p-3 bg-surface">
+          <p className="text-sm text-textMuted italic border border-borderSubtle rounded-xl p-3 bg-surface">
             {lang === 'TR' ? 'Bu durumda aktif işlem yok.' : 'No active trades in this state.'}
           </p>
         )}
