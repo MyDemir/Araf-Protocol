@@ -79,7 +79,7 @@ function TermsModal({ lang = 'EN', onAcceptTerms, onDeclineTerms }) {
         </div>
 
         <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-5 sm:px-6 py-4 space-y-4">
-          <div className="rounded-xl border border-warning/40 bg-warning/10 p-3 text-xs text-textPrimary flex items-start gap-2">
+          <div className="rounded-xl border border-warning/40 bg-warning/10 p-3 text-sm text-textPrimary flex items-start gap-2">
             <TriangleAlert className="w-4 h-4 text-warning shrink-0 mt-0.5" strokeWidth={1.8} aria-hidden="true" />
             <span>{isTR
               ? 'Araf emanet tutmayan bir yazılımdır. Fonlarınız akıllı kontratta kilitlenir; sonuçları yalnız kontrat belirler ve kimse geri alamaz.'
@@ -92,7 +92,7 @@ function TermsModal({ lang = 'EN', onAcceptTerms, onDeclineTerms }) {
                   {sec.title}
                   <ChevronRight className="w-4 h-4 text-textMuted shrink-0 transition group-open:rotate-90" strokeWidth={1.8} aria-hidden="true" />
                 </summary>
-                <div className="pb-3 space-y-2 text-xs text-textSecondary leading-relaxed">
+                <div className="pb-3 space-y-2 text-sm text-textSecondary leading-relaxed">
                   {sec.body.map((p) => <p key={p}>{p}</p>)}
                 </div>
               </details>
@@ -101,7 +101,7 @@ function TermsModal({ lang = 'EN', onAcceptTerms, onDeclineTerms }) {
             <fieldset className="space-y-2.5 rounded-xl border border-borderStrong bg-elevated p-3" data-testid="terms-acknowledgements">
               <legend className="px-1 text-xs font-bold text-textPrimary">{isTR ? 'Zorunlu beyanlar' : 'Required acknowledgements'}</legend>
               {acks.map((a) => (
-                <label key={a.key} className="flex items-start gap-2.5 text-xs text-textPrimary cursor-pointer">
+                <label key={a.key} className="flex items-start gap-2.5 text-sm text-textPrimary cursor-pointer">
                   <input type="checkbox" className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--color-brand)]" checked={Boolean(checked[a.key])} onChange={(e) => setChecked((c) => ({ ...c, [a.key]: e.target.checked }))} />
                   <span>{a.text}</span>
                 </label>
@@ -293,7 +293,7 @@ export const buildAppModals = (ctx) => {
               <div className="grid grid-cols-4 gap-1.5 mb-3" role="radiogroup" aria-label={lang === 'TR' ? 'Kategori' : 'Category'}>
                 {categories.map((c) => (
                   <button key={c.v} type="button" role="radio" aria-checked={feedbackCategory === c.v} onClick={() => { setFeedbackCategory(c.v); setFeedbackError(''); }}
-                    className={`py-2 rounded-lg text-xs font-semibold border transition ${feedbackCategory === c.v ? 'bg-brand/10 text-brand border-brand/50' : 'bg-elevated text-textSecondary border-borderSubtle hover:text-textPrimary'}`}>
+                    className={`py-2 rounded-lg text-xs font-semibold border transition ${feedbackCategory === c.v ? 'bg-brand/10 text-textPrimary [:root[data-theme=night]_&]:text-brand border-brand/50' : 'bg-elevated text-textSecondary border-borderSubtle hover:text-textPrimary'}`}>
                     {lang === 'TR' ? c.tr : c.en}
                   </button>
                 ))}
@@ -386,7 +386,7 @@ export const buildAppModals = (ctx) => {
                   </button>
                 ))}
               </div>
-              <p className="mt-1.5 text-xs text-textMuted">{makerSide === 'SELL_CRYPTO'
+              <p className="mt-1.5 text-sm text-textMuted">{makerSide === 'SELL_CRYPTO'
                 ? (tr ? 'Kripto + satıcı teminatı şimdi kilitlenir; alıcı size fiat öder.' : 'Crypto + maker bond lock now; the buyer pays you fiat.')
                 : (tr ? 'Şimdi yalnız alıcı teminatı kilitlenir; kripto satıcıdan gelir, fiatı siz ödersiniz.' : 'Only your taker bond locks now; the seller brings the crypto and you pay fiat.')}</p>
             </div>

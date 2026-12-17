@@ -88,7 +88,7 @@ export default function SettlementPreviewModal({
     <div className="flex items-start justify-between gap-3 py-2">
       <span className="text-textSecondary">
         {label}
-        {you && <span className="ml-1.5 text-[10px] font-bold px-1.5 py-0.5 rounded bg-brand/15 text-brand align-middle">{isTR ? 'SİZ' : 'YOU'}</span>}
+        {you && <span className="ml-1.5 text-[10px] font-bold px-1.5 py-0.5 rounded bg-brand/15 text-textPrimary [:root[data-theme=night]_&]:text-brand align-middle">{isTR ? 'Siz' : 'You'}</span>}
         {sub && <span className="block text-[11px] text-textMuted">{sub}</span>}
       </span>
       <span className={`text-right tabular-nums ${strong ? 'font-bold text-textPrimary' : 'text-textSecondary'}`}>{value}</span>
@@ -101,7 +101,7 @@ export default function SettlementPreviewModal({
         <h3 id="settlement-preview-title" className="text-lg font-bold text-textPrimary">
           {isTR ? 'Uzlaşma önizlemesi' : 'Settlement preview'}
         </h3>
-        <p className="text-xs text-textMuted mt-1 mb-4">
+        <p className="text-sm text-textMuted mt-1 mb-4">
           {isTR
             ? 'Şu anki zincir tutarlarıyla hesaplandı. Kesin sonucu kabul anındaki kontrat hesabı belirler.'
             : 'Calculated from current on-chain amounts. The contract computes the final result at acceptance.'}
@@ -131,22 +131,22 @@ export default function SettlementPreviewModal({
         </div>
 
         {decayed != null && normalizeRawBigInt(decayed) > 0n && (
-          <p className="mt-2 text-[11px] text-warning" data-testid="settlement-decay-note">
+          <p className="mt-2 text-sm text-warning" data-testid="settlement-decay-note">
             {isTR
               ? 'Erime sürüyor: kabul işlemi onaylandığında tutarlar bu önizlemeden biraz düşük olabilir; oran aynı kalır.'
               : 'Decay is ongoing: amounts at confirmation can be slightly lower than this preview; the split stays the same.'}
           </p>
         )}
 
-        <p className="mt-3 text-xs text-textSecondary">
+        <p className="mt-3 text-sm text-textSecondary">
           {isTR
             ? 'Araf bu oranı sizin yerinize belirlemez. Karşı taraf kabul ederse işlem bu oranla zincirde kapanır.'
             : 'Araf does not pick this split for you. If the counterparty accepts, the trade closes on-chain with it.'}
         </p>
 
-        {notice && <p className="mt-3 text-xs text-warning bg-warning/10 border border-warning/40 rounded-lg p-2" role="status" data-testid="settlement-review-notice">{notice}</p>}
+        {notice && <p className="mt-3 text-sm text-warning bg-warning/10 border border-warning/40 rounded-lg p-2" role="status" data-testid="settlement-review-notice">{notice}</p>}
 
-        {error && <p className="mt-3 text-xs text-danger bg-danger/10 border border-danger/40 rounded-lg p-2" role="alert">{error}</p>}
+        {error && <p className="mt-3 text-sm text-danger bg-danger/10 border border-danger/40 rounded-lg p-2" role="alert">{error}</p>}
 
         <div className="mt-5 flex flex-col-reverse sm:flex-row gap-2">
           <button

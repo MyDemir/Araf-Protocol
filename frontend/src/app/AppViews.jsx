@@ -615,7 +615,7 @@ export const buildAppViews = (ctx) => {
               const notes = (
                 <>
                   {needsOwnProfile && (
-                    <button type="button" data-testid="fill-needs-profile" onClick={() => openProfilePage?.('account')} className={`${noteCls} block text-brand underline`}>
+                    <button type="button" data-testid="fill-needs-profile" onClick={() => openProfilePage?.('account')} className={`${noteCls} block text-textSecondary [:root[data-theme=night]_&]:text-brand underline`}>
                       {profileRequiredMessage(lang)}
                     </button>
                   )}
@@ -864,12 +864,12 @@ export const buildAppViews = (ctx) => {
         <div className={`border rounded-2xl p-4 md:p-6 shadow-xl transition-colors duration-700 ${isChallenged ? 'bg-surface border-danger/40' : 'bg-surface border-borderSubtle'}`}>
           <div className="flex items-start justify-between gap-3 mb-4 border-b border-borderSubtle pb-4" data-testid="trade-room-header">
             <div className="min-w-0">
-              <p className="text-textMuted text-[11px] tracking-widest mb-1">{lang === 'TR' ? 'İŞLEM' : 'TRADE'} #{activeTrade?.onchainId ?? '—'}</p>
+              <p className="text-textMuted text-xs font-semibold mb-1">{lang === 'TR' ? 'İşlem' : 'Trade'} #{activeTrade?.onchainId ?? '—'}</p>
               <h2 className="text-2xl font-bold text-textPrimary leading-tight">{fmt(rawCryptoAmt)} {asset}</h2>
               {fiatTotal && <p className="text-sm font-medium text-textMuted">≈ {fiatTotal}</p>}
             </div>
             <div className="shrink-0 text-right">
-              <span className={`inline-block text-xs px-3 py-1 rounded-full border ${isChallenged || roomState === 'BURNED' ? 'bg-danger/10 text-danger border-danger/40' : roomState === 'CANCELED' ? 'bg-elevated text-textMuted border-borderSubtle' : 'bg-brand/10 text-brand border-brand/40'}`}>{getStateLabel(roomState, lang)}</span>
+              <span className={`inline-block text-xs px-3 py-1 rounded-full border ${isChallenged || roomState === 'BURNED' ? 'bg-danger/10 text-danger border-danger/40' : roomState === 'CANCELED' ? 'bg-elevated text-textMuted border-borderSubtle' : 'bg-brand/10 text-textSecondary [:root[data-theme=night]_&]:text-brand border-brand/40'}`}>{getStateLabel(roomState, lang)}</span>
               <p className="mt-1.5 text-[11px] text-textMuted">{lang === 'TR' ? 'Karşı taraf' : 'Counterparty'}</p>
               <p className="text-xs text-textPrimary font-mono">{counterpartyDisplay}</p>
             </div>
@@ -948,7 +948,7 @@ export const buildAppViews = (ctx) => {
                   <p className="text-[11px] font-mono text-textMuted text-center">{feeBreakdownText}</p>
                   <label className="flex items-start gap-2 p-3 bg-elevated border border-borderSubtle rounded-lg cursor-pointer text-left">
                     <input type="checkbox" checked={chargebackAccepted} onChange={(e) => handleChargebackAck(e.target.checked)} className="mt-0.5 w-4 h-4 accent-emerald-500" />
-                    <span className="text-xs text-textSecondary">{lang === 'TR' ? 'Parayı hesabımda gördüm, gönderen adını kendim kontrol ettim. Ters ibraz riskini anlıyorum.' : 'I see the funds in my account and checked the sender name myself. I understand the chargeback risk.'}</span>
+                    <span className="text-sm text-textSecondary">{lang === 'TR' ? 'Parayı hesabımda gördüm, gönderen adını kendim kontrol ettim. Ters ibraz riskini anlıyorum.' : 'I see the funds in my account and checked the sender name myself. I understand the chargeback risk.'}</span>
                   </label>
                 </>
               );
@@ -973,14 +973,14 @@ export const buildAppViews = (ctx) => {
                   <div className="rounded-lg border border-warning/40 bg-warning/10 p-3">
                     <p className="text-xs text-textMuted">{lang === 'TR' ? 'Gönderen adı bu olmalı' : 'Sender name must be'}</p>
                     <p className="font-bold text-textPrimary">{takerName || (lang === 'TR' ? 'Yükleniyor…' : 'Loading…')}</p>
-                    <p className="mt-1 text-[11px] text-textMuted">{lang === 'TR' ? 'Eşleşmiyorsa onaylamayın; parayı iade edip iptal edin.' : 'If it does not match, do not release; refund and cancel.'}</p>
+                    <p className="mt-1 text-sm text-textSecondary">{lang === 'TR' ? 'Eşleşmiyorsa onaylamayın; parayı iade edip iptal edin.' : 'If it does not match, do not release; refund and cancel.'}</p>
                   </div>
                   {roomState === 'PAID' && (
                     <>
                       <p className="text-[11px] font-mono text-textMuted text-center">{feeBreakdownText}</p>
                       <label className="flex items-start gap-2 p-3 bg-elevated border border-borderSubtle rounded-lg cursor-pointer text-left">
                         <input type="checkbox" checked={chargebackAccepted} onChange={(e) => handleChargebackAck(e.target.checked)} className="mt-0.5 w-4 h-4 accent-emerald-500" />
-                        <span className="text-xs text-textSecondary">{lang === 'TR' ? 'Parayı hesabımda gördüm, gönderen adı eşleşiyor. Ters ibraz riskini anlıyorum.' : 'I see the funds in my account and the sender name matches. I understand the chargeback risk.'}</span>
+                        <span className="text-sm text-textSecondary">{lang === 'TR' ? 'Parayı hesabımda gördüm, gönderen adı eşleşiyor. Ters ibraz riskini anlıyorum.' : 'I see the funds in my account and the sender name matches. I understand the chargeback risk.'}</span>
                       </label>
                     </>
                   )}

@@ -38,7 +38,7 @@ export const TimerStack = ({ timerCards = [], lang = 'EN' }) => {
   if (!Array.isArray(timerCards) || timerCards.length === 0) return null;
   return (
     <div className="mb-4 text-sm text-textSecondary" data-testid="trade-timer-summaries">
-      <p className="text-textMuted font-bold uppercase tracking-wide text-[11px] mb-1">{t(lang, 'Süreler', 'Timers')}</p>
+      <p className="text-textSecondary font-semibold text-sm mb-1">{t(lang, 'Süreler', 'Timers')}</p>
       <ul className="divide-y divide-borderSubtle">
         {timerCards.map((timer) => (
           <li key={timer.key} className="flex items-center justify-between gap-3 py-2">

@@ -119,7 +119,7 @@ const decisionCopy = {
       nowLabel: { TR: 'Şimdi', EN: 'Now' },
       nowDescription: { TR: 'Mevcut settlement kartındaki taraf aksiyonlarını takip edin. Kontrat ve taraf imzaları otoritedir.', EN: 'Follow party actions in the existing settlement card. The contract and party signatures remain authoritative.' },
       nextLabel: { TR: 'Süre / risk devam ederse', EN: 'If time or risk continues' },
-      nextDescription: { TR: 'Uzlaşma olmazsa süre dolumu ve yakım bilgileri mevcut panellerde kalır; Araf hakemlik yapmaz.', EN: 'If settlement does not happen, expiry and burn information remains in the existing panels; Araf does not arbitrate.' },
+      nextDescription: { TR: 'Uzlaşma olmazsa süre dolumu ve hazineye aktarım bilgileri mevcut panellerde kalır; Araf hakemlik yapmaz.', EN: 'If settlement does not happen, expiry and treasury transfer information remains in the existing panels; Araf does not arbitrate.' },
     },
     taker: {
       headline: { TR: 'İtiraz süreci başladı', EN: 'Challenge phase is active' },
@@ -127,7 +127,7 @@ const decisionCopy = {
       nowLabel: { TR: 'Şimdi', EN: 'Now' },
       nowDescription: { TR: 'Mevcut settlement kartındaki taraf aksiyonlarını takip edin. Kontrat ve taraf imzaları otoritedir.', EN: 'Follow party actions in the existing settlement card. The contract and party signatures remain authoritative.' },
       nextLabel: { TR: 'Süre / risk devam ederse', EN: 'If time or risk continues' },
-      nextDescription: { TR: 'Uzlaşma olmazsa süre dolumu ve yakım bilgileri mevcut panellerde kalır; Araf hakemlik yapmaz.', EN: 'If settlement does not happen, expiry and burn information remains in the existing panels; Araf does not arbitrate.' },
+      nextDescription: { TR: 'Uzlaşma olmazsa süre dolumu ve hazineye aktarım bilgileri mevcut panellerde kalır; Araf hakemlik yapmaz.', EN: 'If settlement does not happen, expiry and treasury transfer information remains in the existing panels; Araf does not arbitrate.' },
     },
   },
 };
@@ -283,8 +283,8 @@ export function buildTradeDecisionModel({
         'Releasing abandons your challenge: the trade closes as a disputed release and is recorded in your reputation. A confirmation step opens before anything is sent.'))
       : chainFallback
         ? action('waiting', 'chain_fallback_exits', t(lang, 'Uzlaşma teklifleri şu an gösterilemiyor', 'Settlement offers cannot be shown right now'), t(lang,
-          'Sunucuya ulaşılamıyor. Kontrattaki çıkışlar açık: karşılıklı iptal teklif edebilirsiniz; satıcı her an serbest bırakabilir; 240 saatlik süre dolunca yakım herkes tarafından tetiklenebilir.',
-          'The server is unreachable. Contract exits remain open: you can propose a mutual cancel; the maker can release at any time; after 240 hours anyone can trigger the burn.'))
+          'Sunucuya ulaşılamıyor. Kontrattaki çıkışlar açık: karşılıklı iptal teklif edebilirsiniz; satıcı her an serbest bırakabilir; 240 saatlik süre dolunca kalanın hazineye aktarımını herkes tetikleyebilir.',
+          'The server is unreachable. Contract exits remain open: you can propose a mutual cancel; the maker can release at any time; after 240 hours anyone can send the rest to the treasury.'))
         : action('settlement', 'settlement_guidance', t(lang, 'Uzlaşma teklifi', 'Settlement offer'), t(lang, 'Aşağıdaki uzlaşma kartından teklif verin veya yanıtlayın.', 'Propose or answer in the settlement card below.'));
   }
 
@@ -312,7 +312,7 @@ export function buildTradeDecisionModel({
   }
 
   if (normalizedState === 'CHALLENGED' && canBurnExpired) {
-    secondaryActions.push(action('contract', 'burn_expired', t(lang, 'Süre Aşımı Yakımı', 'Burn Expired Trade'), t(lang, '10 günlük süre dolduysa mevcut süre aşımı yakımı akışı kullanılabilir.', 'If the 10-day deadline has passed, the existing burn flow can be used.')));
+    secondaryActions.push(action('contract', 'burn_expired', t(lang, 'Süresi doldu: hazineye aktar', 'Expired: send to treasury'), t(lang, '10 günlük süre dolduysa kalan her şeyi hazineye aktarabilirsiniz.', 'If the 10-day deadline has passed, you can send everything left to the treasury.')));
   }
 
   if (TERMINAL_TRADE_STATES.includes(normalizedState)) {

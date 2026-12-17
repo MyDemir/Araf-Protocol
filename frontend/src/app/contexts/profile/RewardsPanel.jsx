@@ -175,7 +175,7 @@ export const RewardsPanel = ({ lang = 'EN', address, showToast, tokenDecimalsMap
         <div className="flex items-start justify-between gap-3">
           <div>
             <h3 className="text-sm font-bold text-textPrimary flex items-center gap-2"><Gift className="w-4 h-4 text-brand" strokeWidth={1.8} aria-hidden="true" />{tx(lang, 'Barış ödülleri (airdrop)', 'Proof of Peace rewards (airdrop)')}</h3>
-            <p className="text-xs text-textMuted mt-1 max-w-xl">
+            <p className="text-sm text-textMuted mt-1 max-w-xl">
               {tx(lang,
                 'Tier 1+ emirlerden doğan ve temiz kapanan işlemler ağırlık kazandırır; havuz, dönemin toplam ağırlığına göre paylaştırılır. Sponsorlar alıcı, ağırlık veya çarpan seçemez.',
                 'Cleanly closed trades from Tier 1+ orders earn weight; each epoch pool is split by total weight. Sponsors cannot select recipients, weights, outcomes, multipliers, or claim lists.')}
@@ -197,7 +197,7 @@ export const RewardsPanel = ({ lang = 'EN', address, showToast, tokenDecimalsMap
               { k: 'current', label: tx(lang, `Bu dönem payın ${fmtPct(summary.currentShareBps, lang)}`, `This epoch share ${fmtPct(summary.currentShareBps, lang)}`), value: sumLine('currentEstimate'), tone: 'text-info', hint: tx(lang, 'Tahmini; dönem bitince kesinleşir', 'Estimate; final after the epoch ends') },
             ].map((tile) => (
               <div key={tile.k} className="bg-elevated border border-borderSubtle rounded-lg px-3 py-2.5">
-                <p className="text-[10px] uppercase tracking-wider text-textMuted">{tile.label}</p>
+                <p className="text-[11px] font-semibold text-textMuted">{tile.label}</p>
                 {state.status === 'loading' ? <div className="h-6 w-28 mt-1 rounded bg-surface animate-pulse" /> : <p className={`text-base font-bold tabular-nums ${tile.tone}`}>{tile.value}</p>}
                 {tile.hint && <p className="text-[11px] text-textMuted">{tile.hint}</p>}
               </div>
@@ -228,7 +228,7 @@ export const RewardsPanel = ({ lang = 'EN', address, showToast, tokenDecimalsMap
             ))}
           </div>
           {current.userWeight === 0n && (
-            <p className="mt-2 text-xs text-textMuted">{tx(lang, 'Bu dönem henüz ağırlığın yok. Tier 1+ emirlerden temiz kapanan işlemler pay kazandırır.', 'No weight yet this epoch. Clean trades from Tier 1+ orders earn a share.')}</p>
+            <p className="mt-2 text-sm text-textMuted">{tx(lang, 'Bu dönem henüz ağırlığın yok. Tier 1+ emirlerden temiz kapanan işlemler pay kazandırır.', 'No weight yet this epoch. Clean trades from Tier 1+ orders earn a share.')}</p>
           )}
         </section>
       )}
@@ -236,7 +236,7 @@ export const RewardsPanel = ({ lang = 'EN', address, showToast, tokenDecimalsMap
       {state.timing && claimableRows.length > 0 && (
         <section className="bg-surface border border-success/40 rounded-xl p-4" data-testid="rewards-claimable">
           <h3 className="text-sm font-bold text-textPrimary">{tx(lang, 'Talep edilebilir ödüllerin', 'Rewards ready to claim')}</h3>
-          <p className="text-xs text-textMuted mt-0.5 mb-2">
+          <p className="text-sm text-textMuted mt-0.5 mb-2">
             {tx(lang,
               `Kontrat, biten dönemin ödülünü ${durDays(state.timing.claimDelay, lang)} sonra açar ve ${durDays(state.timing.claimWindow, lang)} talep edilebilir tutar. Süresi dolan pay sonraki döneme devredilir.`,
               `The contract opens a finished epoch's reward after ${durDays(state.timing.claimDelay, lang)} and keeps it claimable for ${durDays(state.timing.claimWindow, lang)}. Expired shares roll into a later epoch.`)}
@@ -271,7 +271,7 @@ export const RewardsPanel = ({ lang = 'EN', address, showToast, tokenDecimalsMap
             <h3 className="text-sm font-bold text-textPrimary">{tx(lang, 'Kesinleşen dönem', 'Epoch being finalized')}</h3>
             <span className="text-xs text-textMuted whitespace-nowrap">{tx(lang, 'Talep', 'Claims')} {fmtDateTime(recordingRows[0].claimOpenAt, lang)}</span>
           </div>
-          <p className="text-xs text-textMuted mt-0.5">{tx(lang, 'Dönem bitti; kalan işlem sonuçları kaydediliyor. Tutar talep açılınca kesinleşir.', 'The epoch has ended; remaining outcomes are being recorded. The amount is final when claims open.')}</p>
+          <p className="text-sm text-textMuted mt-0.5">{tx(lang, 'Dönem bitti; kalan işlem sonuçları kaydediliyor. Tutar talep açılınca kesinleşir.', 'The epoch has ended; remaining outcomes are being recorded. The amount is final when claims open.')}</p>
           <div className="mt-2 divide-y divide-borderSubtle text-sm">
             {recordingRows.map((r) => (
               <div key={`${r.epoch}-${r.symbol}`} className="flex items-center justify-between py-2">

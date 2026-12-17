@@ -21,7 +21,7 @@ describe('SettlementPreviewModal', () => {
     expect(screen.getByText('199.80 USDT')).toBeInTheDocument();
     expect(screen.getByText('500 USDT')).toBeInTheDocument();
     expect(screen.getByText('12 USDT')).toBeInTheDocument();
-    expect(screen.getByText('YOU')).toBeInTheDocument();
+    expect(screen.getByText('You')).toBeInTheDocument();
     expect(screen.queryByText('makerShareBps')).not.toBeInTheDocument();
     expect(screen.getByTestId('settlement-decay-note')).toBeInTheDocument();
   });

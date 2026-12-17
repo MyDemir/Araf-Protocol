@@ -80,7 +80,7 @@ export default function MarketOrderCard({ order, lang = 'TR', cta, notes = null,
             <span className="sr-only">{tr ? 'Özet' : 'Summary'}</span>
           </summary>
           <div className="absolute right-0 top-full z-30 mt-2 w-[min(18rem,calc(100vw_-_3rem))] rounded-xl border border-borderSubtle bg-surface p-3 text-left shadow-xl">
-            <p className="mb-1 text-[10px] tracking-widest text-textMuted">{tr ? 'İŞLEM SAHİBİ ÖZETİ' : 'ORDER OWNER SUMMARY'}</p>
+            <p className="mb-1 text-xs font-semibold text-textSecondary">{tr ? 'İşlem sahibi özeti' : 'Order owner summary'}</p>
             <p className="mb-2 text-[11px] text-textMuted">{order.ownerSideHint || (tr ? 'Emir sahibi taraf bilgisi' : 'Order owner side context')}</p>
             <div className="mb-2 flex flex-wrap gap-1.5">
               <span className={badgeCls}>{sideLabel}</span>
@@ -92,7 +92,7 @@ export default function MarketOrderCard({ order, lang = 'TR', cta, notes = null,
               <div><p className="text-[10px] text-textMuted">{tr ? 'Toplam işlem' : 'Total trades'}</p><p className="font-mono text-textPrimary">{hasTrades ? trades : '—'}</p></div>
             </div>
             <div className="mt-2 flex items-center justify-between gap-2">
-              <p className="text-[10px] text-textMuted">{tr ? 'Güven Görünürlüğü' : 'Trust Visibility'}</p>
+              <p className="text-[10px] text-textMuted">{tr ? 'Güven görünürlüğü' : 'Trust visibility'}</p>
               <span className={`rounded border px-2 py-0.5 text-[10px] ${order?.trustSummary?.chipClass || 'border-borderSubtle bg-elevated text-textMuted'}`}>
                 {order?.trustSummary?.band ? `${order.trustSummary.band} · ${order.trustSummary.label}` : (order?.trustSummary?.label || (tr ? 'Sinyal yok' : 'Signal unavailable'))}
               </span>
@@ -118,11 +118,11 @@ export default function MarketOrderCard({ order, lang = 'TR', cta, notes = null,
 
       <dl className="mt-3 grid grid-cols-2 gap-3 rounded-xl bg-elevated/70 px-3 py-2">
         <div className="min-w-0">
-          <dt className="text-[10px] font-semibold uppercase tracking-wider text-textMuted">{tr ? 'Miktar' : 'Available'}</dt>
+          <dt className="text-[11px] font-semibold text-textMuted">{tr ? 'Miktar' : 'Available'}</dt>
           <dd className="truncate text-[15px] font-bold tabular-nums text-textPrimary">{fmt(remaining)} <span className="text-xs font-semibold text-textSecondary">{order.crypto}</span></dd>
         </div>
         <div className="min-w-0">
-          <dt className="text-[10px] font-semibold uppercase tracking-wider text-textMuted">Limit</dt>
+          <dt className="text-[11px] font-semibold text-textMuted">Limit</dt>
           <dd className="truncate text-[13px] font-semibold tabular-nums leading-[22px] text-textSecondary">
             {Number.isFinite(remaining) && remaining > 0 && minFill !== remaining ? `${fmt(minFill)} – ${fmt(remaining)}` : fmt(minFill)} {order.crypto}
           </dd>
