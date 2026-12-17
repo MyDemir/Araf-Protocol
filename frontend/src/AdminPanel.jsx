@@ -610,7 +610,7 @@ function AdminPanel({ lang, authenticatedFetch, isAuthenticated, authChecked, sh
                     ['mutualCancelCount', 'Karşılıklı iptal', 'Mutual cancel', 'text-textPrimary'],
                     ['paymentWindowExpiredCount', 'Ödeme süresi doldu (48s)', 'Payment window expired (48h)', 'text-warning'],
                     ['disputedResolutionCount', 'İtirazlı onay', 'Disputed release', 'text-warning'],
-                    ['burnedCount', 'Yakıldı', 'Burned', 'text-danger'],
+                    ['burnedCount', 'Hazineye aktarıldı', 'Sent to treasury', 'text-danger'],
                     ['unknownResolvedCount', 'Bilinmeyen', 'Unknown', 'text-textMuted'],
                   ];
                   const total = rows.reduce((acc, [k]) => acc + Number(ra[k] || 0), 0);

@@ -272,7 +272,7 @@ export const ReputationPanel = ({
     { k: 'disputedResolved', label: tx(lang, 'İtirazla çözülen', 'Resolved after dispute') },
     { k: 'disputeWin', label: tx(lang, 'İtiraz kazanılan', 'Disputes won') },
     { k: 'disputeLoss', label: tx(lang, 'İtiraz kaybedilen', 'Disputes lost') },
-    { k: 'burn', label: tx(lang, 'Yakılan', 'Burned') },
+    { k: 'burn', label: tx(lang, 'Hazineye aktarılan', 'Sent to treasury') },
   ];
 
   return (
