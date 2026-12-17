@@ -117,7 +117,7 @@ export const OperationTradeCard = ({ escrow, lang = 'EN', onGoToRoom }) => {
   return (
     <div className="bg-surface border border-borderSubtle rounded-xl p-3" data-testid="operation-trade-card">
       <div className="flex items-center justify-between mb-2 gap-2">
-        <span className="font-mono text-emerald-400 text-sm truncate">{model.displayId}</span>
+        <span className="font-mono text-textSecondary [:root[data-theme=night]_&]:text-emerald-400 text-sm truncate">{model.displayId}</span>
         <span className="text-xs border border-borderStrong rounded px-2 py-0.5 text-textSecondary shrink-0">{model.roleLabel}</span>
       </div>
       <dl className="grid grid-cols-1 gap-1 text-xs text-textSecondary mb-2">
