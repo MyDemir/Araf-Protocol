@@ -615,7 +615,7 @@ export const buildAppViews = (ctx) => {
               const notes = (
                 <>
                   {needsOwnProfile && (
-                    <button type="button" data-testid="fill-needs-profile" onClick={() => openProfilePage?.('account')} className={`${noteCls} block text-brand underline`}>
+                    <button type="button" data-testid="fill-needs-profile" onClick={() => openProfilePage?.('account')} className={`${noteCls} block text-textSecondary [:root[data-theme=night]_&]:text-brand underline`}>
                       {profileRequiredMessage(lang)}
                     </button>
                   )}

@@ -231,7 +231,7 @@ describe('AppViews market side-aware rendering', () => {
     expect(screen.getAllByText('Buy Order').length).toBeGreaterThan(0);
     expect(screen.getByRole('button', { name: 'Buy' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Sell' })).toBeInTheDocument();
-    expect(screen.getAllByText('ORDER OWNER SUMMARY').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Order owner summary').length).toBeGreaterThan(0);
     expect(screen.getByText('Order owner is selling crypto')).toBeInTheDocument();
     expect(screen.getByText('Order owner is buying crypto')).toBeInTheDocument();
     expect(screen.getAllByText(/Trust Visibility|Güven Görünürlüğü/i).length).toBeGreaterThan(0);
