@@ -190,7 +190,7 @@ export function mapResolutionTypeLabel(resolutionType, lang = "EN") {
       TR: "Karşılıklı iptal ile kapandı",
     },
     BURNED: {
-      EN: "Closed by treasury transfer",
+      EN: "Closed by burn",
       TR: "Hazineye aktarımla kapandı",
     },
     DISPUTED_RESOLUTION: {
