@@ -5,7 +5,7 @@
 // [EN] Araf Terms of Use, grounded in the protocol's actual behaviour. Version must match the backend;
 //      acceptance is part of the signed SIWE statement. Not legal advice; have counsel review before use.
 
-export const TERMS_VERSION = '2026-10-01';
+export const TERMS_VERSION = '2026-12-18';
 
 // [TR] Cüzdanın imzaladığı beyan. Backend bu cümleyi ve sürümü doğrular; değiştirirken backend regex'ini güncelleyin.
 // [EN] Clause signed by the wallet; the backend parses it, keep it in sync with backend/scripts/config/terms.js.
