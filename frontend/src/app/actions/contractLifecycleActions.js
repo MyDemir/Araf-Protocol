@@ -900,13 +900,13 @@ export const buildTradeRoomActions = ({
     if (isContractLoading || !requireActiveOnchainId()) return;
     try {
       setIsContractLoading(true);
-      showToast(lang === 'TR' ? 'Yakma işlemi gönderiliyor... Cüzdanınızdan onaylayın.' : 'Burn transaction sent... Confirm in wallet.', 'info');
+      showToast(lang === 'TR' ? 'Hazineye aktarım işlemi gönderiliyor... Cüzdanınızdan onaylayın.' : 'Treasury transfer transaction sent... Confirm in wallet.', 'info');
       await burnExpired(BigInt(activeTrade.onchainId));
       await finishTrade('BURNED');
       showToast(lang === 'TR' ? 'Süre doldu: kilitli tutar ve teminatlar hazineye aktarıldı.' : 'Expired: locked amount and bonds moved to treasury.', 'success');
     } catch (err) {
       console.error('burnExpired error:', err);
-      const reason = getTxErrorMessage(err, lang === 'TR' ? 'Yakma işlemi başarısız.' : 'Burn failed.');
+      const reason = getTxErrorMessage(err, lang === 'TR' ? 'Hazineye aktarım işlemi başarısız.' : 'Treasury transfer failed.');
       showToast(reason, 'error');
     } finally {
       setIsContractLoading(false);
