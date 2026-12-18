@@ -110,7 +110,7 @@ describe('useAppSessionData V3 reputation mapping', () => {
 
   it('maps terminal trade resolutionType labels with EN/TR copy and unknown fallback', () => {
     expect(mapResolutionTypeLabel('PARTIAL_SETTLEMENT', 'EN')).toBe('Closed by agreed partial settlement');
-    expect(mapResolutionTypeLabel('BURNED', 'EN')).toBe('Closed by burn');
+    expect(mapResolutionTypeLabel('BURNED', 'EN')).toBe('Closed by treasury transfer');
     expect(mapResolutionTypeLabel('UNKNOWN', 'TR')).toBe('Kapandı; sonuç tipi bilinmiyor');
     expect(mapResolutionTypeLabel(null, 'EN')).toBe('Closed; outcome type unavailable');
   });

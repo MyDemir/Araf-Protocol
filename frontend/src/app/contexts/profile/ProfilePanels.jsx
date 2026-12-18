@@ -50,7 +50,7 @@ export const ProfileNav = ({ lang = 'EN', activeTab, setActiveTab, badges = {} }
           >
             <Icon className={`w-3.5 h-3.5 ${active ? 'text-brand' : ''}`} strokeWidth={1.8} aria-hidden="true" />
             {tab.label[lang === 'TR' ? 'TR' : 'EN']}
-            {badges[tab.key] > 0 && <span className="ml-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-brand/15 text-brand text-[10px] font-bold inline-flex items-center justify-center">{badges[tab.key]}</span>}
+            {badges[tab.key] > 0 && <span className="ml-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-brand/15 text-textPrimary [:root[data-theme=night]_&]:text-brand text-[10px] font-bold inline-flex items-center justify-center">{badges[tab.key]}</span>}
           </button>
         );
       })}
@@ -104,7 +104,7 @@ export const AccountPanel = ({
   };
   const sessionOk = isConnected && isAuthenticated;
   const tiles = [
-    { key: 'reputation', label: 'Tier', value: rep ? `T${rep.tier}` : '—', tone: 'text-brand' },
+    { key: 'reputation', label: 'Tier', value: rep ? `T${rep.tier}` : '—', tone: 'text-textSecondary [:root[data-theme=night]_&]:text-brand' },
     { key: 'active', label: tx(lang, 'Aktif işlem', 'Active trades'), value: activeEscrows.length, tone: 'text-textPrimary' },
     { key: 'orders', label: tx(lang, 'Açık emir', 'Open orders'), value: openOrders, tone: 'text-textPrimary' },
     { key: 'reputation', label: tx(lang, 'Risk puanı', 'Risk points'), value: rep ? rep.riskPoints : '—', tone: rep?.riskPoints > 0 ? 'text-warning' : 'text-success' },
@@ -117,7 +117,7 @@ export const AccountPanel = ({
           <span className="text-danger shrink-0">{ic(Ban, 'w-5 h-5')}</span>
           <div>
             <p className="font-bold text-danger text-sm">{tx(lang, 'Alıcı kısıtlaması aktif', 'Taker restriction active')}</p>
-            <p className="text-textSecondary text-xs mt-1">
+            <p className="text-textSecondary text-sm mt-1">
               {tx(lang, 'Kontrat yasağı sürerken emir dolduramazsınız.', 'While the contract ban lasts you cannot fill orders.')}
               {rep?.bannedUntil ? ` ${tx(lang, 'Bitiş', 'Ends')}: ${fmtDate(rep.bannedUntil, lang, true)}` : ''}
             </p>
@@ -146,7 +146,7 @@ export const AccountPanel = ({
         <div className="grid grid-cols-2 gap-2 mt-3">
           {tiles.map((tile) => (
             <button key={tile.label} type="button" onClick={() => onNavigateTab?.(tile.key)} className="text-left bg-elevated border border-borderSubtle rounded-lg px-3 py-2 hover:border-borderStrong transition">
-              <p className="text-[10px] uppercase tracking-wider text-textMuted">{tile.label}</p>
+              <p className="text-[11px] font-semibold text-textMuted">{tile.label}</p>
               <p className={`text-lg font-bold tabular-nums ${tile.tone}`}>{tile.value}</p>
             </button>
           ))}
@@ -154,7 +154,7 @@ export const AccountPanel = ({
       </Card>
 
       <Card title={tx(lang, 'İşlem uygunluğu', 'Trading eligibility')} testId="profile-eligibility">
-        <p className="text-xs text-textMuted -mt-1 mb-1">{tx(lang, 'Kontratın emir doldurmadan önce kontrol ettiği koşullar.', 'Conditions the contract checks before you fill an order.')}</p>
+        <p className="text-sm text-textMuted -mt-1 mb-1">{tx(lang, 'Kontratın emir doldurmadan önce kontrol ettiği koşullar.', 'Conditions the contract checks before you fill an order.')}</p>
         <div className="divide-y divide-borderSubtle">
           <CheckRow
             action={sybilStatus && !sybilStatus.aged && isWalletRegistered === null && typeof onRetryWalletRegistration === 'function' ? (
@@ -188,7 +188,7 @@ export const AccountPanel = ({
 
 const Stat = ({ label, value, tone = 'text-textPrimary', hint }) => (
   <div className="bg-elevated border border-borderSubtle rounded-lg px-3 py-2.5">
-    <p className="text-[10px] uppercase tracking-wider text-textMuted">{label}</p>
+    <p className="text-[11px] font-semibold text-textMuted">{label}</p>
     <p className={`text-xl font-bold tabular-nums ${tone}`}>{value}</p>
     {hint && <p className="text-[11px] text-textMuted mt-0.5">{hint}</p>}
   </div>
@@ -209,7 +209,7 @@ const TrustVisibility = ({ lang, activeEscrows = [] }) => {
   return (
     <Card title="Trust Visibility" action={<span className="text-[10px] px-2 py-0.5 rounded border border-borderSubtle text-textMuted">{tx(lang, 'Yalnız bilgilendirme', 'Informational only')}</span>}>
       {rows.length === 0 ? (
-        <p className="text-xs text-textMuted">{tx(lang, 'Gösterilecek sinyal yok.', 'No signals to show.')}</p>
+        <p className="text-sm text-textMuted">{tx(lang, 'Gösterilecek sinyal yok.', 'No signals to show.')}</p>
       ) : (
         <div className="grid gap-2">
           {rows.map(({ escrowId, ui }) => (
@@ -222,7 +222,7 @@ const TrustVisibility = ({ lang, activeEscrows = [] }) => {
                 <ul className="text-xs text-textSecondary list-disc pl-4 space-y-1">
                   {ui.reasonLabels.map((reasonLabel, idx) => <li key={`${escrowId}-${idx}`}>{reasonLabel}</li>)}
                 </ul>
-              ) : <p className="text-xs text-textMuted">{tx(lang, 'Ek risk nedeni raporlanmadı.', 'No additional risk reason reported.')}</p>}
+              ) : <p className="text-sm text-textMuted">{tx(lang, 'Ek risk nedeni raporlanmadı.', 'No additional risk reason reported.')}</p>}
             </div>
           ))}
         </div>
@@ -272,7 +272,7 @@ export const ReputationPanel = ({
     { k: 'disputedResolved', label: tx(lang, 'İtirazla çözülen', 'Resolved after dispute') },
     { k: 'disputeWin', label: tx(lang, 'İtiraz kazanılan', 'Disputes won') },
     { k: 'disputeLoss', label: tx(lang, 'İtiraz kaybedilen', 'Disputes lost') },
-    { k: 'burn', label: tx(lang, 'Yakılan', 'Burned') },
+    { k: 'burn', label: tx(lang, 'Hazineye aktarılan', 'Sent to treasury') },
   ];
 
   return (
@@ -281,10 +281,10 @@ export const ReputationPanel = ({
         <div className="flex flex-col sm:flex-row sm:items-center gap-4">
           <div className="flex items-center gap-3">
             <div className="w-14 h-14 rounded-2xl bg-brand/10 border border-brand/30 flex items-center justify-center">
-              <span className="text-2xl font-black text-brand">T{rep.tier}</span>
+              <span className="text-2xl font-black text-textSecondary [:root[data-theme=night]_&]:text-brand">T{rep.tier}</span>
             </div>
             <div>
-              <p className="text-[11px] uppercase tracking-wider text-textMuted">{tx(lang, 'Efektif tier', 'Effective tier')}</p>
+              <p className="text-xs font-semibold text-textMuted">{tx(lang, 'Efektif tier', 'Effective tier')}</p>
               <p className="text-sm text-textSecondary">
                 {rep.successRate == null ? tx(lang, 'Henüz sonuçlanmış işlem yok', 'No settled trades yet') : tx(lang, `Başarı oranı %${rep.successRate}`, `${rep.successRate}% success rate`)}
               </p>
@@ -328,7 +328,7 @@ export const ReputationPanel = ({
               detail={rep.firstSuccessUnknown ? tx(lang, 'Bilinmiyor', 'Unknown') : rep.activeUntil === 0 ? tx(lang, 'Başlamadı', 'Not started') : rep.activePeriodPending ? tx(lang, `${daysUntil(rep.activeUntil)} gün kaldı`, `${daysUntil(rep.activeUntil)} days left`) : tx(lang, 'Tamam', 'Done')}
             />
             {rep.tierCapped && (
-              <p className="text-[11px] text-warning bg-warning/10 border border-warning/30 rounded-lg px-2.5 py-2">
+              <p className="text-sm text-warning bg-warning/10 border border-warning/30 rounded-lg px-2.5 py-2">
                 {tx(lang, `Sayılarınız Tier ${rep.tierByCounts} için yeterli; önceki bir yasak nedeniyle kontrat tier tavanı uyguluyor. Sicil temizlenince kalkar.`, `Your counts qualify for Tier ${rep.tierByCounts}; a past ban caps your tier on-chain. Clearing the record lifts it.`)}
               </p>
             )}
@@ -350,7 +350,7 @@ export const ReputationPanel = ({
               </div>
             )}
             {rep.cleanSlate === 'ban_active' && (
-              <p className="text-xs text-textSecondary">{tx(lang, `Yasak bittikten ${Math.round(rep.policy.cleanPeriodSec / 86400)} gün sonra sicilinizi sıfırlayabilirsiniz.`, `You can reset your record ${Math.round(rep.policy.cleanPeriodSec / 86400)} days after the ban ends.`)}</p>
+              <p className="text-sm text-textSecondary">{tx(lang, `Yasak bittikten ${Math.round(rep.policy.cleanPeriodSec / 86400)} gün sonra sicilinizi sıfırlayabilirsiniz.`, `You can reset your record ${Math.round(rep.policy.cleanPeriodSec / 86400)} days after the ban ends.`)}</p>
             )}
             {rep.cleanSlate === 'waiting' && (
               <div className="flex items-center justify-between gap-3 text-xs">
@@ -360,7 +360,7 @@ export const ReputationPanel = ({
             )}
             {rep.cleanSlate === 'eligible' && (
               <>
-                <p className="text-xs text-success">{tx(lang, 'Bekleme süresi doldu. Ardışık yasak sayacı, risk puanı ve tier tavanı sıfırlanabilir.', 'Waiting period is over. Consecutive bans, risk points and the tier cap can be reset.')}</p>
+                <p className="text-sm text-success">{tx(lang, 'Bekleme süresi doldu. Ardışık yasak sayacı, risk puanı ve tier tavanı sıfırlanabilir.', 'Waiting period is over. Consecutive bans, risk points and the tier cap can be reset.')}</p>
                 <button type="button" onClick={handleClearRecord} disabled={isContractLoading || typeof decayReputation !== 'function'} className="w-full py-2.5 rounded-lg text-sm font-bold bg-brand text-black hover:opacity-90 disabled:opacity-50">
                   {isContractLoading ? tx(lang, 'Onaylanıyor…', 'Confirming…') : tx(lang, 'Sicilimi temizle', 'Clear my record')}
                 </button>

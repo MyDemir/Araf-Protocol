@@ -222,7 +222,7 @@ export default function PIIDisplay({ tradeId, lang = 'tr', authenticatedFetch })
           <span className="text-textMuted shrink-0" aria-hidden="true"><Lock className="w-6 h-6" strokeWidth={1.8} aria-hidden="true" /></span>
           <div className="min-w-0">
             <h3 className="text-sm font-bold text-textPrimary leading-snug">{t.lockedTitle}</h3>
-            <p className="text-xs text-textMuted leading-relaxed">{t.lockedSub}</p>
+            <p className="text-sm text-textMuted leading-relaxed">{t.lockedSub}</p>
           </div>
         </div>
 
@@ -268,18 +268,18 @@ export default function PIIDisplay({ tradeId, lang = 'tr', authenticatedFetch })
         {t.encryptedBadge}
       </div>
 
-      <p className="text-textMuted text-xs mb-3 font-semibold uppercase tracking-wider pr-32 flex items-center gap-1.5">
+      <p className="text-textSecondary text-sm mb-3 font-semibold pr-32 flex items-center gap-1.5">
         <ShieldCheck className="w-3.5 h-3.5" strokeWidth={1.8} aria-hidden="true" />{t.sectionTitle}
       </p>
 
       {pii ? (
         <>
-          <p className="text-textMuted text-xs mb-1 uppercase tracking-wider">{getFieldLabel('account_holder_name')}</p>
+          <p className="text-textMuted text-xs font-semibold mb-1">{getFieldLabel('account_holder_name')}</p>
           <p className="font-bold text-textPrimary text-lg mb-3 leading-snug">{pii?.payoutProfile?.fields?.account_holder_name || '—'}</p>
 
           {showIbanBlock && (
             <>
-              <p className="text-textMuted text-xs mb-1 uppercase tracking-wider">{getFieldLabel('iban')}</p>
+              <p className="text-textMuted text-xs font-semibold mb-1">{getFieldLabel('iban')}</p>
               <p className="font-mono text-success mb-3 break-all text-base tracking-wide">
                 {pii?.payoutProfile?.fields?.iban ? displayValue('iban', pii.payoutProfile.fields.iban) : '—'}
               </p>
@@ -287,7 +287,7 @@ export default function PIIDisplay({ tradeId, lang = 'tr', authenticatedFetch })
           )}
 
           {pii.payoutProfile?.rail && (
-            <p className="text-xs text-blue-300 mb-3">
+            <p className="text-xs text-info mb-3">
               {t.railPrefix}: <span className="font-mono">{pii.payoutProfile.rail}</span>
             </p>
           )}

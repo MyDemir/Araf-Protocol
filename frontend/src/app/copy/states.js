@@ -5,7 +5,7 @@ export const stateCopy = {
   CHALLENGED: { TR: 'İtiraz Süreci', EN: 'Challenge Phase' },
   RESOLVED: { TR: 'Çözüldü', EN: 'Resolved' },
   CANCELED: { TR: 'İptal', EN: 'Canceled' },
-  BURNED: { TR: 'Yakıldı', EN: 'Burned' },
+  BURNED: { TR: 'Hazineye aktarıldı', EN: 'Sent to treasury' },
 };
 
 export const stateDescriptiveCopy = {
@@ -15,7 +15,7 @@ export const stateDescriptiveCopy = {
   CHALLENGED: { TR: 'İtiraz Sürecindeki İşlem', EN: 'Challenge Phase Trade' },
   RESOLVED: { TR: 'Çözülmüş İşlem', EN: 'Resolved Trade' },
   CANCELED: { TR: 'İptal Edilmiş İşlem', EN: 'Canceled Trade' },
-  BURNED: { TR: 'Yakılmış İşlem', EN: 'Burned Trade' },
+  BURNED: { TR: 'Hazineye Aktarılmış İşlem', EN: 'Trade Sent to Treasury' },
 };
 
 const pickLang = (lang) => (lang === 'TR' ? 'TR' : 'EN');

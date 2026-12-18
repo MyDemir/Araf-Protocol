@@ -72,7 +72,7 @@ export default function AdminRevenuePanel({ lang = 'EN', authenticatedFetch, tok
           { k: 'claims', label: t(lang, 'Talep (claim)', 'Claims'), value: fmtInt(state.rewards?.counts?.claims, lang) },
         ].map((tile) => (
           <div key={tile.k} className="bg-surface border border-borderSubtle rounded-xl px-3 py-2.5">
-            <p className="text-[11px] uppercase tracking-wider text-textMuted">{tile.label}</p>
+            <p className="text-xs font-semibold text-textMuted">{tile.label}</p>
             <p className="text-xl font-bold text-textPrimary tabular-nums">{tile.value}</p>
           </div>
         ))}
@@ -80,7 +80,7 @@ export default function AdminRevenuePanel({ lang = 'EN', authenticatedFetch, tok
 
       {totals.length > 0 && (
         <div className="bg-surface border border-borderSubtle rounded-xl p-4">
-          <p className="text-xs font-bold uppercase tracking-wide text-textMuted mb-2">{t(lang, `Token bazında toplam (yüklenen son ${state.rows.length} olay)`, `Totals by token (last ${state.rows.length} loaded events)`)}</p>
+          <p className="text-sm font-semibold text-textSecondary mb-2">{t(lang, `Token bazında toplam (yüklenen son ${state.rows.length} olay)`, `Totals by token (last ${state.rows.length} loaded events)`)}</p>
           <div className="divide-y divide-borderSubtle text-sm">
             {totals.map(([token, acc]) => (
               <div key={token} className="grid grid-cols-2 md:grid-cols-4 gap-2 py-2">

@@ -428,7 +428,7 @@ function AdminPanel({ lang, authenticatedFetch, isAuthenticated, authChecked, sh
     { labelTR: 'Kısmi Dolu Emir', labelEN: 'Partially Filled', value: kpiInt(stats?.partially_filled_orders), tone: 'text-textPrimary' },
     { labelTR: 'Dolan Emir', labelEN: 'Filled Orders', value: kpiInt(stats?.filled_orders), tone: 'text-textPrimary' },
     { labelTR: 'İptal Emir', labelEN: 'Canceled Orders', value: kpiInt(stats?.canceled_orders), tone: 'text-textPrimary' },
-    { labelTR: 'Yanan Bond', labelEN: 'Burned Bonds', value: kpiAmount(stats?.burned_bonds_usdt), tone: 'text-danger' },
+    { labelTR: 'Hazineye Aktarılan Bond', labelEN: 'Bonds Sent to Treasury', value: kpiAmount(stats?.burned_bonds_usdt), tone: 'text-danger' },
     { labelTR: 'Eksik Snapshot', labelEN: 'Incomplete Snapshot Trades', value: kpiInt(tradeCounts?.incompleteSnapshot), tone: 'text-warning' },
     { labelTR: 'Challenged', labelEN: 'Challenged Trades', value: kpiInt(tradeCounts?.challenged), tone: 'text-warning' },
     { labelTR: 'DLQ Depth', labelEN: 'DLQ Depth', value: kpiInt(dlq?.depth), tone: Number(dlq?.depth || 0) > 0 ? 'text-warning' : 'text-success' },
@@ -589,7 +589,7 @@ function AdminPanel({ lang, authenticatedFetch, isAuthenticated, authChecked, sh
             <div className="grid grid-cols-2 xl:grid-cols-4 gap-2 md:gap-3">
               {kpis.map((kpi) => (
                 <div key={kpi.labelEN} className="bg-surface border border-borderSubtle rounded-xl px-3 py-2.5 md:px-4 md:py-3">
-                  <div className="text-[11px] uppercase tracking-wider text-textMuted mb-1">{lang === 'TR' ? kpi.labelTR : kpi.labelEN}</div>
+                  <div className="text-xs font-semibold text-textMuted mb-1">{lang === 'TR' ? kpi.labelTR : kpi.labelEN}</div>
                   <div className={`text-xl font-bold ${kpi.tone}`}>{kpi.value}</div>
                 </div>
               ))}
@@ -600,7 +600,7 @@ function AdminPanel({ lang, authenticatedFetch, isAuthenticated, authChecked, sh
           {!summaryUnauthorized && summary && (
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
               <div className="bg-surface border border-borderSubtle rounded-xl p-4" data-testid="admin-resolution-breakdown">
-                <p className="text-xs font-bold uppercase tracking-wide text-textMuted mb-2">{lang === 'TR' ? 'Kapanış türleri (kontrat sonucu)' : 'Resolution outcomes (contract)'}</p>
+                <p className="text-sm font-semibold text-textSecondary mb-2">{lang === 'TR' ? 'Kapanış türleri (kontrat sonucu)' : 'Resolution outcomes (contract)'}</p>
                 {(() => {
                   const ra = summary?.resolutionAnalytics || {};
                   const rows = [
@@ -610,7 +610,7 @@ function AdminPanel({ lang, authenticatedFetch, isAuthenticated, authChecked, sh
                     ['mutualCancelCount', 'Karşılıklı iptal', 'Mutual cancel', 'text-textPrimary'],
                     ['paymentWindowExpiredCount', 'Ödeme süresi doldu (48s)', 'Payment window expired (48h)', 'text-warning'],
                     ['disputedResolutionCount', 'İtirazlı onay', 'Disputed release', 'text-warning'],
-                    ['burnedCount', 'Yakıldı', 'Burned', 'text-danger'],
+                    ['burnedCount', 'Hazineye aktarıldı', 'Sent to treasury', 'text-danger'],
                     ['unknownResolvedCount', 'Bilinmeyen', 'Unknown', 'text-textMuted'],
                   ];
                   const total = rows.reduce((acc, [k]) => acc + Number(ra[k] || 0), 0);
@@ -631,7 +631,7 @@ function AdminPanel({ lang, authenticatedFetch, isAuthenticated, authChecked, sh
                 })()}
               </div>
               <div className="bg-surface border border-borderSubtle rounded-xl p-4" data-testid="admin-scheduler">
-                <p className="text-xs font-bold uppercase tracking-wide text-textMuted mb-2">{lang === 'TR' ? 'Zamanlanmış işler (son çalışma)' : 'Scheduled jobs (last run)'}</p>
+                <p className="text-sm font-semibold text-textSecondary mb-2">{lang === 'TR' ? 'Zamanlanmış işler (son çalışma)' : 'Scheduled jobs (last run)'}</p>
                 <div className="divide-y divide-borderSubtle text-sm">
                   {[
                     ['reputationDecayLastRunAt', 'İtibar sönümleme', 'Reputation decay'],

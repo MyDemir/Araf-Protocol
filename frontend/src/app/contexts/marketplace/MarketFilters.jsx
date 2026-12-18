@@ -225,7 +225,7 @@ function ClauseChip({ clause, filterKey, onPick, tr, testId }) {
             alignRight ? 'right-0' : 'left-0'
           } ${shown ? 'scale-100 opacity-100' : 'scale-95 opacity-0'}`}
         >
-          <p className="px-2.5 pb-1.5 pt-1 text-[11px] font-semibold tracking-wider text-textSecondary">{clause.title}</p>
+          <p className="px-2.5 pb-1.5 pt-1 text-xs font-semibold text-textSecondary">{clause.title}</p>
           <ClauseOptions clause={clause} filterKey={filterKey} onPick={pick} listRef={listRef} compact />
         </div>
       )}
@@ -363,7 +363,7 @@ export default function MarketFilters({
       {hasMore && typeof onLoadMore === 'function' && (
         <div className="mt-4 flex flex-col items-center gap-2">
           {loadMoreError && (
-            <p role="alert" className="text-xs text-textSecondary">{tr ? 'Daha fazla emir yüklenemedi.' : 'Could not load more orders.'}</p>
+            <p role="alert" className="text-sm text-textSecondary">{tr ? 'Daha fazla emir yüklenemedi.' : 'Could not load more orders.'}</p>
           )}
           <button
             type="button"
@@ -417,7 +417,7 @@ export function MarketEmpty({ lang = 'TR', filters: rawFilters, setFilter, onRes
         )}
       </div>
       <p className="text-[15px] font-semibold text-textPrimary">{title}</p>
-      {feedError && <p className="mt-1 text-xs text-textMuted">{tr ? 'Bağlantı gelince liste kendiliğinden yenilenir.' : 'The list refreshes automatically.'}</p>}
+      {feedError && <p className="mt-1 text-sm text-textMuted">{tr ? 'Bağlantı gelince liste kendiliğinden yenilenir.' : 'The list refreshes automatically.'}</p>}
       {!feedError && chips.length > 0 && (
         <ul className="mt-3 flex flex-wrap justify-center gap-2" aria-label={tr ? 'Etkin filtreler' : 'Active filters'}>
           {chips.map((ch) => (

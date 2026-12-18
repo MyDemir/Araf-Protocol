@@ -21,28 +21,27 @@ const TR = {
     market: 'Pazara git',
     create: '+ Emir oluştur',
     // README.md:21, :289
-    status: 'Testnet yazılımı · harici denetim yapılmadı · gerçek fonla kullanmayın',
+    status: 'Bu yazılım yalnız testnet içindir ve harici denetim yapılmadı; gerçek fonla kullanmayın.',
     clockTitle: 'Kontratın saati',
-    clockSub: 'Sorunsuz bir işlemde süreler',
-    // ArafEscrow.sol:271 PAYMENT_WINDOW, :1133 GRACE_PERIOD, :1161 pingedAt + 24 hours
+    clockSub: 'İtiraz açılmayan bir işlemde süreler',
+    // ArafEscrow.sol:271 PAYMENT_WINDOW (:869 lockedAt'ten), :1133 paidAt + GRACE_PERIOD (ödeme bildiriminden),
+    // :1161 pingedAt + 24 hours (uyarıdan)
     clock: [
       { at: '0 sa', text: 'Satıcının kriptosu ve iki tarafın teminatı kilitlenir' },
       { at: '≤ 48 sa', text: 'Alıcı banka ödemesini yapar ve bildirir' },
-      { at: '+48 sa', text: 'Satıcı sessizse alıcı uyarı (ping) gönderebilir' },
-      { at: '+24 sa', text: 'Yanıt yoksa kripto alıcıya otomatik serbest kalır' },
+      { at: '+48 sa', text: 'Satıcı sessizse alıcı uyarı (ping) gönderebilir', from: 'Ödeme bildiriminden sayılır' },
+      { at: '+24 sa', text: 'Yanıt yoksa alıcı kriptoyu serbest bırakabilir', from: 'Uyarıdan sayılır' },
     ],
   },
   video: {
     eyebrow: 'Tanıtım videosu',
     title: 'Araf’ı izleyin',
-    text: 'Protokolün nasıl çalıştığını anlatan kısa tanıtım. Oynat’a basana kadar Vimeo’ya bağlantı kurulmaz.',
-    cta: 'Oynat',
+    text: 'Protokolün nasıl çalıştığını anlatan kısa tanıtım. Videoyu başlatana kadar Vimeo’ya bağlantı kurulmaz.',
     playAria: 'Araf tanıtım videosunu oynat (Vimeo oynatıcısı yüklenir)',
     iframeTitle: 'Araf tanıtım videosu (Vimeo)',
     openLink: 'Vimeo’da aç',
   },
   about: {
-    eyebrow: 'Proje',
     title: 'Banka havalesiyle stablecoin takası, aracı olmadan.',
     body: [
       'USDT veya USDC’yi banka hesabındaki parayla takas edenler bunu çoğunlukla eşten eşe yapar. Havale zincir dışında gerçekleşir; hiçbir kontrat paranın ulaşıp ulaşmadığını göremez. Bugünkü P2P platformları bunu ekran görüntüsü okuyan bir moderatörle çözer.',
@@ -53,11 +52,6 @@ const TR = {
       'Stablecoin’i banka havalesiyle alıp satmak isteyenler',
       'Fonlarını bir platformun personeline emanet etmek istemeyenler',
       'Kuralları önceden ve açıkça bilmek isteyenler',
-    ],
-    facts: [
-      { k: 'Ağ', v: 'Base Sepolia' },
-      { k: 'Varlık', v: 'USDT · USDC' },
-      { k: 'Hakem', v: 'Yok' },
     ],
   },
   philosophy: {
@@ -71,6 +65,7 @@ const TR = {
       { title: 'Dürüstsüzlük pahalı', text: 'Yalan söylemek ya da oyalamak yalan söyleyene de kaybettirir. Uzatmanın kimseye faydası yoktur.' },
     ],
     // ArafEscrow.sol:268 GRACE_PERIOD, :272 USDT_DECAY_START (+48 = 144. saat), :273 MAX_BLEEDING, :1095 burnExpired
+    // burnExpired kalan her şeyi (eriyen kısım dahil) hazineye yollar: ArafEscrow.sol:1105, :1112 (_payout _toTreasury)
     bleedTitle: 'İtirazda eriyen kasa',
     bleedSub: 'Saatler itirazın açılışından itibaren sayılır.',
     bleed: [
@@ -78,7 +73,7 @@ const TR = {
       { from: 48, to: 144, label: '48–144 sa', text: 'İki tarafın teminatı saat saat erir' },
       { from: 144, to: 240, label: '144–240 sa', text: 'Kilitli ana para da erimeye başlar' },
     ],
-    bleedEnd: '240. saat: kalan her şey yakılır (hazineye gider)',
+    bleedEnd: '240. saatten sonra bir çağrıyla kalan her şey hazineye aktarılır',
   },
   features: {
     eyebrow: 'Özellikler',
@@ -91,9 +86,9 @@ const TR = {
       // ArafEscrow.sol:271, :266, :909
       { key: 'window', title: '48 saat ödeme penceresi', text: 'Alıcı 48 saat içinde ödemeyi bildirmezse işlem iptal edilebilir; alıcının teminatı varsa %2’si satıcıya geçer.' },
       // ArafEscrow.sol:1133, :1161, :266, :1167-1178 (max(%2 bond, ücret); maker ücreti bond ile sınırlı)
-      { key: 'ping', title: 'Ping ve otomatik serbest bırakma', text: 'Satıcı susarsa alıcı uyarır; 24 saat içinde yanıt yoksa kripto alıcıya geçer. Teminatı olan taraf teminatının en az %2’sini kaybeder (Tier 0’da teminat yoktur).' },
+      { key: 'ping', title: 'Ping ve otomatik serbest bırakma', text: 'Satıcı susarsa alıcı uyarır; 24 saat içinde yanıt yoksa alıcı serbest bırakmayı çağırıp kriptoyu alabilir. Teminatı olan taraf teminatının en az %2’sini kaybeder (Tier 0’da teminat yoktur).' },
       // ArafEscrow.sol:268, :272-273, :292-294, :1095
-      { key: 'bleed', title: 'İtirazda erime ve yakım', text: 'İtirazda 48 saat sonra teminatlar, 144. saatten sonra ana para erir. 240. saatte kalan tutar yakılır.' },
+      { key: 'bleed', title: 'İtirazda erime ve hazineye aktarım', text: 'İtirazda 48 saat sonra teminatlar, 144. saatten sonra ana para erir. 240. saatten sonra bir çağrıyla kalan tutar hazineye aktarılır.' },
       // ArafEscrow.sol:1039-1052 (LOCKED/PAID/CHALLENGED, iki onay); ArafSettlementLib.sol:154 (paylaşım yalnız CHALLENGED)
       { key: 'settle', title: 'Birlikte iptal, itirazda uzlaşma', text: 'İşlem açıkken (itiraz dahil) taraflar iki onayla birlikte iptal edebilir. İtiraz sürerken paylaşım teklifinde de anlaşabilirler.' },
       // README.md "Tiers"; ArafEscrow.sol:244-254, :256-257, :715, :1461-1472 / :1486-1497 (Tier 0 erken döner)
@@ -110,15 +105,14 @@ const TR = {
     steps: [
       { key: 'order', title: 'Emir', text: 'Satıcı kriptoyu ve teminatını kilitler; alıcı kendi teminatıyla işleme girer.' },
       { key: 'payment', title: 'Ödeme', text: 'Alıcı 48 saat içinde banka ödemesini yapıp bildirir; yapmazsa teminatından kesinti olur.' },
-      { key: 'release', title: 'Onay', text: 'Satıcı onaylar. Sessiz kalırsa alıcı 48 saat sonra uyarır, 24 saat sonra kripto otomatik serbest kalır.' },
+      { key: 'release', title: 'Onay', text: 'Satıcı onaylar. Sessiz kalırsa alıcı 48 saat sonra uyarır, 24 saat sonra kriptoyu kendisi serbest bırakabilir.' },
       { key: 'dispute', title: 'İtiraz', text: 'Hakem yok: teminatlar ve sonra ana para erir. Hızlı uzlaşmak her iki taraf için en ucuz yoldur.' },
     ],
   },
   // [TR] SSS: kaynak satırı her sorunun üstünde. {fee} yer tutucusu kontrattan okunan ücretle değişir.
   // [EN] FAQ: source line above each question. {fee} is replaced by the fee read from the contract.
   faq: {
-    eyebrow: 'Sık sorulanlar',
-    title: 'Merak edilenler',
+    title: 'Sık sorulanlar',
     items: [
       // README.md:56
       { q: 'Araf hakem kullanıyor mu?', a: 'Hayır. Uyuşmazlıkta insan hakem yoktur. Süreç zincirdeki zamanlayıcılar ve ekonomik teşviklerle ilerler; son söz kontratındır.' },
@@ -127,13 +121,13 @@ const TR = {
       // ArafEscrow.sol:268, :1126-1177 (autoRelease: iki tarafa %2, en az ücret kadar), README.md:48-49
       { q: 'Satıcı ödemeyi onaylamazsa ne olur?', a: 'Ödeme bildiriminden 48 saat sonra alıcı satıcıyı uyarır; 24 saat içinde yanıt gelmezse alıcı otomatik serbest bırakmayı çağırarak kriptoyu alır. Bu yolda iki taraf da teminatının %2\'sini (en az ücret kadar) hazineye kaybeder.' },
       // ArafEscrow.sol:273, :292-294, :1089-1117 (burnExpired: kalan + erimiş hazineye, BURN cezası), README.md:84-95
-      { q: 'Eriyen kasa nedir?', a: 'İtiraz açıldıktan 48 saat sonra iki tarafın teminatı saat saat erimeye başlar; 144. saatten itibaren ana para da erir. 240. saatte (10 gün) uzlaşma olmazsa kalan her şey protokol hazinesine gider ve iki taraf da ceza puanı alır. Erimiş tutarlar da hazineye gider.' },
+      { q: 'Eriyen kasa nedir?', a: 'İtiraz açıldıktan 48 saat sonra iki tarafın teminatı saat saat erimeye başlar; 144. saatten itibaren ana para da erir. uzlaşma olmazsa 240. saatten (10 gün) sonra herhangi biri işlemi kapatabilir; kalan her şey protokol hazinesine gider ve iki taraf da ceza puanı alır. Erimiş tutarlar da hazineye gider.' },
       // ArafEscrow.sol:244-254, :256-257; README.md:120-122
       { q: 'Neden tier ve teminat var?', a: 'Tier sistemi yeni cüzdanların emir büyüklüğünü sınırlar; teminatlar kötü niyeti pahalı hale getirir. Temiz sicil teminatı %1 düşürür, risk puanı %3 artırır.' },
       // ArafEscrow.sol:263-264, :836-837
       { q: 'Ücret ne kadar?', a: 'Başarılı işlemde kontrat {fee} ücret keser.', aNoFee: 'Ücret oranı kontratta tanımlıdır ve işlem kilitlenirken sabitlenir.' },
       // ArafEscrow.sol:565-663 (whenNotPaused yalnız create/fill), :1790-1797 (setTreasury, escrow() eşleşmesi), :1814, :1831, :1846, :1883, :1914, :1943; README.md:174-184
-      { q: 'Kontrat sahibi (owner) neler yapabilir?', a: 'Ücreti (taraf başına en çok %20), işlemler arası bekleme süresini, desteklenen token\'ları ve token bazlı tutar tavanlarını, itibar politikasını ve tier eşiklerini ayarlayabilir; ücret ve yakım gelirinin gideceği hazine adresini bu escrow\'a bağlı bir kasayla değiştirebilir; yeni emir ve dolumları duraklatabilir. Emanetteki fonu alamaz, bir işlemin sonucuna karar veremez; duraklatma açık işlemlerin kapanmasını engellemez. Sahip bugün tek adrestir; çoklu imzaya geçiş ana ağ listesindedir.' },
+      { q: 'Kontrat sahibi (owner) neler yapabilir?', a: 'Ücreti (taraf başına en çok %20), işlemler arası bekleme süresini, desteklenen token\'ları ve token bazlı tutar tavanlarını, itibar politikasını ve tier eşiklerini ayarlayabilir; ücretlerin ve süresi dolan işlemlerden aktarılan tutarların gideceği hazine adresini bu escrow\'a bağlı bir kasayla değiştirebilir; yeni emir ve dolumları duraklatabilir. Emanetteki fonu alamaz, bir işlemin sonucuna karar veremez; duraklatma açık işlemlerin kapanmasını engellemez. Sahip bugün tek adrestir; çoklu imzaya geçiş ana ağ listesindedir.' },
       // ArafEscrow.sol:271, :893-916; README.md:46-47
       { q: 'Alıcı 48 saatte ödeme bildirmezse ne olur?', a: 'Taraflardan biri kilidi çözer: satıcı kriptosunu ve teminatını geri alır, alıcı teminatının %2\'sini satıcıya öder. Tier 0\'da teminat olmadığından bu ceza 0\'dır.' },
       // ArafEscrow.sol:281, :992, :1013-1022; README.md:108
@@ -157,7 +151,7 @@ const TR = {
       // README.md:156; docs/TR/ARCHITECTURE_INCENTIVES.md:56; docs/TR/GAME_THEORY.md:179, :206
       { q: 'Ödüller (Proof of Peace) nedir?', a: 'Hızlı ve temiz kapanan işlemlerden doğan, havuzdan paya göre dağıtılan ödüllerdir. Cashback değildir; sabit bir getiri vaadi de değildir. Tier 0 ve karşılıklı iptal ağırlık kazandırmaz.' },
       // ArafEscrow.sol:508-519; ArafReputationLib.sol:131-156, :374-382; docs/TR/ARCHITECTURE.md:495-510
-      { q: 'Ban ve itibar nasıl işler?', a: 'Her işlem sonucu risk puanını artırır ya da azaltır: itirazı kaybeden +60, yakım +90, ödeme penceresini kaçıran alıcı ya da otomatik serbest bırakmada sessiz kalan satıcı +60, karşılıklı iptal +20 alır; temiz serbest bırakma puanı düşürür. Puan 100\'e ulaşınca varsayılan 30 gün ban gelir, tekrarında süre katlanır ve ulaşabileceğiniz en yüksek tier düşer. Banlıyken yeni emir ya da dolum yapılamaz.' },
+      { q: 'Ban ve itibar nasıl işler?', a: 'Her işlem sonucu risk puanını artırır ya da azaltır: itirazı kaybeden +60, süresi dolup hazineye aktarılan işlem +90, ödeme penceresini kaçıran alıcı ya da otomatik serbest bırakmada sessiz kalan satıcı +60, karşılıklı iptal +20 alır; temiz serbest bırakma puanı düşürür. Puan 100\'e ulaşınca varsayılan 30 gün ban gelir, tekrarında süre katlanır ve ulaşabileceğiniz en yüksek tier düşer. Banlıyken yeni emir ya da dolum yapılamaz.' },
       // README.md:188-190
       { q: 'Kontrat adresi nedir?', a: 'Henüz herkese açık bir kontrat adresi yayımlanmadı; Base Sepolia dağıtımı sürüyor. Ana ağ dağıtımı yok.' },
     ],
@@ -172,27 +166,25 @@ const EN = {
     lead: 'Non-custodial, arbitrator-free P2P USDT/USDC trading. The rules live in the contract.',
     market: 'Open market',
     create: '+ Create order',
-    status: 'Testnet software · not externally audited · do not use real funds',
+    status: 'This is testnet-only software and it is not externally audited; do not use real funds.',
     clockTitle: 'The contract clock',
-    clockSub: 'Deadlines in a smooth trade',
+    clockSub: 'Deadlines in a trade with no dispute',
     clock: [
       { at: '0 h', text: 'Seller crypto and both bonds are locked' },
       { at: '≤ 48 h', text: 'Buyer sends the bank payment and reports it' },
-      { at: '+48 h', text: 'If the seller is silent, the buyer can ping' },
-      { at: '+24 h', text: 'With no reply, crypto auto-releases to the buyer' },
+      { at: '+48 h', text: 'If the seller is silent, the buyer can ping', from: 'Counted from the payment report' },
+      { at: '+24 h', text: 'With no reply, the buyer can release the crypto', from: 'Counted from the ping' },
     ],
   },
   video: {
     eyebrow: 'Intro video',
     title: 'Watch Araf',
-    text: 'A short introduction to how the protocol works. Nothing connects to Vimeo until you press Play.',
-    cta: 'Play',
+    text: 'A short introduction to how the protocol works. Nothing connects to Vimeo until you start the video.',
     playAria: 'Play the Araf intro video (loads the Vimeo player)',
     iframeTitle: 'Araf intro video (Vimeo)',
     openLink: 'Open on Vimeo',
   },
   about: {
-    eyebrow: 'Project',
     title: 'Stablecoin for bank transfers, without a middleman.',
     body: [
       'People who swap USDT or USDC for money in a bank account usually do it peer to peer. The transfer happens off-chain, so no contract can see whether it arrived. Today’s P2P platforms solve this with a moderator who reads screenshots.',
@@ -203,11 +195,6 @@ const EN = {
       'People buying or selling stablecoins against bank transfers',
       'People who do not want to trust a platform’s staff with their funds',
       'People who want the rules known up front',
-    ],
-    facts: [
-      { k: 'Network', v: 'Base Sepolia' },
-      { k: 'Assets', v: 'USDT · USDC' },
-      { k: 'Arbitrator', v: 'None' },
     ],
   },
   philosophy: {
@@ -227,7 +214,7 @@ const EN = {
       { from: 48, to: 144, label: '48–144 h', text: 'Both bonds decay every hour' },
       { from: 144, to: 240, label: '144–240 h', text: 'The locked principal decays too' },
     ],
-    bleedEnd: 'Hour 240: everything left is burned (sent to the treasury)',
+    bleedEnd: 'After hour 240, one call sends everything left to the treasury',
   },
   features: {
     eyebrow: 'Features',
@@ -236,8 +223,8 @@ const EN = {
       { key: 'custody', title: 'Non-custodial', text: 'Funds are locked in the ArafEscrow contract. The backend holds no funds and cannot move escrow.' },
       { key: 'bond', title: 'Bonds on both sides', text: 'Seller and buyer both post a bond. By tier it is 0–8% for the seller and 0–10% for the buyer.' },
       { key: 'window', title: '48-hour payment window', text: 'If the buyer does not report payment within 48 hours the trade can be canceled; if the buyer posted a bond, 2% of it goes to the seller.' },
-      { key: 'ping', title: 'Ping and auto-release', text: 'If the seller goes silent the buyer pings; with no reply within 24 hours the crypto goes to the buyer. Each side that posted a bond loses at least 2% of it (Tier 0 has no bond).' },
-      { key: 'bleed', title: 'Decay and burn in disputes', text: 'In a dispute, bonds decay after 48 hours and principal after hour 144. At hour 240 the rest is burned.' },
+      { key: 'ping', title: 'Ping and auto-release', text: 'If the seller goes silent the buyer pings; with no reply within 24 hours the buyer can call auto-release and take the crypto. Each side that posted a bond loses at least 2% of it (Tier 0 has no bond).' },
+      { key: 'bleed', title: 'Dispute decay and treasury transfer', text: 'In a dispute, bonds decay after 48 hours and principal after hour 144. After hour 240, one call sends the rest to the treasury.' },
       { key: 'settle', title: 'Cancel together, settle a dispute', text: 'While a trade is open (dispute included) the parties can cancel with both approvals. During a dispute they can also agree on a split proposal.' },
       { key: 'tier', title: 'On-chain reputation and tiers', text: 'Five tiers (0–4). Tier 0 has no bond; from Tier 1 to 4 the bond falls (seller 8%→2%, buyer 10%→2%). From Tier 1 up, a clean record (no risk points, at least one successful trade) lowers the rate by 1 percentage point; any risk points raise it by 3.' },
       { key: 'pause', title: 'Pause stops new trades only', text: 'Pause blocks new orders and fills; the exit functions of open trades are not affected by pause.' },
@@ -250,14 +237,13 @@ const EN = {
     steps: [
       { key: 'order', title: 'Order', text: 'The seller locks crypto plus a bond; the buyer joins with a bond of their own.' },
       { key: 'payment', title: 'Payment', text: 'The buyer pays by bank within 48 hours and reports it; otherwise part of their bond is lost.' },
-      { key: 'release', title: 'Release', text: 'The seller confirms. If silent, the buyer pings after 48 hours and funds auto-release 24 hours later.' },
+      { key: 'release', title: 'Release', text: 'The seller confirms. If silent, the buyer pings after 48 hours and can release the funds 24 hours later.' },
       { key: 'dispute', title: 'Dispute', text: 'No arbitrator: bonds, then principal, decay. Settling fast is the cheapest path for both sides.' },
     ],
   },
   // [TR] SSS: kaynak satırı her sorunun üstünde. {fee} yer tutucusu kontrattan okunan ücretle değişir.
   // [EN] FAQ: source line above each question. {fee} is replaced by the fee read from the contract.
   faq: {
-    eyebrow: 'FAQ',
     title: 'Common questions',
     items: [
       // README.md:56
@@ -267,13 +253,13 @@ const EN = {
       // ArafEscrow.sol:268, :1126-1177 (autoRelease: 2% from both sides, at least the fee), README.md:48-49
       { q: 'What if the seller never confirms payment?', a: '48 hours after the payment report the buyer can ping the seller; with no response within 24 hours the buyer calls auto-release and receives the crypto. On this path both sides lose 2% of their bond (at least the fee amount) to the treasury.' },
       // ArafEscrow.sol:273, :292-294, :1089-1117 (burnExpired: remainder + decayed to treasury, BURN penalty), README.md:84-95
-      { q: 'What is the bleeding escrow?', a: 'Starting 48 hours after a dispute opens, both bonds decay every hour; from hour 144 the principal decays too. Without a settlement at hour 240 (10 days) everything left goes to the protocol treasury and both sides take penalty points. Decayed amounts go to the treasury as well.' },
+      { q: 'What is the bleeding escrow?', a: 'Starting 48 hours after a dispute opens, both bonds decay every hour; from hour 144 the principal decays too. Without a settlement, after hour 240 (10 days) anyone can close the trade and everything left goes to the protocol treasury and both sides take penalty points. Decayed amounts go to the treasury as well.' },
       // ArafEscrow.sol:244-254, :256-257; README.md:120-122
       { q: 'Why tiers and bonds?', a: 'Tiers cap order size for new wallets; bonds make bad faith expensive. A clean record lowers the bond by 1%, risk points raise it by 3%.' },
       // ArafEscrow.sol:263-264, :836-837
       { q: 'What are the fees?', a: 'On a successful trade the contract charges {fee}.', aNoFee: 'The fee rate is defined in the contract and fixed when a trade locks.' },
       // ArafEscrow.sol:565-663 (whenNotPaused only on create/fill), :1790-1797 (setTreasury, escrow() match), :1814, :1831, :1846, :1883, :1914, :1943; README.md:174-184
-      { q: 'What can the contract owner do?', a: 'The owner can set fees (at most 20% per side), trade cooldowns, supported tokens and per-token amount caps, the reputation policy and tier thresholds; can change the treasury address that receives fees and burn proceeds, but only to a vault wired to this escrow; and can pause new orders and fills. The owner cannot take escrowed funds or decide a trade; pausing does not stop open trades from closing. The owner is a single address today; moving to a multisig is on the mainnet checklist.' },
+      { q: 'What can the contract owner do?', a: 'The owner can set fees (at most 20% per side), trade cooldowns, supported tokens and per-token amount caps, the reputation policy and tier thresholds; can change the treasury address that receives fees and amounts from expired trades, but only to a vault wired to this escrow; and can pause new orders and fills. The owner cannot take escrowed funds or decide a trade; pausing does not stop open trades from closing. The owner is a single address today; moving to a multisig is on the mainnet checklist.' },
       // ArafEscrow.sol:271, :893-916; README.md:46-47
       { q: 'What if the buyer does not report payment within 48 hours?', a: 'Either party can unwind the lock: the seller gets the crypto and bond back, and the buyer pays 2% of their bond to the seller. On Tier 0 there is no bond, so that penalty is 0.' },
       // ArafEscrow.sol:281, :992, :1013-1022; README.md:108
@@ -297,7 +283,7 @@ const EN = {
       // README.md:156; docs/TR/ARCHITECTURE_INCENTIVES.md:56; docs/TR/GAME_THEORY.md:179, :206
       { q: 'What are the rewards (Proof of Peace)?', a: 'They come from fast, clean trades and are shared pro rata from a pool. They are not cashback and not a fixed return. Tier 0 and mutual cancel earn no weight.' },
       // ArafEscrow.sol:508-519; ArafReputationLib.sol:131-156, :374-382; docs/TR/ARCHITECTURE.md:495-510
-      { q: 'How do bans and reputation work?', a: 'Each outcome adds or removes risk points: losing a dispute adds 60, a burn 90, a buyer who misses the payment window or a seller who stays silent until auto-release 60, and a mutual cancel 20; a clean release lowers the score. At 100 points a ban follows, 30 days by default; repeats lengthen it and lower the highest tier you can reach. While banned you cannot place new orders or fills.' },
+      { q: 'How do bans and reputation work?', a: 'Each outcome adds or removes risk points: losing a dispute adds 60, an expired trade sent to the treasury 90, a buyer who misses the payment window or a seller who stays silent until auto-release 60, and a mutual cancel 20; a clean release lowers the score. At 100 points a ban follows, 30 days by default; repeats lengthen it and lower the highest tier you can reach. While banned you cannot place new orders or fills.' },
       // README.md:188-190
       { q: 'What is the contract address?', a: 'No public contract address is published yet; the Base Sepolia deployment is in progress. There is no mainnet deployment.' },
     ],

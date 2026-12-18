@@ -13,7 +13,7 @@ const HomeFaq = ({ content, items }) => (
             {item.q}
             <ChevronDown className="w-4 h-4 shrink-0 text-textMuted group-open:rotate-180 transition" strokeWidth={1.8} aria-hidden="true" />
           </summary>
-          <p className="text-xs md:text-sm text-textSecondary mt-2 leading-relaxed">{item.a}</p>
+          <p className="text-sm text-textSecondary mt-2 leading-relaxed">{item.a}</p>
         </details>
       ))}
     </div>

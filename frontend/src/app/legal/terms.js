@@ -5,7 +5,7 @@
 // [EN] Araf Terms of Use, grounded in the protocol's actual behaviour. Version must match the backend;
 //      acceptance is part of the signed SIWE statement. Not legal advice; have counsel review before use.
 
-export const TERMS_VERSION = '2026-10-01';
+export const TERMS_VERSION = '2026-12-18';
 
 // [TR] Cüzdanın imzaladığı beyan. Backend bu cümleyi ve sürümü doğrular; değiştirirken backend regex'ini güncelleyin.
 // [EN] Clause signed by the wallet; the backend parses it, keep it in sync with backend/scripts/config/terms.js.
@@ -31,13 +31,13 @@ export const TERMS_ACKNOWLEDGEMENTS = {
   TR: [
     { key: 'software', text: 'Araf\'ın yalnızca bir yazılım aracı olduğunu; aracı kurum, emanetçi, ödeme kuruluşu, hakem veya işlemlerimin tarafı olmadığını kabul ediyorum.' },
     { key: 'finality', text: 'İşlem sonuçlarını yalnız akıllı kontratın belirlediğini, insan hakemi bulunmadığını ve sonuçların geri alınamayacağını kabul ediyorum.' },
-    { key: 'loss', text: 'Süreleri kaçırırsam veya uzlaşmazsam teminatımın ve ana paranın eriyebileceğini ya da yakılabileceğini, bu kaybın bana ait olduğunu kabul ediyorum.' },
+    { key: 'loss', text: 'Süreleri kaçırırsam veya uzlaşmazsam teminatımın ve ana paranın eriyebileceğini ya da 240. saatte kalan tutarın protokol hazinesine aktarılabileceğini, bu kaybın bana ait olduğunu kabul ediyorum.' },
     { key: 'fiat', text: 'Banka ödemelerinin zincir dışında olduğunu; ödeme, ters ibraz ve yasal uyum (vergi, KYC, yaptırımlar) sorumluluğunun bana ait olduğunu kabul ediyorum.' },
   ],
   EN: [
     { key: 'software', text: 'I accept that Araf is only a software tool, not a broker, custodian, payment institution, arbitrator or party to my trades.' },
     { key: 'finality', text: 'I accept that only the smart contract decides outcomes, that there is no human arbitrator and that outcomes cannot be reversed.' },
-    { key: 'loss', text: 'I accept that if I miss deadlines or do not settle, my bond and principal can decay or be burned, and that this loss is mine.' },
+    { key: 'loss', text: 'I accept that if I miss deadlines or do not settle, my bond and principal can decay or the remainder can be transferred to the protocol treasury at hour 240, and that this loss is mine.' },
     { key: 'fiat', text: 'I accept that bank payments happen off-chain and that payment, chargeback and legal compliance (tax, KYC, sanctions) are my responsibility.' },
   ],
 };
@@ -60,8 +60,8 @@ export const TERMS_SECTIONS = {
     { title: '4. Süreler, teminatlar ve eriyen kasa', body: [
       'Emir açan ve dolduran taraflar, kontratta tanımlı oranlarda teminat kilitler (Tier 0 teminatsızdır). Oranlar tier\'a ve itibarınıza göre değişir.',
       'Ödeme penceresi: alıcı kilitten itibaren 48 saat içinde ödemeyi yapıp bildirmezse işlem düşer, alıcının teminatından kesinti yapılır ve itibarına olumsuz kayıt düşer.',
-      'Onay: satıcı ödeme bildirimine yanıt vermezse alıcı 48 saat sonra satıcıyı uyarabilir; 24 saat içinde yanıt gelmezse kripto otomatik olarak alıcıya serbest bırakılır.',
-      'İtiraz (eriyen kasa): itiraz açıldıktan 48 saat sonra iki tarafın teminatı saat saat erimeye başlar; 144. saatten itibaren ana para da erir; 240 saat (10 gün) içinde uzlaşma olmazsa kalan tutar yakılır. Eriyen ve yakılan tutarlar hazineye gider ve geri verilmez.',
+      'Onay: satıcı ödeme bildirimine yanıt vermezse alıcı 48 saat sonra satıcıyı uyarabilir; satıcı 24 saat içinde yanıt vermezse alıcı serbest bırakmayı kendisi çağırabilir.',
+      'İtiraz (eriyen kasa): itiraz açıldıktan 48 saat sonra iki tarafın teminatı saat saat erimeye başlar; 144. saatten itibaren ana para da erir; 240 saat (10 gün) içinde uzlaşma olmazsa 240. saatte kalan tutar protokol hazinesine aktarılır; bu aktarımı herkes başlatabilir. Eriyen ve aktarılan tutarlar hazineye gider ve geri verilmez.',
       'Bu sürelerin takibi tamamen sizin sorumluluğunuzdadır. Arayüzün sayaçları ve bildirimleri yardımcıdır; gecikme, erişim sorunu veya bildirim eksikliği sonucu değiştirmez.',
     ] },
     { title: '5. Fiat ödemeler ve ters ibraz', body: [
@@ -114,8 +114,8 @@ export const TERMS_SECTIONS = {
     { title: '4. Deadlines, bonds and the bleeding escrow', body: [
       'Order makers and takers lock bonds at contract-defined rates (Tier 0 has no bond). Rates depend on tier and reputation.',
       'Payment window: if the buyer does not pay and report within 48 hours of the lock, the trade lapses, part of the buyer\'s bond is taken and a negative record is added to their reputation.',
-      'Release: if the seller does not respond to a payment report, the buyer can ping after 48 hours; with no response within 24 hours the crypto is released to the buyer automatically.',
-      'Dispute (bleeding escrow): 48 hours after a dispute opens both bonds start decaying every hour; from hour 144 the principal decays too; without a settlement within 240 hours (10 days) the remainder is burned. Decayed and burned amounts go to the treasury and are not returned.',
+      'Release: if the seller does not respond to a payment report, the buyer can ping after 48 hours; if the seller does not respond within 24 hours, the buyer can call the release themselves.',
+      'Dispute (bleeding escrow): 48 hours after a dispute opens both bonds start decaying every hour; from hour 144 the principal decays too; without a settlement within 240 hours (10 days) the remainder is transferred to the protocol treasury at hour 240; anyone can trigger this transfer. Decayed and transferred amounts go to the treasury and are not returned.',
       'Tracking these deadlines is entirely your responsibility. Interface timers and notices are aids; delays, access problems or missing notices do not change outcomes.',
     ] },
     { title: '5. Fiat payments and chargebacks', body: [

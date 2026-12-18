@@ -128,5 +128,5 @@ export const REVENUE_KIND_LABELS = [
   { TR: 'Otomatik serbest bırakma / ceza', EN: 'Auto-release fee / penalty' },
   { TR: 'Kısmi uzlaşma ücreti', EN: 'Partial settlement fee' },
   { TR: 'İtirazlı onay ücreti', EN: 'Disputed release fee' },
-  { TR: 'Yakım kalıntısı', EN: 'Burn residual' },
+  { TR: 'Süresi dolan işlem kalıntısı', EN: 'Expired trade residual' },
 ];

@@ -24,7 +24,7 @@ describe('Admin surfaces for contract + backend data that were not shown before'
   it('Revenue tab renders /admin/revenue rows with contract RevenueKind labels and reward counts', async () => {
     render(<AdminRevenuePanel lang="EN" authenticatedFetch={createMockAdminFetch({ responseMode: 'healthy' })} tokenSymbols={labTokenSymbols} />);
     await waitFor(() => expect(screen.getByText('Manual release fee')).toBeInTheDocument());
-    expect(screen.getByText('Burn residual')).toBeInTheDocument();
+    expect(screen.getByText('Expired trade residual')).toBeInTheDocument();
     expect(screen.getByText('31')).toBeInTheDocument();
   });
 

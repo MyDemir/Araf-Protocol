@@ -268,7 +268,7 @@ export default function SettlementProposalCard({
       </div>
 
       {!isActionableRoom && !isTerminalRoom && (
-        <p className="text-xs text-textMuted">
+        <p className="text-sm text-textMuted">
           {lang === 'TR'
             ? 'Uzlaşma yalnız itiraz sürecinde kullanılabilir.'
             : 'Settlement is available only during CHALLENGED disputes.'}
@@ -276,7 +276,7 @@ export default function SettlementProposalCard({
       )}
 
       {isTerminalRoom && !proposalIsRenderable && (
-        <p className="text-xs text-textMuted">{lang === 'TR' ? 'İşlem sonlandı. Uzlaşma yalnız geçmiş bilgi olarak gösterilir.' : 'Trade is terminal. Settlement is shown only as history.'}</p>
+        <p className="text-sm text-textMuted">{lang === 'TR' ? 'İşlem sonlandı. Uzlaşma yalnız geçmiş bilgi olarak gösterilir.' : 'Trade is terminal. Settlement is shown only as history.'}</p>
       )}
 
       {proposalIsRenderable && proposalState === 'PROPOSED' && (
@@ -302,7 +302,7 @@ export default function SettlementProposalCard({
           })()}
 
           {showTerminalProposedHistory && (
-            <p className="text-xs text-textMuted">
+            <p className="text-sm text-textMuted">
               {lang === 'TR'
                 ? 'Bu işlem terminal duruma ulaştı. Bu settlement teklifi artık işleme alınamaz.'
                 : 'This trade already reached a terminal state. This settlement proposal can no longer be acted on.'}
@@ -312,7 +312,7 @@ export default function SettlementProposalCard({
           {showActionableProposedControls && (
             <div className="flex flex-wrap gap-2">
               {!hasOnchainTradeId && (
-                <p className="text-xs text-warning">{missingOnchainIdMessage}</p>
+                <p className="text-sm text-warning">{missingOnchainIdMessage}</p>
               )}
               {!isExpired && isProposer && (
                 <button
@@ -366,7 +366,7 @@ export default function SettlementProposalCard({
       )}
 
       {proposalIsRenderable && CLOSED_PROPOSAL_STATES.includes(proposalState) && (
-        <p className="text-xs text-textMuted">{CLOSED_PROPOSAL_COPY[proposalState][lang === 'TR' ? 'TR' : 'EN']}</p>
+        <p className="text-sm text-textMuted">{CLOSED_PROPOSAL_COPY[proposalState][lang === 'TR' ? 'TR' : 'EN']}</p>
       )}
 
       {canOpenNewOffer && (
@@ -395,7 +395,7 @@ export default function SettlementProposalCard({
                   key={bps}
                   type="button"
                   onClick={() => setMyShareBps(bps)}
-                  className={`flex-1 py-1.5 rounded-lg text-xs font-bold border transition ${myShareBps === bps ? 'bg-brand/10 border-brand text-brand' : 'bg-elevated border-borderSubtle text-textSecondary hover:text-textPrimary'}`}
+                  className={`flex-1 py-1.5 rounded-lg text-xs font-bold border transition ${myShareBps === bps ? 'bg-brand/10 border-brand text-textPrimary [:root[data-theme=night]_&]:text-brand' : 'bg-elevated border-borderSubtle text-textSecondary hover:text-textPrimary'}`}
                 >
                   {pct(bps)}
                 </button>
@@ -432,9 +432,9 @@ export default function SettlementProposalCard({
             )}
           </div>
 
-          {validationError && <p className="text-xs text-danger">{validationError}</p>}
-          {!hasBackendTradeId && <p className="text-xs text-warning">{previewUnavailableMessage}</p>}
-          {!hasOnchainTradeId && <p className="text-xs text-warning">{missingOnchainIdMessage}</p>}
+          {validationError && <p className="text-sm text-danger">{validationError}</p>}
+          {!hasBackendTradeId && <p className="text-sm text-warning">{previewUnavailableMessage}</p>}
+          {!hasOnchainTradeId && <p className="text-sm text-warning">{missingOnchainIdMessage}</p>}
 
           <button
             onClick={onPreviewCreate}

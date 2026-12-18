@@ -5,7 +5,7 @@
 //      Metin değişince sürüm artırılır; kullanıcı bir sonraki girişte yeni sürümü imzalar.
 // [EN] Terms version; must match the frontend constant (enforced by a test). Acceptance is signed inside
 //      the SIWE statement, so the wallet signature itself proves which version was accepted.
-const CURRENT_TERMS_VERSION = "2026-10-01";
+const CURRENT_TERMS_VERSION = "2026-12-18";
 
 // [TR] Geçiş döneminde eski sürüm imzaları kabul edilebilir; kayıt her zaman imzalanan sürümle tutulur.
 const ACCEPTED_TERMS_VERSIONS = new Set([CURRENT_TERMS_VERSION]);

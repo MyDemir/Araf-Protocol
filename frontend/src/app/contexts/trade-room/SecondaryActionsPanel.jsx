@@ -9,7 +9,7 @@ export const SecondaryActionsPanel = ({ secondaryActions = [], actionCallbacks, 
   if (!executable.length) return null;
   return (
     <div className="mb-4" data-testid="trade-secondary-guidance">
-      <p className="text-textMuted font-bold uppercase tracking-wide text-[11px] mb-2">{t(lang, 'Diğer seçenekler', 'Other options')}</p>
+      <p className="text-textSecondary font-semibold text-sm mb-2">{t(lang, 'Diğer seçenekler', 'Other options')}</p>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
         {executable.map((action) => (
           <ActionGuidanceButton key={action.key} action={action} actionCallbacks={actionCallbacks} disabledReasons={disabledReasons} variant="secondary" compact />

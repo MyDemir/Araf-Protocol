@@ -140,7 +140,7 @@ describe('P4 yedek işlem odası (zincir verisi)', () => {
   it('CHALLENGED: maker release etkin, uzlaşma kartı yok; 240 saat sonra burnExpired etkin', () => {
     renderRoom({ state: 'CHALLENGED', paidAt: NOW_SEC - 300 * H, challengedAt: NOW_SEC - 241 * H });
     expect(primary().getByRole('button', { name: /Release Funds/i })).toBeEnabled();
-    expect(secondary().getByRole('button', { name: /Burn Expired/i })).toBeEnabled();
+    expect(secondary().getByRole('button', { name: /Expired: send to treasury/i })).toBeEnabled();
     expect(secondary().getByRole('button', { name: /Propose Cancel/i })).toBeEnabled();
     expect(screen.queryByTestId('settlement-proposal-card')).not.toBeInTheDocument();
     expect(screen.getByTestId('chain-fallback-notice')).toBeInTheDocument();
@@ -150,7 +150,7 @@ describe('P4 yedek işlem odası (zincir verisi)', () => {
     renderRoom({ maker: OTHER, taker: ME, state: 'CHALLENGED', paidAt: NOW_SEC - 100 * H, challengedAt: NOW_SEC - 10 * H });
     expect(screen.queryByRole('button', { name: /Release Funds/i })).not.toBeInTheDocument();
     expect(secondary().getByRole('button', { name: /Propose Cancel/i })).toBeEnabled();
-    expect(screen.queryByRole('button', { name: /Burn Expired/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Expired: send to treasury/i })).not.toBeInTheDocument();
     expect(screen.queryByTestId('settlement-proposal-card')).not.toBeInTheDocument();
   });
 

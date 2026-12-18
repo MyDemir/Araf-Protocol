@@ -13,7 +13,7 @@ const WATCH_MSG = {
 
 export const TokenBalancesView = ({ lang = 'EN', tokens, balances, onWatch, notice }) => (
   <div className="mt-3" data-testid="token-balances">
-    <p className="text-[10px] uppercase tracking-wider text-textMuted mb-1.5">{tx(lang, 'Token bakiyeleri', 'Token balances')}</p>
+    <p className="text-[11px] font-semibold text-textMuted mb-1.5">{tx(lang, 'Token bakiyeleri', 'Token balances')}</p>
     <div className="grid gap-2">
       {tokens.map((t) => {
         const b = balances?.[t.key];
@@ -23,7 +23,7 @@ export const TokenBalancesView = ({ lang = 'EN', tokens, balances, onWatch, noti
         return (
           <div key={t.key} className="flex flex-wrap items-center justify-between gap-2 bg-elevated border border-borderSubtle rounded-lg px-3 py-2">
             <div className="min-w-0">
-              <p className="text-[10px] uppercase tracking-wider text-textMuted">{t.symbol}</p>
+              <p className="text-[11px] font-semibold text-textMuted">{t.symbol}</p>
               <p className="text-sm font-bold tabular-nums text-textPrimary" data-testid={`token-balance-${t.key}`}>{value}</p>
             </div>
             <button type="button" onClick={() => onWatch(t)} data-testid={`token-watch-${t.key}`} className="shrink-0 px-2 py-1 rounded-md text-[11px] font-semibold border border-borderSubtle bg-surface text-textSecondary hover:text-textPrimary hover:border-borderStrong">

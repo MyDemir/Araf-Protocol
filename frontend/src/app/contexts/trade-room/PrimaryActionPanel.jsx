@@ -34,7 +34,7 @@ export const ActionGuidanceButton = ({ action, actionCallbacks, disabledReasons 
         {label}
       </button>
       {allDisabledReasons.length > 0 && (
-        <p className="mt-1.5 text-xs text-warning">{allDisabledReasons.join(' · ')}</p>
+        <p className="mt-1.5 text-sm text-warning">{allDisabledReasons.join(' · ')}</p>
       )}
     </div>
   );
@@ -60,7 +60,7 @@ export const PrimaryActionPanel = ({ primaryAction: primaryActionProp, disabledR
       {primaryAction?.description && <p className="mt-1 text-sm leading-relaxed text-textSecondary">{primaryAction.description}</p>}
       {children && <div className="mt-3 space-y-3">{children}</div>}
       <ActionGuidanceButton action={primaryAction} actionCallbacks={actionCallbacks} disabledReasons={disabledReasons} />
-      {!isExecutable && disabledReasons.length > 0 && <p className="mt-2 text-xs text-warning">{disabledReasons.join(' · ')}</p>}
+      {!isExecutable && disabledReasons.length > 0 && <p className="mt-2 text-sm text-warning">{disabledReasons.join(' · ')}</p>}
     </div>
   );
 };

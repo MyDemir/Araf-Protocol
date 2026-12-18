@@ -6,8 +6,8 @@ export const tradeTermsCopy = {
   bleedingEscrow: { TR: 'Eriyen emanet', EN: 'Bleeding escrow' },
   releaseFunds: { TR: 'Ödemeyi Onayla', EN: 'Release Funds' },
   release: { TR: 'Serbest Bırak', EN: 'Release' },
-  burn: { TR: 'Yak', EN: 'Burn' },
-  burnExpiredTrade: { TR: 'Süre Aşımı Yakımı', EN: 'Burn Expired Trade' },
+  burn: { TR: 'Hazineye aktar', EN: 'Send to treasury' },
+  burnExpiredTrade: { TR: 'Süresi doldu: hazineye aktar', EN: 'Expired: send to treasury' },
   settlement: { TR: 'Uzlaşma', EN: 'Settlement' },
 };
 

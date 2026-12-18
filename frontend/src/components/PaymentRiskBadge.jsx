@@ -63,12 +63,12 @@ function PaymentRiskSummary({ lang, riskEntry, compact }) {
         </p>
       )}
       {isGenericSignal && (
-        <p className="text-xs text-amber-300 leading-snug">
+        <p className="text-xs text-warning leading-snug">
           {getPaymentRiskSummaryCopy('genericWarning', lang)}
         </p>
       )}
       {isRestrictedSignal && (
-        <p className="text-xs text-red-400 leading-snug">
+        <p className="text-xs text-danger leading-snug">
           {getPaymentRiskSummaryCopy('restrictedAvailability', lang)}
         </p>
       )}
@@ -109,7 +109,7 @@ function PaymentRiskTechnicalDisclosure({ lang, riskEntry, defaultOpen = false }
             {getPaymentRiskSummaryCopy('previewOnly', lang)}
           </p>
           {(riskLevel === 'RESTRICTED' || riskEntry.enabled === false) && (
-            <p className="text-xs text-red-400 mt-2">
+            <p className="text-xs text-danger mt-2">
               {getPaymentRiskSummaryCopy('restrictedAvailability', lang)}
             </p>
           )}

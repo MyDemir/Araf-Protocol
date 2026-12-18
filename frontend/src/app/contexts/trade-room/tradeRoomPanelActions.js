@@ -156,7 +156,7 @@ export const buildTradeRoomPanelCallbacks = ({
     } : {}),
     burn_expired: withGuard(handleBurnExpired, {
       disabled: isContractLoading || !burnExpiredDeadlinePassed,
-      disabledReasons: !burnExpiredDeadlinePassed ? [lang === 'TR' ? '10 günlük yakma süresi henüz dolmadı.' : '10-day burn deadline has not passed.'] : [],
+      disabledReasons: !burnExpiredDeadlinePassed ? [lang === 'TR' ? '10 günlük süre henüz dolmadı; hazineye aktarım kapalı.' : '10-day deadline has not passed; treasury transfer is closed.'] : [],
     }),
   };
 };

@@ -18,7 +18,7 @@ const HomeHowItWorks = ({ content }) => (
             </span>
             <div className="min-w-0">
               <p className="text-sm font-semibold text-textPrimary"><span className="text-textMuted tabular-nums mr-1">{i + 1}.</span>{step.title}</p>
-              <p className="text-xs md:text-sm text-textSecondary leading-relaxed">{step.text}</p>
+              <p className="text-sm text-textSecondary leading-relaxed">{step.text}</p>
             </div>
           </li>
         );

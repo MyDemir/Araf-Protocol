@@ -6,7 +6,7 @@ import { tx as t } from '../../copy';
 // [TR] Backend'e bağlı parçaların (ödeme bilgisi, sohbet, dekont) yerine gösterilen tek not.
 // [EN] The single note shown in place of backend-bound parts (payment details, chat, receipt).
 export const ChainFallbackNotice = ({ lang = 'EN', className = 'mb-4' }) => (
-  <p data-testid="chain-fallback-notice" role="status" className={`${className} rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-xs md:text-sm text-textPrimary`}>
+  <p data-testid="chain-fallback-notice" role="status" className={`${className} rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-sm text-textPrimary`}>
     {t(lang,
       'Sunucuya ulaşılamıyor; ödeme bilgileri gösterilemiyor. Kontrat işlemleri çalışır.',
       'The server is unreachable; payment details cannot be shown. Contract actions still work.')}
@@ -25,7 +25,7 @@ export const ChainFallbackReceiptPicker = ({ lang = 'EN', hash = '', onSelect })
         : t(lang, 'Dekont seç (cihazda özetlenir)', 'Select receipt (hashed on this device)')}
     </label>
     {hash && <p data-testid="chain-fallback-receipt-hash" className="mt-1 text-[11px] font-mono text-textMuted text-center break-all">{hash.length > 28 ? `${hash.slice(0, 26)}…` : hash}</p>}
-    <p data-testid="chain-fallback-receipt-warning" role="note" className="mt-2 rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-xs text-textPrimary">
+    <p data-testid="chain-fallback-receipt-warning" role="note" className="mt-2 rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-sm text-textPrimary">
       {t(lang,
         'Dekont karşı tarafa iletilmeyecek; yalnızca özeti zincire yazılır. Dekontu sakla, uyuşmazlıkta göstermen gerekebilir.',
         'The receipt will not be sent to the counterparty; only its digest is written on-chain. Keep the receipt, you may need to show it in a dispute.')}
@@ -79,14 +79,14 @@ export const ChainFallbackTradesPanel = ({ lang = 'EN', chainFallback, compact =
   return (
     <section data-testid="chain-fallback-panel" className={`${compact ? 'mb-6' : 'mb-4'} min-w-0 rounded-2xl border border-warning/40 bg-surface p-4`}>
       <h2 className="text-sm font-bold text-textPrimary">{t(lang, 'Zincirden okunan işlemleriniz', 'Your trades read from the chain')}</h2>
-      <p className="mt-1 text-xs text-textSecondary">
+      <p className="mt-1 text-sm text-textSecondary">
         {t(lang,
           'Sunucu işlem listesini veremiyor. Bu cihazda bilinen işlem numaraları doğrudan kontrattan okunur; kontrat son söz sahibidir.',
           'The server cannot provide your trade list. Trade numbers known on this device are read directly from the contract, which has the final say.')}
       </p>
 
       {failedCount > 0 && (
-        <p data-testid="chain-fallback-failed" role="status" className="mt-3 rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-xs text-textPrimary">
+        <p data-testid="chain-fallback-failed" role="status" className="mt-3 rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-sm text-textPrimary">
           {t(lang,
             `${failedCount} işlem okunamadı, bilgiler eski olabilir.`,
             `${failedCount} ${failedCount === 1 ? 'trade' : 'trades'} could not be read, information may be outdated.`)}
@@ -109,7 +109,7 @@ export const ChainFallbackTradesPanel = ({ lang = 'EN', chainFallback, compact =
           </li>
         ))}
         {!trades.length && (
-          <li className="rounded-xl border border-borderSubtle bg-elevated/40 p-3 text-xs italic text-textMuted">
+          <li className="rounded-xl border border-borderSubtle bg-elevated/40 p-3 text-sm italic text-textMuted">
             {loading || !loadedAt
               ? t(lang, 'Zincirden okunuyor…', 'Reading from the chain…')
               : t(lang, 'Bu cihazda bilinen açık işlem yok. İşlem numaranızı biliyorsanız aşağıdan açabilirsiniz.', 'No open trade is known on this device. If you know your trade number you can open it below.')}
@@ -135,7 +135,7 @@ export const ChainFallbackTradesPanel = ({ lang = 'EN', chainFallback, compact =
             {pending ? '…' : t(lang, 'Aç', 'Open')}
           </button>
         </div>
-        {message?.text && <p role="alert" data-testid="chain-fallback-manual-message" data-status={message.status} className="mt-1.5 text-xs text-warning">{message.text}</p>}
+        {message?.text && <p role="alert" data-testid="chain-fallback-manual-message" data-status={message.status} className="mt-1.5 text-sm text-warning">{message.text}</p>}
       </form>
     </section>
   );
