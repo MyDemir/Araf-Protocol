@@ -428,7 +428,7 @@ function AdminPanel({ lang, authenticatedFetch, isAuthenticated, authChecked, sh
     { labelTR: 'Kısmi Dolu Emir', labelEN: 'Partially Filled', value: kpiInt(stats?.partially_filled_orders), tone: 'text-textPrimary' },
     { labelTR: 'Dolan Emir', labelEN: 'Filled Orders', value: kpiInt(stats?.filled_orders), tone: 'text-textPrimary' },
     { labelTR: 'İptal Emir', labelEN: 'Canceled Orders', value: kpiInt(stats?.canceled_orders), tone: 'text-textPrimary' },
-    { labelTR: 'Yanan Bond', labelEN: 'Burned Bonds', value: kpiAmount(stats?.burned_bonds_usdt), tone: 'text-danger' },
+    { labelTR: 'Hazineye Aktarılan Bond', labelEN: 'Bonds Sent to Treasury', value: kpiAmount(stats?.burned_bonds_usdt), tone: 'text-danger' },
     { labelTR: 'Eksik Snapshot', labelEN: 'Incomplete Snapshot Trades', value: kpiInt(tradeCounts?.incompleteSnapshot), tone: 'text-warning' },
     { labelTR: 'Challenged', labelEN: 'Challenged Trades', value: kpiInt(tradeCounts?.challenged), tone: 'text-warning' },
     { labelTR: 'DLQ Depth', labelEN: 'DLQ Depth', value: kpiInt(dlq?.depth), tone: Number(dlq?.depth || 0) > 0 ? 'text-warning' : 'text-success' },
