@@ -368,7 +368,7 @@ const SystemStatusBarView = ({ statuses, isTestnet, isRegisteringWallet, onRegis
                       type="button"
                       onClick={onRegisterWallet || undefined}
                       disabled={isRegisteringWallet}
-                      className="bg-warning text-black px-4 py-1.5 rounded-lg text-xs font-bold hover:opacity-90 disabled:opacity-50 transition shrink-0"
+                      className="bg-warning text-black [:root[data-theme=day]_&]:text-white px-4 py-1.5 rounded-lg text-xs font-bold hover:opacity-90 disabled:opacity-50 transition shrink-0"
                     >
                       {isRegisteringWallet ? <LoaderCircle className="w-4 h-4 animate-spin" strokeWidth={1.8} aria-hidden="true" /> : (lang === 'TR' ? 'Kaydet' : 'Register')}
                     </button>
