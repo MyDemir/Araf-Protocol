@@ -50,7 +50,7 @@ const {
   buildPayoutFingerprintHmac,
   encryptField,
 } = require("../services/encryption");
-const { buildPayoutPayload, verifyPayoutAttestation } = require("../services/payoutAttestation");
+const { buildPayoutPayload, buildPayoutAttestationMessage, verifyPayoutAttestation } = require("../services/payoutAttestation");
 const { getSignatureProvider } = require("../services/signatureVerifier");
 const { resolveExpectedChainIdOrThrow } = require("../services/expectedChain");
 const User = require("../models/User");
@@ -252,6 +252,17 @@ function _expectedChainId() {
     isProduction: process.env.NODE_ENV === "production",
     rpcUrl: process.env.BASE_RPC_URL,
     surface: "payout-attestation",
+  });
+}
+
+/** [TR] Doğrulanmış gövdeden imzalanacak yük; /profile/attestation-message ve PUT /profile ortak kullanır. */
+function _attestationPayload({ rail, country, contact, fields }) {
+  return buildPayoutPayload({
+    rail,
+    country,
+    details: _buildCanonicalDetailsByRail(rail, fields),
+    contactChannel: contact.channel,
+    contactValue: contact.value,
   });
 }
 
@@ -622,6 +633,32 @@ router.get("/me", requireAuth, asyncHandler(async (req, res) => {
 }));
 
 /**
+ * POST /api/auth/profile/attestation-message
+ * [TR] Satıcının imzalayacağı beyan metni: PUT /profile ile aynı normalizasyon ve doğrulama; hiçbir şey yazmaz.
+ * [EN] The statement the seller signs, built exactly as PUT /profile will verify it; writes nothing.
+ */
+router.post("/profile/attestation-message", requireAuth, requireSessionWalletMatch, authLimiter, asyncHandler(async (req, res) => {
+  const { error, value } = PROFILE_SCHEMA.validate(_normalizePayoutProfileBody(req.body));
+  // [TR] Gövde düz PII taşır: hata loglarına girmesin.
+  req.body = {};
+  if (error) {
+    return res.status(400).json({ error: error.message });
+  }
+  const chainId = _expectedChainId();
+  if (!chainId) {
+    return res.status(400).json({ error: "Ödeme bilgisi beyanı doğrulanamadı." });
+  }
+  res.set("Cache-Control", "no-store, max-age=0");
+  return res.json({
+    message: buildPayoutAttestationMessage({
+      wallet: req.wallet,
+      chainId,
+      payload: _attestationPayload(value.payoutProfile),
+    }),
+  });
+}));
+
+/**
  * PUT /api/auth/profile
  * PII alanlarını şifreleyerek kullanıcının profilini günceller.
  *
@@ -646,19 +683,12 @@ router.put("/profile", requireAuth, requireSessionWalletMatch, authLimiter, asyn
     // [TR] Gövde her zaman tam ödeme profilini taşır, bu yüzden beyan her yazımda zorunludur. İmzalanan yük,
     //      normalize edilip şifrelenecek değerlerin kendisidir.
     const chainId = _expectedChainId();
-    const { rail, country, contact, fields } = value.payoutProfile;
     let attested;
     try {
       attested = await verifyPayoutAttestation({
         wallet: req.wallet,
         chainId,
-        payload: buildPayoutPayload({
-          rail,
-          country,
-          details: _buildCanonicalDetailsByRail(rail, fields),
-          contactChannel: contact.channel,
-          contactValue: contact.value,
-        }),
+        payload: _attestationPayload(value.payoutProfile),
         attestation,
         provider: getSignatureProvider(),
       });

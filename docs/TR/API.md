@@ -137,6 +137,11 @@ Middleware: `authLimiter` (bilinçli olarak `requireAuth` **yok**).
 
 Süresi dolmuş ama imzası geçerli JWT ile ya da yalnız `araf_refresh` cookie'si ile çalışır. Kimlik yine kriptografik olarak çözülür: önce JWT imzası, yoksa sunucuda kayıtlı refresh kaydı. İmzalı JWT varsa blacklist'e alınır; çözülen cüzdanın tüm refresh aileleri iptal edilir; iki cookie temizlenir. Kimlik çözülemezse yalnız cookie'ler temizlenir. Başarıda `{ success: true, message }` döner. JWT blacklist yazımı başarısız olursa (çalıntı JWT TTL sonuna dek geçerli kalabilir) cookie'ler yine temizlenir ama yanıt `503 { code: "LOGOUT_REVOKE_INCOMPLETE" }` olur; istemci çıkışın tamamlanmadığını bilir ve yeniden dener.
 
+### `POST /api/auth/profile/attestation-message`
+Middleware: `requireAuth`, `requireSessionWalletMatch`, `authLimiter`.
+
+Gövde `PUT /api/auth/profile` ile aynıdır (`payout_attestation` olmadan). Aynı normalizasyon ve doğrulamayı uygular, hiçbir şey yazmaz; satıcının imzalayacağı metni `200 { message }` olarak döner. Geçersiz girdide PUT ile aynı `400`.
+
 ### `PUT /api/auth/profile`
 Middleware: `requireAuth`, `requireSessionWalletMatch`, `authLimiter`.
 

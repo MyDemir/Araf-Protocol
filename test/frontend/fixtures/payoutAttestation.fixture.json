@@ -1,0 +1,22 @@
+{
+  "wallet": "0x1111111111111111111111111111111111111111",
+  "chainId": 8453,
+  "payoutProfile": {
+    "rail": "TR_IBAN",
+    "country": "TR",
+    "contact": {
+      "channel": "telegram",
+      "value": "satici_1"
+    },
+    "fields": {
+      "account_holder_name": "Ayşe Yılmaz",
+      "iban": "TR330006100519786457841326",
+      "routing_number": null,
+      "account_number": null,
+      "account_type": null,
+      "bic": null,
+      "bank_name": "Banka"
+    }
+  },
+  "message": "Araf Protocol ödeme bilgisi beyanı\nCüzdan: 0x1111111111111111111111111111111111111111\nZincir: 8453\nSürüm: 1\nBilgi: {\"contact\":{\"channel\":\"telegram\",\"value\":\"satici_1\"},\"country\":\"TR\",\"payout_details\":{\"account_holder_name\":\"Ayşe Yılmaz\",\"account_number\":null,\"account_type\":null,\"bank_name\":\"Banka\",\"bic\":null,\"iban\":\"TR330006100519786457841326\",\"routing_number\":null},\"rail\":\"TR_IBAN\"}"
+}

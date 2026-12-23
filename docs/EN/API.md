@@ -137,6 +137,11 @@ Middleware: `authLimiter` (deliberately **no** `requireAuth`).
 
 Works with a validly-signed but expired JWT, or with the `araf_refresh` cookie alone. The identity is still cryptographically resolved: JWT signature first, otherwise the server-side refresh record. If a signed JWT is present it is blacklisted; all refresh families of the resolved wallet are revoked; both cookies are cleared. When no identity can be resolved only the cookies are cleared. On success it returns `{ success: true, message }`. If the JWT blacklist write fails (a stolen JWT could stay valid until its TTL ends) the cookies are still cleared but the response is `503 { code: "LOGOUT_REVOKE_INCOMPLETE" }`, so the client knows logout did not fully complete and retries.
 
+### `POST /api/auth/profile/attestation-message`
+Middleware: `requireAuth`, `requireSessionWalletMatch`, `authLimiter`.
+
+Same body as `PUT /api/auth/profile` (without `payout_attestation`). Applies the same normalization and validation, writes nothing, and returns the text the seller signs as `200 { message }`. Invalid input gets the same `400` as PUT.
+
 ### `PUT /api/auth/profile`
 Middleware: `requireAuth`, `requireSessionWalletMatch`, `authLimiter`.
 

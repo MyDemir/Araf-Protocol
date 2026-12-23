@@ -41,6 +41,7 @@ const worker = require("../../backend/scripts/services/eventListener");
 const {
   canonicalPayoutJson,
   buildPayoutAttestationMessage,
+  buildPayoutPayload,
   verifyPayoutAttestation,
 } = require("../../backend/scripts/services/payoutAttestation");
 
@@ -198,6 +199,45 @@ describe("PUT /api/auth/profile payout_attestation", () => {
     expect(res.status).toBe(200);
     expect(saved.payout_profile.attestation.signature_enc).toBeNull();
     expect(saved.payout_profile.attestation.chain_id).toBeNull();
+  });
+});
+
+describe("POST /api/auth/profile/attestation-message", () => {
+  const messageFor = (payoutProfile) => request(app).post("/api/auth/profile/attestation-message").send({ payoutProfile });
+
+  it("returns the message PUT accepts for the same raw input and writes nothing", async () => {
+    const raw = {
+      rail: "tr_iban",
+      country: " tr ",
+      contact: { channel: "Telegram", value: "@satici_1 " },
+      fields: { ...PROFILE.fields, account_holder_name: "  Ayşe   Yılmaz ", iban: "tr33 0006 1005 1978 6457 8413 26" },
+    };
+    const res = await messageFor(raw);
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ message: (await sign()).message });
+    expect(saved).toBeNull();
+
+    const attestation = { message: res.body.message, signature: await seller.signMessage(res.body.message) };
+    const stored = await request(app).put("/api/auth/profile").send({ payoutProfile: raw, payout_attestation: attestation });
+    expect(stored.status).toBe(200);
+  });
+
+  it("answers invalid input with the same 400 as PUT", async () => {
+    const bad = { ...PROFILE, fields: { ...PROFILE.fields, iban: "TR00" } };
+    const res = await messageFor(bad);
+    const viaPut = await request(app).put("/api/auth/profile").send({ payoutProfile: bad });
+    expect(res.status).toBe(400);
+    expect(res.body).toEqual(viaPut.body);
+  });
+
+  it("builds the sample shared with the frontend test byte for byte", () => {
+    const fixture = require("../frontend/fixtures/payoutAttestation.fixture.json");
+    const { rail, country, fields, contact } = fixture.payoutProfile;
+    expect(buildPayoutAttestationMessage({
+      wallet: fixture.wallet,
+      chainId: fixture.chainId,
+      payload: buildPayoutPayload({ rail, country, details: fields, contactChannel: contact.channel, contactValue: contact.value }),
+    })).toBe(fixture.message);
   });
 });
 
