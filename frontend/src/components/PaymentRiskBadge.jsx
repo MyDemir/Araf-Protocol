@@ -2,10 +2,10 @@ import { useState } from 'react';
 import { getPaymentRiskLevelLabel, getPaymentRiskSummaryCopy } from '../app/copy';
 
 const RISK_LEVEL_CLASS = {
-  LOW: 'text-emerald-400 border-emerald-500/30 bg-emerald-900/20',
-  MEDIUM: 'text-amber-400 border-amber-500/30 bg-amber-900/20',
-  HIGH: 'text-orange-400 border-orange-500/30 bg-orange-900/20',
-  RESTRICTED: 'text-red-400 border-red-500/40 bg-red-900/20',
+  LOW: 'text-emerald-400 border-emerald-500/30 bg-emerald-900/20 [:root[data-theme=day]_&]:text-emerald-700 [:root[data-theme=day]_&]:bg-emerald-500/10',
+  MEDIUM: 'text-amber-400 border-amber-500/30 bg-amber-900/20 [:root[data-theme=day]_&]:text-amber-700 [:root[data-theme=day]_&]:bg-amber-500/10',
+  HIGH: 'text-orange-400 border-orange-500/30 bg-orange-900/20 [:root[data-theme=day]_&]:text-orange-700 [:root[data-theme=day]_&]:bg-orange-500/10',
+  RESTRICTED: 'text-red-400 border-red-500/40 bg-red-900/20 [:root[data-theme=day]_&]:text-red-700 [:root[data-theme=day]_&]:bg-red-500/10',
 };
 
 const TECHNICAL_FIELDS = [

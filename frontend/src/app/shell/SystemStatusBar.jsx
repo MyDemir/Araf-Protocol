@@ -42,7 +42,7 @@ export const resolveSystemStatuses = ({
     statuses.push({
       key: 'env_error',
       tone: 'danger',
-      title: t(lang, 'Sistem Yapılandırma Uyarısı', 'System Configuration Warning'),
+      title: t(lang, 'Sistem yapılandırma uyarısı', 'System Configuration Warning'),
       message: t(
         lang,
         'Bazı sistem ayarları doğrulanamadı. İşlem öncesi teknik durumu kontrol edin.',
@@ -57,7 +57,7 @@ export const resolveSystemStatuses = ({
     statuses.push({
       key: 'unsupported_chain',
       tone: 'danger',
-      title: t(lang, 'Desteklenmeyen Ağ', 'Unsupported Network'),
+      title: t(lang, 'Desteklenmeyen ağ', 'Unsupported Network'),
       message: names
         ? t(lang, `Yanlış Ağ! Lütfen ${names} ağına geçin.`, `Wrong Network! Please switch to ${names}.`)
         : t(lang, 'Lütfen desteklenen ağa geçin.', 'Please switch to a supported network.'),
@@ -70,7 +70,7 @@ export const resolveSystemStatuses = ({
     statuses.push({
       key: 'paused',
       tone: 'danger',
-      title: t(lang, 'Protokol Bakım Modunda', 'Protocol in Maintenance'),
+      title: t(lang, 'Protokol bakım modunda', 'Protocol in Maintenance'),
       message: t(lang, 'Sistem şu an bakım modundadır. Yeni işlem açılamaz.', 'System is currently in maintenance mode. New trades cannot be opened.'),
     });
   }
@@ -79,7 +79,7 @@ export const resolveSystemStatuses = ({
     statuses.push({
       key: 'wallet_unregistered',
       tone: 'warning',
-      title: t(lang, 'Cüzdan On-Chain Kayıtlı Değil', 'Wallet Not Registered'),
+      title: t(lang, 'Cüzdan on-chain kayıtlı değil', 'Wallet Not Registered'),
       message: t(lang, `Anti-Sybil ${WALLET_AGE_MIN_DAYS} gün kontrolü için cüzdanınızı kaydedin.`, `Register your wallet for the ${WALLET_AGE_MIN_DAYS}-day Anti-Sybil check.`),
       action: 'register_wallet',
       isActionLoading: isRegisteringWallet,
@@ -90,7 +90,7 @@ export const resolveSystemStatuses = ({
     statuses.push({
       key: 'wallet_age_pending',
       tone: 'warning',
-      title: t(lang, 'Cüzdan Yaşı Bekleniyor', 'Wallet Age Pending'),
+      title: t(lang, 'Cüzdan yaşı bekleniyor', 'Wallet Age Pending'),
       message: t(
         lang,
         `Cüzdan kayıtlı ancak ${WALLET_AGE_MIN_DAYS} günlük yaş şartı henüz dolmadı. Kalan süre: ~${walletAgeRemainingDays ?? '?'} gün.`,
@@ -103,7 +103,7 @@ export const resolveSystemStatuses = ({
     statuses.push({
       key: 'auth_required',
       tone: 'warning',
-      title: t(lang, 'Oturum Doğrulaması Gerekli', 'Session Verification Required'),
+      title: t(lang, 'Oturum doğrulaması gerekli', 'Session Verification Required'),
       message: t(lang, 'Korunan bölümler için yeniden giriş yapın.', 'Sign in again to access protected areas.'),
     });
   }
@@ -112,7 +112,7 @@ export const resolveSystemStatuses = ({
     statuses.push({
       key: 'pending_backend_sync',
       tone: 'info',
-      title: t(lang, 'İşlem Senkronizasyonu Bekleniyor', 'Trade Sync Pending'),
+      title: t(lang, 'İşlem senkronizasyonu bekleniyor', 'Trade Sync Pending'),
       message: t(lang, 'İşlem zincire yazıldı; backend kaydı hazırlanıyor.', 'Trade is on-chain; backend record is being prepared.'),
       // [TR] Kapatma imzası: başka bir işlemin senkron uyarısı yeniden görünür. [EN] Dismiss signature: per trade.
       signature: activeTrade.onchainId ?? activeTrade.id ?? null,
@@ -355,7 +355,7 @@ const SystemStatusBarView = ({ statuses, isTestnet, isRegisteringWallet, onRegis
                   <p className="hidden md:block opacity-90">{status.message}</p>
                   {Array.isArray(status.details) && status.details.length > 0 && (
                     <details className="mt-1 opacity-85">
-                      <summary className="cursor-pointer">{lang === 'TR' ? 'Teknik Detay' : 'Technical Details'}</summary>
+                      <summary className="cursor-pointer">{lang === 'TR' ? 'Teknik detay' : 'Technical Details'}</summary>
                       <ul className="list-disc pl-4 mt-1 break-words">
                         {status.details.map((detail, idx) => <li key={idx}>{envErrorMessage(detail)}</li>)}
                       </ul>
@@ -368,7 +368,7 @@ const SystemStatusBarView = ({ statuses, isTestnet, isRegisteringWallet, onRegis
                       type="button"
                       onClick={onRegisterWallet || undefined}
                       disabled={isRegisteringWallet}
-                      className="bg-warning text-black px-4 py-1.5 rounded-lg text-xs font-bold hover:opacity-90 disabled:opacity-50 transition shrink-0"
+                      className="bg-warning text-black [:root[data-theme=day]_&]:text-white px-4 py-1.5 rounded-lg text-xs font-bold hover:opacity-90 disabled:opacity-50 transition shrink-0"
                     >
                       {isRegisteringWallet ? <LoaderCircle className="w-4 h-4 animate-spin" strokeWidth={1.8} aria-hidden="true" /> : (lang === 'TR' ? 'Kaydet' : 'Register')}
                     </button>

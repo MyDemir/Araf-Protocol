@@ -61,7 +61,7 @@ const Row = ({ icon, label, count, active, tone = 'default', onClick }) => (
   </button>
 );
 const SectionLabel = ({ children }) => (
-  <p className="px-3 mb-1.5 text-[11px] font-semibold tracking-wider text-textMuted">{children}</p>
+  <p className="px-3 mb-1.5 text-xs font-semibold text-textSecondary">{children}</p>
 );
 
 // [TR] Ayarlanmamış sosyal linkler gösterilmez (önceden github.com / x.com ana sayfasına gidiyordu).
@@ -258,7 +258,7 @@ export const buildAppViews = (ctx) => {
           <ThemeToggle lang={lang} />
         </div>
         <button onClick={() => setLang(lang === 'TR' ? 'EN' : 'TR')} title={lang === 'TR' ? 'Dili Değiştir' : 'Change Language'} className="w-11 h-11 -my-1 flex items-center justify-center rounded-xl text-xs font-bold text-textMuted hover:text-textPrimary hover:bg-elevated transition">{lang}</button>
-        <button onClick={handleAuthAction} title={isConnected && isAuthenticated ? (lang === 'TR' ? 'Profil Merkezi' : 'Profile Center') : (lang === 'TR' ? 'Cüzdan Bağla' : 'Connect Wallet')} className={`w-10 h-10 rounded-full border-2 flex items-center justify-center transition-all shadow-lg mx-auto ${isConnected && isAuthenticated ? 'border-emerald-500 bg-emerald-900/20 text-emerald-400 hover:bg-emerald-900/40 shadow-[0_0_10px_rgba(16,185,129,0.2)]' : 'border-borderStrong bg-surface text-textMuted hover:text-textPrimary hover:border-brand/50 hover:bg-elevated'}`}>
+        <button onClick={handleAuthAction} title={isConnected && isAuthenticated ? (lang === 'TR' ? 'Profil Merkezi' : 'Profile Center') : (lang === 'TR' ? 'Cüzdan Bağla' : 'Connect Wallet')} className={`w-10 h-10 rounded-full border-2 flex items-center justify-center transition-all shadow-lg mx-auto ${isConnected && isAuthenticated ? 'border-emerald-500 bg-emerald-900/20 text-emerald-400 [:root[data-theme=day]_&]:text-emerald-700 hover:bg-emerald-900/40 shadow-[0_0_10px_rgba(16,185,129,0.2)]' : 'border-borderStrong bg-surface text-textMuted hover:text-textPrimary hover:border-brand/50 hover:bg-elevated'}`}>
           {isLoggingIn || !authChecked ? <LoaderCircle className="w-4 h-4 animate-spin" strokeWidth={1.8} aria-hidden="true" /> : <Wallet className="w-5 h-5" strokeWidth={1.8} aria-hidden="true" />}
         </button>
       </div>
@@ -298,7 +298,7 @@ export const buildAppViews = (ctx) => {
           </div>
 
           <nav className="mb-5">
-            <SectionLabel>{tr ? 'PAZAR' : 'MARKET'}</SectionLabel>
+            <SectionLabel>{tr ? 'Pazar' : 'Market'}</SectionLabel>
             {/* [TR] Sayaç yalnız seçili varlıkta gösterilir: sunucu yalnız o varlığın emirlerini döndürür. */}
             {[
               { value: 'ALL', icon: ico(Layers), label: tr ? 'Tüm emirler' : 'All orders' },
@@ -319,7 +319,7 @@ export const buildAppViews = (ctx) => {
           {navUnlocked ? (
             <>
           <nav className="mb-5">
-            <SectionLabel>{tr ? 'İŞLEMLERİM' : 'MY TRADES'}</SectionLabel>
+            <SectionLabel>{tr ? 'İşlemlerim' : 'My trades'}</SectionLabel>
             {['LOCKED', 'PAID', 'CHALLENGED'].map(status => {
               const isExpanded = expandedStatus === status;
               const statusTrades = activeEscrows.filter(e => e.state === status);
@@ -349,7 +349,7 @@ export const buildAppViews = (ctx) => {
           </nav>
 
           <nav className="mb-5">
-            <SectionLabel>{tr ? 'UZLAŞMA' : 'SETTLEMENT'}</SectionLabel>
+            <SectionLabel>{tr ? 'Uzlaşma' : 'Settlement'}</SectionLabel>
             <Row icon={ico(Handshake)} label={tr ? 'Açık teklifler' : 'Open proposals'} count={Number(settlementCounts.PROPOSED || 0)} onClick={() => setCurrentView('operations')} />
             {Number(settlementCounts.ACTION_REQUIRED || 0) > 0 && (
               <Row icon={ico(Hourglass)} label={tr ? 'Yanıtını bekliyor' : 'Needs your reply'} count={Number(settlementCounts.ACTION_REQUIRED)} tone="danger" onClick={() => setCurrentView('operations')} />
@@ -1020,7 +1020,7 @@ export const buildAppViews = (ctx) => {
                 {['LOCKED', 'PAID', 'CHALLENGED'].includes(roomState) && cancelStatus === 'proposed_by_other' && (
                   <div className="mb-4 p-4 bg-warning/10 border border-warning/30 rounded-xl">
                     <p className="flex items-center gap-1.5 text-sm font-bold text-textPrimary"><Undo2 className="w-4 h-4" strokeWidth={1.8} aria-hidden="true" />{lang === 'TR' ? 'Karşı taraf iptal teklif etti' : 'Counterparty proposed a cancel'}</p>
-                    <p className="text-xs text-textMuted mt-1">
+                    <p className="text-xs text-textSecondary mt-1">
                       {roomState === 'LOCKED'
                         ? (lang === 'TR' ? 'Ödeme bildirilmediği için kesinti yok.' : 'No fees before payment is reported.')
                         : (lang === 'TR' ? 'Protokol ücreti kesilir, kalan iade edilir.' : 'Protocol fee applies; the rest is refunded.')}

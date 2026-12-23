@@ -381,7 +381,7 @@ export const buildAppModals = (ctx) => {
               <div className="flex gap-1 p-1 rounded-xl bg-elevated border border-borderSubtle">
                 {['SELL_CRYPTO', 'BUY_CRYPTO'].map((side) => (
                   <button key={side} type="button" data-testid={`maker-side-${side}`} disabled={sideClosed(side)} onClick={() => setMakerSide(side)}
-                    className={`flex-1 h-9 rounded-lg text-sm font-bold transition disabled:opacity-40 disabled:cursor-not-allowed ${makerSide === side ? (side === 'SELL_CRYPTO' ? 'bg-danger text-white shadow-sm' : 'bg-emerald-600 text-white shadow-sm') : 'text-textMuted hover:text-textPrimary'}`}>
+                    className={`flex-1 h-9 rounded-lg text-sm font-bold transition disabled:opacity-40 disabled:cursor-not-allowed ${makerSide === side ? (side === 'SELL_CRYPTO' ? 'bg-danger text-white shadow-sm' : 'bg-emerald-600 [:root[data-theme=day]_&]:bg-emerald-700 text-white shadow-sm') : 'text-textMuted hover:text-textPrimary'}`}>
                     {getOrderSideCopy(side, 'display', lang)}
                   </button>
                 ))}
