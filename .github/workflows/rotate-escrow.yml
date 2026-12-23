@@ -3,7 +3,8 @@ name: Rotate Escrow
 # Arşiv Faz 2b: escrow rotasyonu / geri yükleme, kontrat deploy ETMEDEN. Çekirdek: .github/scripts/rotate-escrow.js.
 #   precheck : salt okur ön kontrol (registry == vars, chain, eski escrow PAUSE, açık trade/order).
 #   rotate   : yarıda kalan rotasyonu tamamlar (kaldığı yerden devam eder). Yeni escrow = vars.ARAF_ESCROW_ADDRESS
-#              (deploy workflow'u bunu yazmıştır); eski escrow = old_escrow_address girdisi.
+#              (deploy workflow'u yarıda kalan rotasyonda bunu YAZMAZ: önce ARAF_ESCROW_ADDRESS / ARAF_DEPLOYMENT_BLOCK
+#              elle yeni escrow'a çekilir, değerler başarısız deploy'un job özetinde); eski escrow = old_escrow_address girdisi.
 #   restore  : arşivi geri yükler. archive_id = "<chainId>:<0x eski escrow>"; confirm = "RESTORE <0x eski escrow>" (archive_id'deki
 #              adresle aynı olmalı). Şu anki escrow = vars.ARAF_ESCROW_ADDRESS. Hedef escrow ve deploy bloğu manifestten gelir;
 #              çekirdeğin bastığı RESTORE_TARGET_* değerleri Fly'a ve repo değişkenlerine yazılır.

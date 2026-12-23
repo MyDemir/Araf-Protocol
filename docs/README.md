@@ -15,9 +15,9 @@ Her satır: belge, tek cümle amaç, EN | TR bağlantısı ("—" = o dilde yok)
 | Document | Purpose | EN | TR |
 |---|---|---|---|
 | DEPLOY_BASE_SEPOLIA | Base Sepolia deploy via GitHub Actions. / GitHub Actions ile Base Sepolia deploy. | [EN](EN/DEPLOY_BASE_SEPOLIA.md) | [TR](TR/DEPLOY_BASE_SEPOLIA.md) |
-| DEPLOYMENT_GUIDE | Local and manual deployment steps. / Yerel ve elle deploy adımları. | [EN](EN/DEPLOYMENT_GUIDE.md) | [TR](TR/DEPLOYMENT_GUIDE.md) |
+| DEPLOYMENT_GUIDE | Local, mainnet and manual deployment steps. / Yerel, mainnet ve elle deploy adımları. | [EN](EN/DEPLOYMENT_GUIDE.md) | [TR](TR/DEPLOYMENT_GUIDE.md) |
 | ENV | Every environment variable the code reads. / Kodun okuduğu tüm ortam değişkenleri. | [EN](EN/ENV.md) | [TR](TR/ENV.md) |
-| MAINNET_READINESS_CHECKLIST | Pre-mainnet checklist (Turkish only). / Mainnet öncesi kontrol listesi. | — | [TR](TR/MAINNET_READINESS_CHECKLIST.md) |
+| MAINNET_READINESS_CHECKLIST | The single mainnet checklist (Turkish only). / Mainnet için tek ana kontrol listesi. | — | [TR](TR/MAINNET_READINESS_CHECKLIST.md) |
 | PII_ENCRYPTION_MIGRATION | PII encryption key migration procedure. / PII şifreleme anahtarı geçiş prosedürü. | [EN](EN/PII_ENCRYPTION_MIGRATION.md) | [TR](TR/PII_ENCRYPTION_MIGRATION.md) |
 | GOVERNANCE_READINESS | Governance and owner-power readiness. / Yönetişim ve owner yetkileri hazırlığı. | [EN](EN/GOVERNANCE_READINESS.md) | [TR](TR/GOVERNANCE_READINESS.md) |
 
@@ -45,4 +45,5 @@ Her satır: belge, tek cümle amaç, EN | TR bağlantısı ("—" = o dilde yok)
 |---|---|---|---|
 | BACKLOG | Open work items. / Açık işler. | [EN](EN/BACKLOG.md) | [TR](TR/BACKLOG.md) |
 | Spot Liquidity Peace Tier Plan | Planned, not yet implemented (Turkish). / Planlanmış, uygulanmadı. | — | [Plan](Plan/Araf_Spot_Liquidity_Peace_Tier_Plan.md) |
+| Multichain and USDT Conversion Plan | Sizing of multichain and in-Base USDT→USDC conversion, not implemented (Turkish). / İş büyüklüğü araştırması, uygulanmadı. | — | [Plan](Plan/Araf_Multichain_and_USDT_Conversion_Plan.md) |
 | UI Scenario Lab | Dev-only UI scenario preview. / Geliştirici UI senaryo ekranı. | [Plan](Plan/ui_scenario_lab.md) | — |

@@ -82,10 +82,4 @@ Her owner-controlled değişiklik için minimum süreç:
 
 ## 7) Go-live governance kapıları
 
-- [ ] Production owner multisig/eşdeğer; kişisel hot wallet değil.
-- [ ] Public/custom deploy'da `FINAL_OWNER_ADDRESS != TREASURY_ADDRESS`.
-- [ ] Rewards `FINAL_TREASURY_ADDRESS` muhasebe/treasury kontrolünde.
-- [ ] Deploy ve configure tamamlandı; treasury switch yapılmadı.
-- [ ] Verify/smoke geçti.
-- [ ] Treasury switch için ayrı duyuru, ayrı tx, ayrı post-check var.
-- [ ] Tüm config değişiklikleri tx hash ve önce/sonra değerlerle loglandı.
+Bu kapılar tek ana listededir: [MAINNET_READINESS_CHECKLIST.md §7](./MAINNET_READINESS_CHECKLIST.md#7-mainnet-açılış-listesi).

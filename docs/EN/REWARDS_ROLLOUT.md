@@ -101,16 +101,5 @@ Rollout phases are product and operations stages. On-chain, recording, finalizat
 Backend/frontend surfaces: public read-only mirror under `/api/rewards/*` and admin `/api/admin/revenue`, `/api/admin/rewards/health`; `claimable` is never estimated by the backend (use the on-chain getter). The rewards flags in the `.env.example` files (`REWARDS_READ_ONLY`, `REWARDS_SOURCE`) are documentation constants and are not read by code.
 
 ## Pre-Go-Live Verification
-- Vault contract address must be verified from deployment manifest/config.
-- Rewards contract address must be verified from deployment manifest/config.
-- Supported token set must be USDT/USDC.
-- `rewardBps` must start at 4000.
-- Backend/frontend remain read-only / mirror-only.
-- Backend/frontend do not define reward eligibility, weights, outcomes, recipients, or claimable authority.
-- Treasury switch is not part of deployment.
-- Treasury switch is a separate explicit post-verification operation.
-- No production address is hardcoded.
-- Smoke and verify commands must pass before treasury switch (`npm run smoke:rewards` runs on the local Hardhat network; `npm run verify:rewards` is the read-only wiring check; `npm run switch:rewards:treasury` needs `CONFIRM_TREASURY_SWITCH=true` and `EXPECTED_CURRENT_TREASURY_ADDRESS`).
-- Fast clean release / partial settlement / zero-weight outcome recording must be verified in staging.
-- Sponsor/funder cannot choose recipients.
-- Admin cannot drain reward reserve as treasury.
+
+The list is kept in one place (Turkish): [MAINNET_READINESS_CHECKLIST.md → Go-Live Öncesi Doğrulama](../TR/MAINNET_READINESS_CHECKLIST.md#go-live-öncesi-doğrulama).

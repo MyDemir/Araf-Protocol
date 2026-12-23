@@ -10,14 +10,16 @@
 #   stage-runtime-env.sh fly-secrets     # NAME=VALUE satırlarını flyctl secrets import --stage'e verir
 #   stage-runtime-env.sh vercel-deploy   # vercel deploy --prod (build-env listesiyle)
 #   stage-runtime-env.sh health          # /health zorunlu (200), /ready degraded ise ::warning::
-#   stage-runtime-env.sh guard-mode     # K4-01: canlı /ready escrowRegistry.mode == "enforce" değilse ::error:: + çıkış 1
+#   stage-runtime-env.sh guard-mode     # K4-01: canlı /ready escrowRegistry.mode == "enforce" ve .ok == true değilse ::error:: + çıkış 1
+#                                        # GUARD_MODE_ONLY=1: yalnız mode (rotasyon öncesi)
 #   stage-runtime-env.sh rewards-binding # vault/rewards ESCROW'a bağlı mı (eth_call); ON_MISMATCH=error|clear
 #                                        # clear: REVENUE_VAULT/REWARDS boşaltılır, REWARDS_UNBOUND=1 (Fly/Vercel'de silinir)
 #   stage-runtime-env.sh fly-secret-lines | vercel-build-env   # yalnız test içindir; workflow'da kullanılmaz
 #
 # Girdi env (GitHub tarafı adlar):
 #   ESCROW USDT USDC DEPLOY_BLOCK FRONTEND_DOMAIN FLY_APP_NAME
-#   MONGODB_URI REDIS_URL JWT_SECRET MASTER_ENCRYPTION_KEY BASE_SEPOLIA_RPC_URL BASE_SEPOLIA_WS_RPC_URL  (secret)
+#   MONGODB_URI REDIS_URL JWT_SECRET MASTER_ENCRYPTION_KEY BASE_SEPOLIA_RPC_URL  (secret)
+#   BASE_SEPOLIA_WS_RPC_URL                                                                              (secret, opsiyonel)
 #   RELAYER_PRIVATE_KEY BASE_SEPOLIA_RPC_URL_FALLBACKS                                                   (secret, opsiyonel)
 #   ADMIN_WALLETS LIVE_POLL_INTERVAL_MS WORKER_BLOCK_BATCH_SIZE WORKER_REPLAY_BATCH_DELAY_MS EXPECTED_CHAIN_ID (variable, opsiyonel)
 #   REVENUE_VAULT REWARDS  (resolve-rewards-addresses.js çıktısı)
@@ -91,7 +93,7 @@ cmd_validate_optional() {
 # ETHERSCAN_API_KEY bilerek yoktur (yalnız verify).
 cmd_fly_secret_lines() {
   local n
-  for n in MONGODB_URI REDIS_URL JWT_SECRET MASTER_ENCRYPTION_KEY BASE_SEPOLIA_RPC_URL BASE_SEPOLIA_WS_RPC_URL ESCROW USDT USDC DEPLOY_BLOCK FRONTEND_DOMAIN; do
+  for n in MONGODB_URI REDIS_URL JWT_SECRET MASTER_ENCRYPTION_KEY BASE_SEPOLIA_RPC_URL ESCROW USDT USDC DEPLOY_BLOCK FRONTEND_DOMAIN; do
     [ -n "$(val "$n")" ] || die "$n is required for Fly secrets."
   done
   check_frontend_domain
@@ -106,7 +108,8 @@ cmd_fly_secret_lines() {
   printf '%s=%s\n' MASTER_ENCRYPTION_KEY "$MASTER_ENCRYPTION_KEY"
   printf '%s=%s\n' EXPECTED_CHAIN_ID "$TARGET_CHAIN_ID"
   printf '%s=%s\n' BASE_RPC_URL "$BASE_SEPOLIA_RPC_URL"
-  printf '%s=%s\n' BASE_WS_RPC_URL "$BASE_SEPOLIA_WS_RPC_URL"
+  # WS isteğe bağlı: backend WS aboneliği açmaz (services/eventListener.js); boşsa BASE_WS_RPC_URL hiç stage edilmez.
+  if [ -n "$(val BASE_SEPOLIA_WS_RPC_URL)" ]; then printf '%s=%s\n' BASE_WS_RPC_URL "$BASE_SEPOLIA_WS_RPC_URL"; fi
   printf '%s=%s\n' ARAF_ESCROW_ADDRESS "$ESCROW"
   printf '%s=%s\n' BASE_SEPOLIA_USDT_ADDRESS "$USDT"
   printf '%s=%s\n' BASE_SEPOLIA_USDC_ADDRESS "$USDC"
@@ -223,27 +226,32 @@ cmd_health() {
   rm -f "$tmp"
 }
 
-# K4-01: Deploy edilmiş backend'in registry bekçisi modu "enforce" olmalı. /ready kimliksiz görünümde `escrowRegistry.mode`
-# gövdede her durum kodunda (200/503) bulunur; enforce + uyumsuzluk 503'ü beklenen durumdur, bu yüzden yalnız mod okunur.
+# K4-01: Deploy edilmiş backend'in registry bekçisi modu "enforce" ve kaydı env ile uyumlu (ok=true) olmalı. /ready kimliksiz
+# görünümde `escrowRegistry.{mode,ok}` gövdede her durum kodunda (200/503) bulunur; karar yalnız bu iki alandan verilir.
+# GUARD_MODE_ONLY=1: yalnız mode (rotasyon öncesi enforce + escrow_mismatch 503'ü beklenen durumdur).
 # Mod okunamıyorsa (erişilemez, JSON değil, alan yok) doğrulanamadığı için de hata. Gizli değer okunmaz/basılmaz.
 cmd_guard_mode() {
   local base="${HEALTH_BASE_URL:-https://$(val FLY_APP_NAME).fly.dev}"
   local retries="${HEALTH_RETRIES:-12}" delay="${HEALTH_RETRY_DELAY:-10}"
-  local tmp mode="" i=0 code=""
+  local mode_only="${GUARD_MODE_ONLY:-0}"
+  local tmp mode="" ok="" i=0 code=""
   tmp="$(mktemp)"
-  # Rolling deploy'da eski makine warn/off dönebilir: yalnız enforce görülünce çık, aksi halde HEALTH_RETRIES bitene kadar dene.
+  # Rolling deploy'da eski makine warn/off dönebilir: koşul sağlanınca çık, aksi halde HEALTH_RETRIES bitene kadar dene.
   while :; do
     code="$(curl --connect-timeout 5 --max-time 15 --silent --output "$tmp" --write-out '%{http_code}' "$base/ready" || true)"
-    # Yalnız üst düzey escrowRegistry.mode; JSON değilse ya da alan yoksa boş.
-    mode="$(node -e 'let b="";process.stdin.on("data",d=>b+=d).on("end",()=>{try{const m=JSON.parse(b).escrowRegistry?.mode;if(typeof m==="string")process.stdout.write(m.slice(0,16).replace(/[^a-z]/gi,""))}catch{}})' < "$tmp" || true)"
-    [ "$mode" = "enforce" ] && break
+    # Yalnız üst düzey escrowRegistry.mode / .ok; JSON değilse ya da alan yoksa boş.
+    mode="" ok=""
+    read -r mode ok <<< "$(node -e 'let b="";process.stdin.on("data",d=>b+=d).on("end",()=>{try{const r=JSON.parse(b).escrowRegistry;const m=r?.mode;if(typeof m==="string")process.stdout.write(m.slice(0,16).replace(/[^a-z]/gi,"")+" "+(r.ok===true))}catch{}})' < "$tmp" || true)" || true
+    if [ "$mode" = "enforce" ] && { [ "$mode_only" = "1" ] || [ "$ok" = "true" ]; }; then break; fi
     [ "$i" -lt "$retries" ] || break
     i=$((i + 1)); sleep "$delay"
   done
   rm -f "$tmp"
   [ -n "$mode" ] || die "Could not read escrowRegistry.mode from $base/ready (HTTP ${code:-n/a}); cannot verify ESCROW_REGISTRY_GUARD_MODE=enforce."
   [ "$mode" = "enforce" ] || die "ESCROW_REGISTRY_GUARD_MODE must be enforce on Base Sepolia, but the live backend reports '$mode'. Re-run deploy-runtime-base-sepolia (it stages enforce) and check the Fly secrets."
-  echo "Escrow registry guard mode: enforce (verified via /ready)."
+  if [ "$mode_only" = "1" ]; then echo "Escrow registry guard mode: enforce (verified via /ready)."; return 0; fi
+  [ "$ok" = "true" ] || die "escrow registry mismatch: /ready escrowRegistry.ok is not true; check ARAF_ESCROW_ADDRESS and chain vs Mongo escrow_registry (state/address/chain; run Escrow Registry Adopt with dry_run=true)"
+  echo "Escrow registry guard mode: enforce, ok: true (verified via /ready)."
 }
 
 case "${1:-}" in

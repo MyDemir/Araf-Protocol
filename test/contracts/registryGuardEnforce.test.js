@@ -72,8 +72,26 @@ describe('K4-01: registry guard enforce (Base Sepolia)', function () {
 
     it('passes when mode is enforce even if /ready is 503 (blocked mismatch is the intended state)', async function () {
       reply = ready('enforce', 503, { reason: 'escrow_mismatch' });
+      const r = await runAsync('guard-mode', { ...env(), GUARD_MODE_ONLY: '1' });
+      expect(r.status, r.stderr).to.equal(0);
+    });
+
+    it('default: enforce but ok:false fails with the registry mismatch error', async function () {
+      reply = ready('enforce', 503, { reason: 'escrow_mismatch' });
+      const r = await runAsync('guard-mode', env());
+      expect(r.status).to.equal(1);
+      expect(r.stderr).to.include('::error::escrow registry mismatch: /ready escrowRegistry.ok is not true');
+      expect(r.stderr).to.include('run Escrow Registry Adopt with dry_run=true');
+      // Bekçi adres/chain/state karşılaştırır, deploy bloğunu değil.
+      expect(r.stderr).to.include('ARAF_ESCROW_ADDRESS and chain');
+      expect(r.stderr).to.not.include('ARAF_DEPLOYMENT_BLOCK');
+    });
+
+    it('default: enforce and ok:true passes', async function () {
+      reply = ready('enforce');
       const r = await runAsync('guard-mode', env());
       expect(r.status, r.stderr).to.equal(0);
+      expect(r.stdout).to.include('Escrow registry guard mode: enforce, ok: true (verified via /ready).');
     });
 
     for (const mode of ['warn', 'off']) {
@@ -101,11 +119,19 @@ describe('K4-01: registry guard enforce (Base Sepolia)', function () {
     it('retries: warn first (old machine), then enforce -> passes', async function () {
       let n = 0;
       const orig = reply;
-      reply = { get code() { return 200; }, get body() { n += 1; return JSON.stringify({ ok: true, escrowRegistry: { mode: n === 1 ? 'warn' : 'enforce' } }); } };
+      reply = { get code() { return 200; }, get body() { n += 1; return JSON.stringify({ ok: true, escrowRegistry: { mode: n === 1 ? 'warn' : 'enforce', ok: true } }); } };
       const r = await runAsync('guard-mode', env());
       reply = orig;
       expect(r.status, r.stderr).to.equal(0);
       expect(n).to.be.greaterThan(1);
+    });
+
+    it('retries: enforce ok:false first, then ok:true -> passes', async function () {
+      let n = 0;
+      reply = { code: 200, get body() { n += 1; return JSON.stringify({ escrowRegistry: { mode: 'enforce', ok: n > 1 } }); } };
+      const r = await runAsync('guard-mode', env());
+      expect(r.status, r.stderr).to.equal(0);
+      expect(n).to.equal(2);
     });
 
     it('exhausted retries with warn: error names the last seen mode', async function () {

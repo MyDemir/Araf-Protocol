@@ -27,15 +27,14 @@ Tarih: 2026-10-27. Salt okuma araştırma; canlı sisteme erişilmedi. Satır nu
   - `eventListener.js:663-718`: tek RPC, tek escrow adresi, tek vault/rewards.
   - Redis anahtarları (`worker:last_block`) ağa göre ayrılmıyor.
   - Finality derinliği Base'e göre ayarlı (6 blok). Arbitrum'da blok süresi yaklaşık 0,25 sn olduğu için bu yetersiz.
-- **Kimlik çakışması:**
-  - `Order.onchain_order_id` ve `Trade.onchain_escrow_id` tek başına unique (`Order.js:24`, `Trade.js:32`).
-  - İki ağda aynı numara üretildiğinde ikinci kayıt reddedilir.
-  - Hiçbir modelde `chain_id` alanı yok.
-  - `TerminalTradeStat.trade_key`, `RewardEpoch` ve event koleksiyonları da aynı sorundan etkileniyor.
-- **Kritik güvenlik noktası:**
-  - PII, dekont ve işlem uçları kaydı yalnız ID ile buluyor: `pii.js:163`, `trades.js:389`, `receipts.js:131`.
-  - Çok ağda aynı ID iki ayrı işlemi gösterir.
-  - Bu yüzden tüm uçlar chainId almalı. Taraf kontrolü (`maker/taker == oturum`) korunmalı.
+- **Kimlik çakışması (PR #152 sonrası durum):**
+  - `Order`, `Trade` ve `TerminalTradeStat` artık `escrow_address` + `chain_id` alanı taşıyor; unique indeksler `escrow_address` ile bileşik.
+  - Sorgu filtresi (`services/escrowScope.js`) ve unique indeksler yalnız `escrow_address` kullanıyor; `chain_id` filtrede yok. İki ağda aynı escrow adresi oluşabileceği için çok ağdan önce `chain_id` eklenmeli.
+  - `RewardEpoch` kapsamsız; Redis anahtarları ağa göre ayrılmıyor.
+  - Canlı veri göçü (`scope-escrow-mirrors.yml`) ayrı bir adımdır; 2026-12-23 itibarıyla hiç çalıştırılmadı.
+- **Güvenlik noktası:**
+  - PII, dekont ve işlem uçları artık aktif escrow ile sınırlı (`pii.js`, `trades.js`, `receipts.js` → `escrowScopeFilter`).
+  - Çok ağda aynı ID iki ayrı işlemi gösterebileceği için tüm uçlar chainId de almalı. Taraf kontrolü (`maker/taker == oturum`) korunmalı.
 - **İtibar:** Kontrat itibarı escrow başına tutuyor, yani her ağda ayrı. Backend ise cüzdan başına tek bir `User` aynası tutuyor. Model kararı gerekiyor.
 - **Diğer tek-ağ noktaları:**
   - `expectedChain.js`

@@ -82,10 +82,4 @@ Every owner-controlled change should follow at least this process:
 
 ## 7) Go-live governance gates
 
-- [ ] Production owner is multisig/equivalent; not a personal hot wallet.
-- [ ] `FINAL_OWNER_ADDRESS != TREASURY_ADDRESS` for public/custom deploys.
-- [ ] Rewards `FINAL_TREASURY_ADDRESS` is controlled by treasury/accounting ops.
-- [ ] Deploy and configure are complete; treasury switch has not been performed yet.
-- [ ] Verify/smoke passed.
-- [ ] Treasury switch has a separate announcement, transaction, and post-check.
-- [ ] All config changes are logged with tx hash and before/after values.
+These gates are kept in the single master list (Turkish): [MAINNET_READINESS_CHECKLIST.md §7](../TR/MAINNET_READINESS_CHECKLIST.md#7-mainnet-açılış-listesi).

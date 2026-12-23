@@ -3,6 +3,8 @@
 > Governance notu: Owner-controlled tüm protocol yüzeyleri, pre/post-change kontrolleri ve production owner modeli için bkz. [`docs/TR/GOVERNANCE_READINESS.md`](./GOVERNANCE_READINESS.md).
 
 > Amaç: Bu doküman **mainnet deploy zorunluluğu** getirmez; production/staging güvenlik doğrulaması için kullanılır.
+>
+> Mainnet için **tek ana liste** budur; DEPLOYMENT_GUIDE, GOVERNANCE_READINESS ve REWARDS_ROLLOUT buraya bağlanır.
 
 ## 1) Zorunlu Ortam Değişkenleri (Production fail-closed)
 
@@ -23,7 +25,7 @@ Kritik not:
 
 ### Worker / replay güvenliği
 - `WORKER_START_BLOCK` **veya** `ARAF_DEPLOYMENT_BLOCK` (checkpoint yoksa production'da zorunlu)
-- `BASE_WS_RPC_URL` (önerilir; yoksa HTTP fallback gözlenmeli)
+- `BASE_WS_RPC_URL` (opsiyonel; WS aboneliği açılmaz, canlı izleme HTTP yoklamasıdır)
 - `WORKER_FINALITY_DEPTH` (production varsayılanı `6`; daha düşük verilmemeli)
 
 ### Opsiyonel backend env
@@ -114,13 +116,15 @@ Aşağıdaki sıra **bozulmamalıdır**:
 
 ## 4) Stabilization Doğrulama Adımları (Deploy gerektirmez)
 
-1. **Token config doğrulaması (kanonik getter)**
-2. **Ownership doğrulaması**
-3. **Chain fail-closed doğrulaması**
-4. **Worker checkpoint + finality doğrulaması**
-5. **Health / readiness doğrulaması**
-6. **Frontend production policy doğrulaması**
-7. **Reward/game-theory guardrail doğrulaması**
+Komutlar kök dizinden çalışır.
+
+1. **Token config doğrulaması (kanonik getter)**: `deploy.js` her token için `getTokenConfig` değerini geri okuyup karşılaştırır; testleri `npm --prefix contracts test -- --grep "deploy script"`. Dağıtılmış kontratta ayrı bir salt okunur komut henüz yazılmadı.
+2. **Ownership doğrulaması**: vault/rewards için `REWARDS_OP=verify` (`npm --prefix contracts run verify:rewards`, base-sepolia; mainnet'te `REWARDS_OP=verify npx hardhat run scripts/rewardsOps.js --network base`, `contracts/` içinden). `escrow.owner()` için ayrı komut henüz yazılmadı.
+3. **Chain fail-closed doğrulaması**: `npm --prefix backend test -- expectedChain`
+4. **Worker checkpoint + finality doğrulaması**: `npm --prefix backend test -- eventListener.finalityDepth eventListener.replayCheckpoint`
+5. **Health / readiness doğrulaması**: §5'teki `curl` komutları; canlı backend'de `FLY_APP_NAME=<app> bash .github/scripts/stage-runtime-env.sh health` ve `... guard-mode` (`escrowRegistry.mode=enforce` ve `escrowRegistry.ok=true` ister; workflow'daki rotasyon öncesi çağrı `GUARD_MODE_ONLY=1` ile yalnız modu kontrol eder).
+6. **Frontend production policy doğrulaması**: `npm --prefix frontend test -- chainPolicy`
+7. **Reward/game-theory guardrail doğrulaması**: `npm --prefix contracts test -- --grep "ArafRewards|Proof of Peace|partial settlement"`
 
 ---
 
@@ -145,7 +149,39 @@ Aşağıdaki sıra **bozulmamalıdır**:
 3. Checkpoint'i sadece en son güvenli işlenmiş bloğa geri al (asla ileri alma).
 4. Trafiği açmadan readiness ve smoke kontrollerini tekrar çalıştır.
 
-## 7) Olay Runbook'u: Bir Token'ın Desteğini Kapatma
+## 7) Mainnet açılış listesi
+
+**Kararlar ve ön koşullar**
+- [ ] Harici akıllı kontrat güvenlik denetimi tamamlandı, bulgular çözüldü
+- [ ] **Mainnet token kararı** verildi (açık: Base USDT `0xfde4C96c8593536E31F229EA8f37b2ADa2699bb2` köprülü tokendır, Tether resmî desteği yoktur)
+- [ ] Gnosis Safe multisig yapılandırıldı (en az 3/5); treasury ve final owner adresleri belli ve farklı; production owner kişisel hot wallet değil
+- [ ] Rewards `FINAL_TREASURY_ADDRESS` muhasebe/treasury kontrolünde
+- [ ] Mainnet için ayrı Fly app, ayrı Vercel hedefi, ayrı Mongo/Redis/RPC/JWT ve KMS
+- [ ] **Mainnet deploy workflow'u henüz yok**: beş workflow 84532'ye sabittir; yol (yeni ya da parametreli workflow, ya da elle adımlar) belirlendi
+
+**Deploy**
+- [ ] AWS KMS (ya da Vault) aktif, şifreli data key ve KMS self-test sınandı
+- [ ] `NODE_ENV=production`; MockERC20 deploy edilmedi
+- [ ] `BASE_MAINNET_USDT_ADDRESS` / `BASE_MAINNET_USDC_ADDRESS` tanımlı
+- [ ] `setTokenConfig` sonrası zincir üstü doğrulama loglarda görüldü (`getTokenConfig(token).supported == true`)
+- [ ] Kontrat ve iki library BaseScan'de doğrulandı
+- [ ] Ownership final owner'a devredildi; `pause()` / `unpause()` Safe'ten çalışıyor
+- [ ] Escrow registry kaydı elle adopt edildi ([DEPLOYMENT_GUIDE Adım 4b](./DEPLOYMENT_GUIDE.md#adım-4b--escrow-registry-kaydı-backend-deployundan-önce))
+
+**Doğrulama**
+- [ ] `GET /health` yalnız liveness (bayat worker'da `503`); `GET /ready` readiness kapısı ve `escrowRegistry.ok: true`
+- [ ] Event listener logları temiz (canlı izleme HTTP yoklaması; WS aboneliği açılmaz)
+- [ ] DLQ derinliği `GET /api/admin/summary` (`dlq`) ile izleniyor (yerleşik alarm webhook'u yok)
+- [ ] Frontend'de gerçek token adresleri doğru; frontend `.env` auto-write production'da atlandı (beklenen)
+- [ ] SIWE domain production domain'iyle eşleşiyor; rate limit testleri geçti
+- [ ] Verify/smoke geçti
+
+**Treasury switch ve kayıt**
+- [ ] Deploy ve configure tamamlandı; treasury switch henüz yapılmadı
+- [ ] Treasury switch için ayrı duyuru, ayrı tx, ayrı post-check var
+- [ ] Tüm config değişiklikleri tx hash ve önce/sonra değerlerle loglandı
+
+## 8) Olay Runbook'u: Bir Token'ın Desteğini Kapatma
 
 `setTokenConfig` ile desteği kapatmak yalnız **yeni emir açılmasını** durdurur; `fillSellOrder` / `fillBuyOrder` token ayarını kontrol etmez, açık emirler dolmaya devam eder.
 
@@ -164,7 +200,7 @@ Aşağıdaki sıra **bozulmamalıdır**:
 - Treasury switch deployment sürecinin parçası değildir.
 - Treasury switch doğrulama sonrası ayrı ve açık bir operasyon olarak yürütülmelidir.
 - Production adresleri hardcode edilmemelidir.
-- Treasury switch öncesi smoke ve verify komutları başarılı olmalıdır.
+- Treasury switch öncesi smoke ve verify komutları başarılı olmalıdır (`npm run smoke:rewards` yerel Hardhat ağında çalışır; `npm run verify:rewards` salt okunur wiring kontrolüdür; `npm run switch:rewards:treasury` `CONFIRM_TREASURY_SWITCH=true` ve `EXPECTED_CURRENT_TREASURY_ADDRESS` ister; `contracts/` içinden).
 - Fast clean release / partial settlement / zero-weight outcome kayıtları staging'de doğrulanmalıdır.
 - Sponsor/funder recipient seçememelidir.
 - Admin reward reserve'i treasury gibi çekememelidir.
