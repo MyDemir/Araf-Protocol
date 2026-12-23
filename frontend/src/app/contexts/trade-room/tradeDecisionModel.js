@@ -167,7 +167,7 @@ export function buildTradeDecisionModel({
   paymentWindowExpired = false,
   cancelStatus = null,
   nowMs = Date.now(),
-  // [TR] P4 yedek oda: backend'e bağlı adımlar (dekont, uzlaşma) yerine gerçek çıkış yolları anlatılır.
+  // [TR] P4 yedek oda: dekont cihazda özetlenir, uzlaşma teklifi zincirden okunur.
   chainFallback = false,
 }) {
   const normalizedState = String(tradeState || trade?.state || 'LOCKED').toUpperCase();
@@ -282,9 +282,9 @@ export function buildTradeDecisionModel({
         'Ödemeyi onaylarsanız itirazınızdan vazgeçmiş olursunuz: işlem "itirazlı serbest bırakma" olarak kapanır ve itibar kaydınıza işlenir. Göndermeden önce onay penceresi açılır.',
         'Releasing abandons your challenge: the trade closes as a disputed release and is recorded in your reputation. A confirmation step opens before anything is sent.'))
       : chainFallback
-        ? action('waiting', 'chain_fallback_exits', t(lang, 'Uzlaşma teklifleri şu an gösterilemiyor', 'Settlement offers cannot be shown right now'), t(lang,
-          'Sunucuya ulaşılamıyor. Kontrattaki çıkışlar açık: karşılıklı iptal teklif edebilirsiniz; satıcı her an serbest bırakabilir; 240 saatlik süre dolunca kalanın hazineye aktarımını herkes tetikleyebilir.',
-          'The server is unreachable. Contract exits remain open: you can propose a mutual cancel; the maker can release at any time; after 240 hours anyone can send the rest to the treasury.'))
+        ? action('waiting', 'chain_fallback_exits', t(lang, 'Uzlaşma teklifi', 'Settlement offer'), t(lang,
+          'Uzlaşma teklifi zincirden okunuyor; aşağıdaki karttan teklif verebilir ya da kabul edebilirsiniz.',
+          'The settlement offer is read from the chain; you can propose or accept it in the card below.'))
         : action('settlement', 'settlement_guidance', t(lang, 'Uzlaşma teklifi', 'Settlement offer'), t(lang, 'Aşağıdaki uzlaşma kartından teklif verin veya yanıtlayın.', 'Propose or answer in the settlement card below.'));
   }
 
