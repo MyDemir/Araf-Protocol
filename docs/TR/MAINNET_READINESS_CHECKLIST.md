@@ -165,7 +165,7 @@ Komutlar kök dizinden çalışır.
 - [ ] `BASE_MAINNET_USDT_ADDRESS` / `BASE_MAINNET_USDC_ADDRESS` tanımlı
 - [ ] `setTokenConfig` sonrası zincir üstü doğrulama loglarda görüldü (`getTokenConfig(token).supported == true`)
 - [ ] Kontrat ve iki library BaseScan'de doğrulandı
-- [ ] Ownership final owner'a devredildi; `pause()` / `unpause()` Safe'ten çalışıyor
+- [ ] Ownership final owner'a devredildi; `pause()` / `unpause()` Safe'ten çalışıyor (`unpause()` yalnız `escrow.treasury()` bağlı vault iken geçer; değilse `TreasuryEscrowMismatch`)
 - [ ] Escrow registry kaydı elle adopt edildi ([DEPLOYMENT_GUIDE Adım 4b](./DEPLOYMENT_GUIDE.md#adım-4b--escrow-registry-kaydı-backend-deployundan-önce))
 
 **Doğrulama**
@@ -188,7 +188,7 @@ Komutlar kök dizinden çalışır.
 1. Owner `setTokenConfig(token, false, false, false, decimals, tierLimits)` çağırır (`decimals` ve tier limitleri mevcut değerlerle; sıfır limit reddedilir).
 2. Açık emirlerin dolması da durmalıysa owner `pause()` çağırır. Tek durdurma yolu budur ve **tüm token'ları** etkiler: emir açma ve doldurma durur; iptal ve mevcut trade'lerin çıkışları açık kalır.
 3. İlgili token'ın açık emirlerini listeleyin ve sahiplerinden iptal etmelerini isteyin (emri yalnız sahibi iptal edebilir; pause sırasında da çalışır).
-4. `unpause()` öncesi o token'da açık emir kalmadığını doğrulayın; kalan emirler unpause sonrası yeniden doldurulabilir.
+4. `unpause()` öncesi o token'da açık emir kalmadığını doğrulayın; kalan emirler unpause sonrası yeniden doldurulabilir. `unpause()` her seferinde hazinenin bu escrow'a bağlı vault olduğunu denetler; değilse `TreasuryEscrowMismatch(treasury)` ile revert eder.
 
 ## Go-Live Öncesi Doğrulama
 - Vault kontrat adresi deployment manifest/config üzerinden doğrulanmalıdır.
@@ -201,7 +201,7 @@ Komutlar kök dizinden çalışır.
 - Treasury switch doğrulama sonrası ayrı ve açık bir operasyon olarak yürütülmelidir.
 - Production adresleri hardcode edilmemelidir.
 - Treasury switch öncesi smoke ve verify komutları başarılı olmalıdır (`npm run smoke:rewards` yerel Hardhat ağında çalışır; `npm run verify:rewards` salt okunur wiring kontrolüdür; `npm run switch:rewards:treasury` `CONFIRM_TREASURY_SWITCH=true` ve `EXPECTED_CURRENT_TREASURY_ADDRESS` ister; `contracts/` içinden).
-- Escrow mainnet'te pause'da kurulur (`deploy.js`, local olmayan mod). Hazine işlem başına sabitlendiği için vault bağlanmadan açılmaz. Sıra: `verify:rewards` → `switch:rewards:treasury` → `escrow.treasury() == vault` doğrula → multisig'ten `escrow.unpause()` → `paused() == false` kontrol (bkz. [`DEPLOYMENT_GUIDE.md` §7](./DEPLOYMENT_GUIDE.md#7-kontrat-deploy-sırası)).
+- Escrow kontrat gereği paused doğar (constructor `_pause()`; `deploy.js` yalnız `paused() == true` doğrular). `unpause()` yalnız `escrow.treasury()` bu escrow'a bağlı vault iken geçer, değilse `TreasuryEscrowMismatch(treasury)`; hazine işlem başına sabitlendiği için hiçbir işlem geçici hazineye bağlanamaz. Sıra: `verify:rewards` → `switch:rewards:treasury` → `escrow.treasury() == vault` doğrula → multisig'ten `escrow.unpause()` → `paused() == false` kontrol (bkz. [`DEPLOYMENT_GUIDE.md` §7](./DEPLOYMENT_GUIDE.md#7-kontrat-deploy-sırası)).
 - Fast clean release / partial settlement / zero-weight outcome kayıtları staging'de doğrulanmalıdır.
 - Sponsor/funder recipient seçememelidir.
 - Admin reward reserve'i treasury gibi çekememelidir.

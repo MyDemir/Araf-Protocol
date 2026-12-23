@@ -165,7 +165,7 @@ Kontrat, V3’ün tek authoritative state machine yüzeyidir. Aşağıdaki fonks
 - Order doğrulaması: `totalAmount > 0`, `0 < minFillAmount ≤ totalAmount`, `tier ≤ 4`, `orderRef ≠ 0`, tier ≤ sahibinin efektif tier'ı (`TierNotAllowed`), tutar ≤ token'ın tier tavanı (`AmountExceedsTierLimit`; Tier 4 sınırsız). Token yönü kapalıysa `TokenDirectionNotAllowed`. Fee-on-transfer token girişleri `InvalidTransferAmount` ile reddedilir.
 - Fill doğrulaması: `childListingRef ≠ 0`, self-trade yasak (`SelfTradeForbidden`), `fillAmount ≤ remaining`, `fillAmount ≥ minFillAmount` (son kalan kısım hariç).
 - Fill anında hem filler'ın hem order sahibinin efektif tier'ı order tier'ına yetmeli (`TierNotAllowed`, Tier 0 hariç); maker rolündeki taraf için aktif ban `MakerBanActive` ile, taker rolündeki için giriş kapısı (ban/yaş/dust/cooldown) ile yeniden kontrol edilir. Create sonrası ceza alan sahibin açık order'ı böylece doldurulamaz.
-- `pause` yalnız bu yüzeydeki `create*` ve `fill*` çağrılarını durdurur (`whenNotPaused`); order iptali ve aşağıdaki tüm trade yolları pause'dan etkilenmez.
+- `pause` yalnız bu yüzeydeki `create*` ve `fill*` çağrılarını durdurur (`whenNotPaused`); order iptali ve aşağıdaki tüm trade yolları pause'dan etkilenmez. Escrow paused doğduğu için owner hazine bağlı vault iken unpause edene kadar emir açılamaz ve doldurulamaz (§3.4).
 
 ### 3.2 Child-trade lifecycle write surface
 - `reportPayment(tradeId, ipfsHash)` — yalnız taker, yalnız `LOCKED`, yalnız `lockedAt + PAYMENT_WINDOW` öncesi; dekont hash'i storage'a yazılmaz, kanonik kaydı `PaymentReported` event'idir.
@@ -192,18 +192,18 @@ Kontrat, V3’ün tek authoritative state machine yüzeyidir. Aşağıdaki fonks
 - `decayReputation(wallet)` — permissionless clean-slate (bkz. §8.3).
 
 ### 3.4 Governance / mutable admin surface
-- `setTreasury` (sıfır adres yasak: `ZeroAddress`; yeni hazine bu escrow'a bağlı vault olmalı: `escrow()` getter'ı `address(this)` döndürmeli, aksi hâlde EOA, kodsuz adres, getter'ı olmayan ya da başka escrow'a bağlı kontrat `TreasuryEscrowMismatch` ile reddedilir. Constructor'daki ilk hazine bu kontrole tabi değildir.)
+- `setTreasury` (sıfır adres yasak: `ZeroAddress`; yeni hazine bu escrow'a bağlı vault olmalı: `escrow()` getter'ı `address(this)` döndürmeli, aksi hâlde EOA, kodsuz adres, getter'ı olmayan ya da başka escrow'a bağlı kontrat `TreasuryEscrowMismatch` ile reddedilir. Constructor'daki ilk hazine bu kontrole tabi değildir, ama escrow paused doğar ve `unpause` aynı kontrolü yapar.)
 - `setFeeConfig` (taraf başına ≤ 2000 bps)
 - `setCooldownConfig` (her tier için ≤ 30 gün)
 - `setTokenConfig` (token sıfır adres olamaz: `ZeroAddress`; decimals 1–18 ve token'ın `decimals()` değerine eşit, aksi `InvalidDecimals`; dört tier tavanı > 0, aksi `ZeroAmount`). `TokenConfigUpdated(token, supported, allowSellOrders, allowBuyOrders)` ile birlikte `TokenLimitsUpdated(token, decimals, tierMaxAmountsBaseUnit[4])` yayar. Constructor da sıfır hazineyi `ZeroAddress` ile reddeder.
 - `setReputationPolicy`, `setReputationTierThresholds` (sınırlar §8.4)
-- `pause` / `unpause`
+- `pause` / `unpause` (escrow paused doğar: constructor `_pause()` çağırır. `unpause` yalnız mevcut hazine bu escrow'a bağlı vault iken geçer, `setTreasury` ile aynı kontrol, değilse `TreasuryEscrowMismatch(treasury)`; yalnız ilk açılışta değil her unpause'da. `pause` değişmedi.)
 
 Kontrata göre owner yetkileri (hiçbirinde zaman kilidi yoktur; ayrıntılı runbook: [GOVERNANCE_READINESS.md](./GOVERNANCE_READINESS.md)):
 
 | Kontrat | Owner fonksiyonları | Kod sınırı |
 |---|---|---|
-| `ArafEscrow` | `setTreasury`, `setFeeConfig`, `setCooldownConfig`, `setTokenConfig`, `setReputationPolicy`, `setReputationTierThresholds`, `pause`/`unpause` | Hazine yalnız bu escrow'a bağlı vault (`TreasuryEscrowMismatch`); fee ≤ 2000 bps; cooldown ≤ 30 gün; decimals token'la eşleşmeli; politika sınırları §8.4; pause yalnız create/fill |
+| `ArafEscrow` | `setTreasury`, `setFeeConfig`, `setCooldownConfig`, `setTokenConfig`, `setReputationPolicy`, `setReputationTierThresholds`, `pause`/`unpause` | Hazine yalnız bu escrow'a bağlı vault (`TreasuryEscrowMismatch`); fee ≤ 2000 bps; cooldown ≤ 30 gün; decimals token'la eşleşmeli; politika sınırları §8.4; pause yalnız create/fill; paused doğar, `unpause` yalnız hazine bağlı vault iken |
 | `ArafRevenueVault` | `setRewardBps`, `setFinalTreasury`, `setRewards` (tek seferlik), `setSupportedToken`, `setProductPool`, `withdrawTreasuryShare`, `withdrawTreasuryShareToFinal`, `pause`/`unpause` | `rewardBps` 4000–7000; çekim yalnız treasury rezervinden; pause yalnız sponsor fonlamasını durdurur |
 | `ArafRewards` | `allocateEpochRewards`, `pause`/`unpause` | Kaynak yalnız vault; kayıt, finalize, claim ve sweep pause edilemez ve alıcı seçilemez |
 

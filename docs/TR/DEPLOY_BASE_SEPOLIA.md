@@ -192,6 +192,8 @@ Varsayılan `false`: rewards bir go-live kararıdır (bkz. `REWARDS_ROLLOUT.md`)
 
 **Elle yapılması gerekenler** (workflow YAPMAZ): escrow `FINAL_OWNER_ADDRESS`'e (multisig) devredildiği için `escrow.setTreasury(vault)` yalnız owner tarafından yapılabilir. Önce `REWARDS_OP=verify`, sonra `CONFIRM_TREASURY_SWITCH=true EXPECTED_CURRENT_TREASURY_ADDRESS=<treasury> REWARDS_OP=switch-treasury` (bkz. `DEPLOYMENT_GUIDE.md` §7). `setTreasury` yalnız `escrow()` getter'ı bu escrow'u döndüren kontratı kabul eder (aksi hâlde `TreasuryEscrowMismatch`); owner EOA'ya ya da rastgele adrese dönemez, ama bu escrow'u döndüren kendi yazdığı bir kontratı yine atayabilir (K8, belgelenmiş owner yetkisi).
 
+Escrow kontrat gereği **paused doğar** (workflow pause tx'i göndermez). `escrow.unpause()` yalnız `escrow.treasury()` bu escrow'a bağlı vault iken geçer; değilse `TreasuryEscrowMismatch(treasury)` ile revert eder. Açılış sırası: verify → switch-treasury → `escrow.treasury() == vault` doğrula → multisig'ten `escrow.unpause()`. O zamana kadar create/fill revert eder (`whenNotPaused`).
+
 
 ## Farcaster / Base mini app
 
