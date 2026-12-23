@@ -62,7 +62,7 @@ const TR = {
     points: [
       { title: 'Hakem yok', text: 'Uyuşmazlıkta insan hakem, moderatör ya da oracle yoktur. Dekont yorumlanmaz; yalnız süreler ve ödemeler uygulanır.' },
       { title: 'Karar kontratta', text: 'Fon hareketini yalnız kontrat fonksiyonları yapar. Backend ve arayüz zinciri yansıtır; hakem değildir, fon serbest bırakamaz.' },
-      { title: 'Dürüstsüzlük pahalı', text: 'Yalan söylemek ya da oyalamak yalan söyleyene de kaybettirir. Uzatmanın kimseye faydası yoktur.' },
+      { title: 'Dürüstsüzlük pahalı', text: 'Yalan söylemek ya da oyalamak yalan söyleyene de kaybettirir. Uzatmanın kimseye faydası yoktur. İstisna: Tier 1\'de itirazın ilk 48 saatinde alıcı kabul ederse uzlaşma, onaydan biraz ucuza gelebilir.' },
     ],
     // ArafEscrow.sol:268 GRACE_PERIOD, :272 USDT_DECAY_START (+48 = 144. saat), :273 MAX_BLEEDING, :1095 burnExpired
     // burnExpired kalan her şeyi (eriyen kısım dahil) hazineye yollar: ArafEscrow.sol:1105, :1112 (_payout _toTreasury)
@@ -139,7 +139,7 @@ const TR = {
       // ArafEscrow.sol:517 (mutualCancelPenaltyPts = 20), :1039-1053, :1063-1081, :1309-1327; ArafReputationLib.sol:151-156; GAME_THEORY.md:179
       { q: 'Karşılıklı iptal nasıl çalışır?', a: 'İki taraf da kendi işlemiyle onay verir; ikinci onayla iptal yürür. Onay, karşı taraf onaylamadan geri çekilebilir. Ödeme öncesi iptalde ücret yoktur; sonrasında ücret tarafın kendi teminatından kesilir. İptal başarılı işlem sayılmaz, her iki tarafa da varsayılan 20 risk puanı yazar ve ödül ağırlığı kazandırmaz.' },
       // README.md:80, :160; docs/TR/ARCHITECTURE.md:780-802 (kontrat rail/profil bilmez: :797, :1128)
-      { q: 'Banka bilgilerim nasıl korunur, kim görür?', a: 'Ödeme bilgileri sunucuda AES-256-GCM ile şifreli saklanır; havale zincir dışında yapılır ve kontrat bunu görmez. Bilgileri yalnız o işlemin tarafları, işlem açıkken (kilitli, ödendi ya da itirazlı), işleme özel ve oturum cüzdanınızla eşleşen kısa ömürlü (varsayılan 15 dakika) bir jetonla görüntüleyebilir. İşlem kilitlenince bir kez anlık görüntü alınır ve işlem sürerken değiştirilemez. Ödeme profili şartı yalnız arayüz ve API düzeyindedir; kontrat bunu bilmez.' },
+      { q: 'Banka bilgilerim nasıl korunur, kim görür?', a: 'Ödeme bilgileri sunucuda AES-256-GCM ile şifreli saklanır; havale zincir dışında yapılır ve kontrat bunu görmez. Bilgileri yalnız o işlemin tarafları, işlem açıkken (kilitli, ödendi ya da itirazlı), işleme özel ve oturum cüzdanınızla eşleşen kısa ömürlü (varsayılan 15 dakika) bir jetonla görüntüleyebilir. İşlem kilitlenince bir kez anlık görüntü alınır ve işlem sürerken değiştirilemez. Ödeme profili şartı yalnız arayüz ve API düzeyindedir; kontrat bunu bilmez. Fon sonucu yalnız kontratta belirlenir. Kur ve satıcının ödeme bilgileri sunucudan gelir; bunların doğruluğunda sunucuya güvenirsiniz. Ödemeden önce alıcı adını ve tutarı kendiniz kontrol edin.' },
       // ArafEscrow.sol:1846-1880; homeContent.js hero.lead; README.md:303
       { q: 'Hangi token\'lar kullanılır?', a: 'Arayüz USDT ve USDC için tasarlandı. Desteklenen token\'lar, alış ve satış yönü ile tier başına tutar tavanları kontratta sahip tarafından token bazında ayarlanır.' },
       // docs/TR/ARCHITECTURE.md:1126-1128
@@ -151,7 +151,7 @@ const TR = {
       // README.md:156; docs/TR/ARCHITECTURE_INCENTIVES.md:56; docs/TR/GAME_THEORY.md:179, :206
       { q: 'Ödüller (Proof of Peace) nedir?', a: 'Hızlı ve temiz kapanan işlemlerden doğan, havuzdan paya göre dağıtılan ödüllerdir. Cashback değildir; sabit bir getiri vaadi de değildir. Tier 0 ve karşılıklı iptal ağırlık kazandırmaz.' },
       // ArafEscrow.sol:508-519; ArafReputationLib.sol:131-156, :374-382; docs/TR/ARCHITECTURE.md:495-510
-      { q: 'Ban ve itibar nasıl işler?', a: 'Her işlem sonucu risk puanını artırır ya da azaltır: itirazı kaybeden +60, süresi dolup hazineye aktarılan işlem +90, ödeme penceresini kaçıran alıcı ya da otomatik serbest bırakmada sessiz kalan satıcı +60, karşılıklı iptal +20 alır; temiz serbest bırakma puanı düşürür. Puan 100\'e ulaşınca varsayılan 30 gün ban gelir, tekrarında süre katlanır ve ulaşabileceğiniz en yüksek tier düşer. Banlıyken yeni emir ya da dolum yapılamaz.' },
+      { q: 'Ban ve itibar nasıl işler?', a: 'Her işlem sonucu risk puanını artırır ya da azaltır: itirazı kaybeden +60, süresi dolup hazineye aktarılan işlem +90, ödeme penceresini kaçıran alıcı ya da otomatik serbest bırakmada sessiz kalan satıcı +60, karşılıklı iptal +20 alır; temiz serbest bırakma puanı düşürür. Puan 100\'e ulaşınca varsayılan 30 gün ban gelir, tekrarında süre katlanır ve ulaşabileceğiniz en yüksek tier düşer. Banlıyken yeni emir ya da dolum yapılamaz. İtibar eşikleri değişirse açık bir işlemin itibar sonucu da etkilenebilir; fonu etkilemez.' },
       // README.md:188-190
       { q: 'Kontrat adresi nedir?', a: 'Henüz herkese açık bir kontrat adresi yayımlanmadı; Base Sepolia dağıtımı sürüyor. Ana ağ dağıtımı yok.' },
     ],
@@ -205,7 +205,7 @@ const EN = {
     points: [
       { title: 'No arbitrator', text: 'No human arbitrator, moderator or oracle. Receipts are never interpreted; only deadlines and payouts are enforced.' },
       { title: 'The contract decides', text: 'Only contract functions move funds. The backend and the interface mirror the chain; they are not judges and cannot release funds.' },
-      { title: 'Dishonesty is expensive', text: 'Lying or stalling costs the liar as well. Dragging a dispute out helps no one.' },
+      { title: 'Dishonesty is expensive', text: 'Lying or stalling costs the liar as well. Dragging a dispute out helps no one. Exception: on Tier 1, if the buyer accepts in the first 48 hours of a dispute, a settlement can cost slightly less than releasing.' },
     ],
     bleedTitle: 'The bleeding escrow in a dispute',
     bleedSub: 'Hours are counted from when the dispute opens.',
@@ -271,7 +271,7 @@ const EN = {
       // ArafEscrow.sol:517 (mutualCancelPenaltyPts = 20), :1039-1053, :1063-1081, :1309-1327; ArafReputationLib.sol:151-156; GAME_THEORY.md:179
       { q: 'How does mutual cancel work?', a: 'Each party consents with its own transaction; the second consent executes the cancel. A consent can be withdrawn before the other side confirms. Before payment there is no fee; afterwards each side\'s fee comes out of its own bond. A cancel does not count as a successful trade, writes 20 risk points by default to both sides and earns no reward weight.' },
       // README.md:80, :160; docs/TR/ARCHITECTURE.md:780-802 (contract knows no rail/profile: :797, :1128)
-      { q: 'How is my bank info protected and who can see it?', a: 'Payment details are stored on the server with AES-256-GCM encryption; the bank transfer happens off-chain and the contract does not see it. Only the parties of that trade can view the details, only while the trade is open (locked, paid or challenged), with a trade-scoped, short-lived token (15 minutes by default) that matches your session wallet. A snapshot is taken once when the trade locks and cannot change while it runs. The payout-profile requirement exists only in the UI and API; the contract does not know about it.' },
+      { q: 'How is my bank info protected and who can see it?', a: 'Payment details are stored on the server with AES-256-GCM encryption; the bank transfer happens off-chain and the contract does not see it. Only the parties of that trade can view the details, only while the trade is open (locked, paid or challenged), with a trade-scoped, short-lived token (15 minutes by default) that matches your session wallet. A snapshot is taken once when the trade locks and cannot change while it runs. The payout-profile requirement exists only in the UI and API; the contract does not know about it. Only the contract decides what happens to funds. The exchange rate and the seller’s payment details come from the server, and you rely on the server for their accuracy. Check the recipient name and the amount yourself before you pay.' },
       // ArafEscrow.sol:1846-1880; homeContent.js hero.lead; README.md:303
       { q: 'Which tokens are supported?', a: 'The interface is built for USDT and USDC. Supported tokens, their buy and sell directions and per-tier amount caps are set per token in the contract by the owner.' },
       // docs/TR/ARCHITECTURE.md:1126-1128
@@ -283,7 +283,7 @@ const EN = {
       // README.md:156; docs/TR/ARCHITECTURE_INCENTIVES.md:56; docs/TR/GAME_THEORY.md:179, :206
       { q: 'What are the rewards (Proof of Peace)?', a: 'They come from fast, clean trades and are shared pro rata from a pool. They are not cashback and not a fixed return. Tier 0 and mutual cancel earn no weight.' },
       // ArafEscrow.sol:508-519; ArafReputationLib.sol:131-156, :374-382; docs/TR/ARCHITECTURE.md:495-510
-      { q: 'How do bans and reputation work?', a: 'Each outcome adds or removes risk points: losing a dispute adds 60, an expired trade sent to the treasury 90, a buyer who misses the payment window or a seller who stays silent until auto-release 60, and a mutual cancel 20; a clean release lowers the score. At 100 points a ban follows, 30 days by default; repeats lengthen it and lower the highest tier you can reach. While banned you cannot place new orders or fills.' },
+      { q: 'How do bans and reputation work?', a: 'Each outcome adds or removes risk points: losing a dispute adds 60, an expired trade sent to the treasury 90, a buyer who misses the payment window or a seller who stays silent until auto-release 60, and a mutual cancel 20; a clean release lowers the score. At 100 points a ban follows, 30 days by default; repeats lengthen it and lower the highest tier you can reach. While banned you cannot place new orders or fills. If the reputation thresholds change, this can also affect the reputation result of a trade that is already open; it does not affect its funds.' },
       // README.md:188-190
       { q: 'What is the contract address?', a: 'No public contract address is published yet; the Base Sepolia deployment is in progress. There is no mainnet deployment.' },
     ],

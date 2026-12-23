@@ -506,7 +506,7 @@ flowchart TD
 | `PAYMENT_WINDOW_EXPIRED` | unaffected | `failedDisputes`+1, +60 risk |
 
 - **Micro-trade guard:** for trades whose amount, normalized to 6 decimals, is below `MIN_REPUTATION_NOTIONAL` (20e6 = 20 units, e.g. 20 USDT), positive signals (success counter, risk reduction, `firstSuccessfulTradeAt`) are ignored; penalties apply at any size.
-- Points can be changed via `setReputationPolicy`; changes only affect later recordings.
+- Points can be changed via `setReputationPolicy`; changes only affect later recordings. If the reputation thresholds change, a trade that is already open records its reputation result with the new values when it closes (funds are not affected).
 
 ### 8.3 Tier, ban and clean-slate
 - **Effective tier:** scanning from 4 down to 1, the first tier with `successfulTrades ≥ tierMinSuccessfulTrades[i]` and `riskPoints ≤ tierMaxRiskPoints[i]`. Default thresholds: successes **0 / 15 / 50 / 100 / 200**, max risk **100 / 80 / 50 / 30 / 15** (Tier 0–4). Tier > 0 also requires `MIN_ACTIVE_PERIOD` = **15 days** since the first successful trade. If a penalty ceiling exists, the result is capped by `maxAllowedTier`.
@@ -821,6 +821,7 @@ flowchart TD
 - Backend = auth/session/PII coordination + read-model projection.
 - Frontend = runtime guardrail and user feedback layer.
 - Off-chain data = operational utility, not protocol authority.
+- User warning: only the contract decides what happens to funds. The exchange rate and the seller’s payment details come from the server, and you rely on the server for their accuracy. Check the recipient name and the amount yourself before you pay.
 
 ---
 
