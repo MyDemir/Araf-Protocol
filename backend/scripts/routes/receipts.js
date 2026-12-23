@@ -67,15 +67,17 @@ const storage = {
     const filename = `${Date.now()}-${crypto.randomBytes(8).toString("hex")}`;
     const filePath = path.join(tmpDir, filename);
     const out = fs.createWriteStream(filePath, { mode: 0o600 });
-    const entry = { path: filePath, source: file.stream, written: false };
+    const entry = { path: filePath, source: file.stream, written: false, discarded: false };
     req.receiptTmpFiles.push(entry);
     pipeline(file.stream, out, (err) => {
-      if (!err) {
+      if (!err && !entry.discarded) {
         entry.written = true;
         return cb(null, { destination: tmpDir, filename, path: filePath, size: out.bytesWritten });
       }
       // Akış kapandıktan sonra silinir. Kaynak akış hatasını multer kendisi işler (ikinci cb yok).
-      _unlinkTmp(filePath).then(() => { if (!file.stream.errored) cb(err); });
+      // İptal yazma bittikten sonra geldiyse pipeline hatasızdır; multer'a yine hata verilir.
+      const failure = err || Object.assign(new Error("Yükleme iptal edildi."), { statusCode: 400 });
+      _unlinkTmp(filePath).then(() => { if (!file.stream.errored) cb(failure); });
     });
   },
   _removeFile(_req, file, cb) {
@@ -90,6 +92,7 @@ async function _unlinkTmp(filePath) {
 // [TR] Yarım kalan yüklemeyi iptal eder: açık yazma akışı kapatılır (pipeline dosyayı siler), biten dosya silinir.
 function _discardTmpFiles(req) {
   for (const entry of req.receiptTmpFiles) {
+    entry.discarded = true;
     if (entry.written) _unlinkTmp(entry.path);
     else entry.source.destroy();
   }
