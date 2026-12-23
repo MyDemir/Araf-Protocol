@@ -117,7 +117,8 @@ Hatalar: `400` (şema), `401 { code: "TERMS_NOT_ACCEPTED", reason: "UNSUPPORTED_
 ### `GET /api/auth/me`
 Middleware: `requireAuth` (`x-wallet-address` header'ı burada opsiyoneldir; varsa ve cookie cüzdanından farklıysa refresh aileleri iptal edilir, cookie'ler temizlenir (JWT blacklist'e alınmaz) ve `409 SESSION_WALLET_MISMATCH` döner).
 
-Yanıt: `{ wallet, authenticated: true, isAdmin, hasPayoutProfile, payoutRail, payoutRailEnabled }`.
+Yanıt: `{ wallet, authenticated: true, isAdmin, hasPayoutProfile, payoutRail, payoutRailEnabled, payoutAttested }`.
+- `payoutAttested`: kayıtlı ödeme profilinde satıcı beyanı imzası var mı (boolean). `false` ise arayüz yeniden imza ister.
 - `isAdmin`: cüzdan `ADMIN_WALLETS` içinde mi (`requireAdminWallet` ile aynı mantık).
 - `hasPayoutProfile`: kullanıcının backend'e KAYITLI ödeme profili var mı (yalnız boolean, PII yok). Sorgu başarısız olursa `null` döner; istemci `null`'ı "bilinmiyor" sayıp emir oluşturma/doldurmayı kapalı tutar (fail-closed).
 - `payoutRail` / `payoutRailEnabled`: kayıtlı profilin rail kodu (katalogdaki herhangi bir kod; örn. `TR_IBAN`, `GB_FPS`, `BR_PIX`) ve o rail'in admin tarafından açık olup olmadığı. Profil yoksa ya da okunamazsa ikisi de `null`; rail kapalıysa `payoutRailEnabled: false` (`hasPayoutProfile` "veri var" anlamını korur).
@@ -145,9 +146,20 @@ Kilit davranışlar:
 - Aktif trade (`LOCKED/PAID/CHALLENGED`; maker ya da taker olarak) varken ödeme profili yazımı engellenir; İLK oluşturma dahil: `409 { code: "BANK_PROFILE_LOCKED_DURING_ACTIVE_TRADE" }`. Snapshot işlem kilitlendiği anda alınır ve işlem süresince değişmemelidir (dolandırıcılığı önleme). Yalnız contact değişimi banka profili değişimi sayılmaz.
 - Banka profilinin değişip değişmediği, eski/yeni detayların HMAC fingerprint'leri (`hmac-v1`) ile rail/country karşılaştırılarak belirlenir; yalnız gerçek değişim `profileVersion` ve 7g/30g sayaçlarını artırır.
 
+**Ödeme bilgisi beyanı (zorunlu).** Gövdede `payoutProfile` yanında `payout_attestation: { message, signature }` bulunur. `message`, oturum cüzdanıyla EIP-191 `personal_sign` ile imzalanan şu metnin birebir aynısıdır (satır sonu `\n`, sonda satır sonu yok):
+```
+Araf Protocol ödeme bilgisi beyanı
+Cüzdan: <küçük harf 0x adresi>
+Zincir: <EXPECTED_CHAIN_ID>
+Sürüm: 1
+Bilgi: <canonicalPayoutJson(payload)>
+```
+`payload = { rail, country, payout_details, contact: { channel, value } }`; değerler sunucunun normalize edip sakladığı hallerdir. `payout_details` saklanan kanonik detay nesnesidir: eski 3 rail'de `account_holder_name, iban, routing_number, account_number, account_type, bic, bank_name` (kullanılmayanlar `null`), diğer rail'lerde `account_holder_name, bank_name` ve rail'in katalog alanları. `canonicalPayoutJson`: anahtarlar her seviyede alfabetik, boşluksuz; `undefined` yazılmaz, `null` yazılır. EOA, EIP-1271 ve ERC-6492 imzaları kabul edilir. Eşleşmeme/eksiklik: `400 { error: "Ödeme bilgisi beyanı doğrulanamadı." }`; kontrat cüzdan doğrulaması yapılamazsa `503`.
+
 Kabul edilen request body:
 ```json
 {
+  "payout_attestation": { "message": "Araf Protocol ödeme bilgisi beyanı\n...", "signature": "0x..." },
   "payoutProfile": {
     "rail": "TR_IBAN | US_ACH | SEPA_IBAN | GB_FPS | ... (paymentRailCatalog kodları)",
     "country": "TR | US | DE | ...",
@@ -365,7 +377,7 @@ Hatalar: `400` (hatalı id / durum aktif değil / zincirde kapanmış), `403` (�
 Limiter: `piiTokenRequestLimiter` (trade başına 5 / 10 dk). Yalnız taker. Kısa ömürlü trade-scoped PII token üretir: `{ piiToken }`. Hatalar: `400` (hatalı id / durum), `403` (taker değil), `404`.
 
 ### `GET /api/pii/:tradeId`
-Middleware sırası: `requireAuth`, `requireSessionWalletMatch`, `requirePIIToken`, `piiFetchLimiter` (trade başına 5 / 10 dk). Maker ödeme bilgisini lock anı snapshot'ından döner: `{ payoutProfile: { rail, country, contact: { channel, value }, fields }, notice }`.
+Middleware sırası: `requireAuth`, `requireSessionWalletMatch`, `requirePIIToken`, `piiFetchLimiter` (trade başına 5 / 10 dk). Maker ödeme bilgisini lock anı snapshot'ından döner: `{ payoutProfile: { rail, country, contact: { channel, value }, fields }, attestation: { message, signature } | null, notice }`. `attestation` lock anındaki satıcı beyanıdır (imzasız eski kayıtta `null`); alıcının arayüzü imzayı zincirdeki maker adresiyle doğrular.
 
 Hatalar: `403` (taker değil, trade artık aktif değil, zincirde kapanmış), `404`, `409 { code: "SNAPSHOT_UNAVAILABLE" }` (snapshot yok ya da `is_complete` değil), `503 { code: "ONCHAIN_STATE_UNAVAILABLE" }`, şifre çözme hatasında genel mesajlı `500`. Ayrıca `requirePIIToken` hataları (`TOKEN_EXPIRED` / `TOKEN_INVALID` dahil) geçerlidir.
 
@@ -408,6 +420,9 @@ Middleware: `requireAuth`, `requireSessionWalletMatch`, `feedbackLimiter`.
 
 ### `GET /api/stats`
 Middleware: `statsReadLimiter`. Public protokol istatistikleri: en son `HistoricalStat` satırından `{ stats }` + `changes_30d` ve `meta` (`cache_ttl_seconds`, `open_order_semantics`, `numeric_fields_are_approximate`). Redis'te 300 sn önbelleklenir. Henüz snapshot yoksa `{ stats: {} }`.
+
+### `GET /api/stats/treasury-changes`
+Middleware: `statsReadLimiter`, kimliksiz. Zincirdeki `TreasuryUpdated` olaylarının aynası: `{ changes: [{ newTreasury, blockNumber, txHash, at }] }`, en yeniden eskiye en fazla 10 (`at` blok zamanı, ISO 8601).
 
 ### `POST /api/logs/client-error`
 Middleware: `clientLogLimiter`. Frontend runtime'ının kullandığı, akışı bloklamayan istemci hata telemetrisi. Gövde: `message` (zorunlu string, en çok 500 karakter tutulur), opsiyonel `stack` (2000), `componentStack` (1000), `url` (200) ve teşhis alanları `diag` (`^[A-Za-z0-9:_-]{1,64}$`), `rpcCode` (|n| ≤ 99999 tamsayı), `selector` (`0x` + 8 hex); teşhis alanları yalnız bu sıkı kalıplara uyarsa loglanır. Kontrol karakterleri ve PII benzeri değerler (IBAN, cüzdan, e-mail, bearer/JWT) loglanmadan önce maskelenir. Yanıt `204`; `message` yoksa `400`.

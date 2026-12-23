@@ -29,6 +29,7 @@ const Trade = require("../models/Trade");
 const Order = require("../models/Order");
 const User = require("../models/User");
 const RevenueEvent = require("../models/RevenueEvent");
+const ProtocolEvent = require("../models/ProtocolEvent");
 const { recordTerminalTradeStat } = require("./terminalStats");
 const { escrowScopeFilter, escrowScopeFields } = require("./escrowScope");
 const RewardFunding = require("../models/RewardFunding");
@@ -151,6 +152,7 @@ const ESCROW_EVENT_NAMES = [
   "FeeConfigUpdated", "CooldownConfigUpdated", "TokenConfigUpdated", "TokenLimitsUpdated",
   "ReputationPolicyUpdated", "ReputationTierThresholdsUpdated",
   "ProtocolRevenueSent",
+  "TreasuryUpdated",
 ];
 // [TR] Bu event'ler escrow değil ArafRevenueVault / ArafRewards adresinden yayınlanır.
 //      Escrow kontratı üzerinden sorgulanırsa hiçbir zaman bulunamazlar.
@@ -216,6 +218,7 @@ const ARAF_ABI = [
   "event TokenLimitsUpdated(address indexed token, uint8 decimals, uint256[4] tierMaxAmountsBaseUnit)",
   "event ReputationPolicyUpdated(uint256 cleanPeriod, uint256 manualReleaseRewardPts, uint256 autoReleasePenaltyPts, uint256 disputeWinRewardPts, uint256 disputeLossPenaltyPts, uint256 burnPenaltyPts, uint256 mutualCancelPenaltyPts, uint256 baseBanDuration, uint256 banRiskPointsThreshold)",
   "event ReputationTierThresholdsUpdated(uint32[5] minSuccessfulTrades, uint32[5] maxRiskPoints)",
+  "event TreasuryUpdated(address indexed newTreasury)",
   "event ProtocolRevenueSent(address indexed token, uint256 amount, uint8 indexed kind, uint256 indexed tradeId, address treasury)",
   "event EscrowRevenueReceived(address indexed token, uint256 amount, uint256 rewardShare, uint256 treasuryShare, uint8 kind, uint256 tradeId)",
   "event ExternalRewardFunded(address indexed funder, address indexed token, uint256 amount, uint256 indexed targetEpoch, bytes32 fundingRef)",
@@ -306,6 +309,7 @@ const EVENT_ARG_KEYS = {
   ReputationPolicyUpdated: ["cleanPeriod", "manualReleaseRewardPts", "autoReleasePenaltyPts", "disputeWinRewardPts", "disputeLossPenaltyPts", "burnPenaltyPts", "mutualCancelPenaltyPts", "baseBanDuration", "banRiskPointsThreshold"],
   ReputationTierThresholdsUpdated: ["minSuccessfulTrades", "maxRiskPoints"],
   ProtocolRevenueSent: ["token", "amount", "kind", "tradeId", "treasury"],
+  TreasuryUpdated: ["newTreasury"],
   EscrowRevenueReceived: ["token", "amount", "rewardShare", "treasuryShare", "kind", "tradeId"],
   ExternalRewardFunded: ["funder", "token", "amount", "targetEpoch", "fundingRef"],
   ProductRewardFunded: ["funder", "productId", "token", "amount", "targetEpoch", "fundingRef"],
@@ -2103,6 +2107,7 @@ class EventWorker {
       TokenConfigUpdated: this._onTokenConfigUpdated.bind(this),
       TokenLimitsUpdated: this._onTokenLimitsUpdated.bind(this),
       ProtocolRevenueSent: this._onProtocolRevenueSent.bind(this),
+      TreasuryUpdated: this._onTreasuryUpdated.bind(this),
       EscrowRevenueReceived: this._onEscrowRevenueReceived.bind(this),
       ExternalRewardFunded: this._onExternalRewardFunded.bind(this),
       ProductRewardFunded: this._onProductRewardFunded.bind(this),
@@ -3101,6 +3106,36 @@ class EventWorker {
           trade_id: _toStr(tradeId),
           source: "ESCROW_REVENUE",
           created_at_onchain: await this._getEventDate(event),
+        },
+      },
+      { upsert: true }
+    );
+  }
+
+  // [TR] Hazine adresi değişikliği güvenlik açısından hassastır: uyarı log'u + kalıcı kayıt (tx+logIndex tekil).
+  // [EN] A treasury change is security-sensitive: warn and persist, idempotent per tx + logIndex.
+  async _onTreasuryUpdated(event) {
+    const newTreasury = String(event.args?.newTreasury || "").toLowerCase();
+    if (!/^0x[0-9a-f]{40}$/.test(newTreasury)) throw new Error("TreasuryUpdated: newTreasury eksik.");
+    const logIndex = Number(_logIndexOf(event));
+    const blockTimestamp = await this._getEventDate(event);
+
+    logger.warn(
+      `[Worker] TreasuryUpdated: hazine adresi değişti new=${newTreasury} ` +
+      `block=${event.blockNumber} tx=${event.transactionHash}`
+    );
+
+    await ProtocolEvent.updateOne(
+      { tx_hash: event.transactionHash, log_index: logIndex },
+      {
+        $setOnInsert: {
+          ...escrowScopeFields(),
+          kind: "TREASURY_UPDATED",
+          new_treasury: newTreasury,
+          block_number: Number(event.blockNumber),
+          tx_hash: event.transactionHash,
+          log_index: logIndex,
+          block_timestamp: blockTimestamp,
         },
       },
       { upsert: true }
