@@ -32,14 +32,12 @@ const blocked = function () {
 ].forEach((op) => paymentRailAuditSchema.pre(op, blocked));
 // [TR] B4-18: Model.bulkWrite query hook'larını atlar; yalnız insertOne içeren toplu yazıma izin verilir
 //      (append-only), update/delete/replace içeren her bulkWrite reddedilir.
-paymentRailAuditSchema.pre("bulkWrite", function (next, ops) {
+paymentRailAuditSchema.pre("bulkWrite", function (ops) {
   const list = Array.isArray(ops) ? ops : [];
-  if (list.some((op) => !op || !op.insertOne)) return next(new Error(IMMUTABLE_MSG));
-  return next();
+  if (list.some((op) => !op || !op.insertOne)) throw new Error(IMMUTABLE_MSG);
 });
-paymentRailAuditSchema.pre("save", function (next) {
-  if (!this.isNew) return next(new Error(IMMUTABLE_MSG));
-  return next();
+paymentRailAuditSchema.pre("save", function () {
+  if (!this.isNew) throw new Error(IMMUTABLE_MSG);
 });
 
 module.exports = mongoose.model("PaymentRailAudit", paymentRailAuditSchema);
