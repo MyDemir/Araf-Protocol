@@ -121,6 +121,32 @@ describe('workflow scripts: stage-runtime-env.sh', function () {
       `ADMIN_WALLETS=${VAULT},${REWARDS}`]) expect(full.stdout.split('\n')).to.include(line);
   });
 
+  it('BASE_SEPOLIA_WS_RPC_URL is optional: empty/unset is never staged, a set value is', function () {
+    const { BASE_SEPOLIA_WS_RPC_URL, ...noWs } = BASE_ENV;
+    for (const env of [noWs, { ...noWs, BASE_SEPOLIA_WS_RPC_URL: '' }]) {
+      const r = runStage('fly-secret-lines', env);
+      expect(r.status, r.stderr).to.equal(0);
+      expect(r.stdout).to.not.include('BASE_WS_RPC_URL');
+      expect(r.stdout).to.include('BASE_RPC_URL=https://rpc.invalid');
+    }
+    expect(runStage('fly-secret-lines', BASE_ENV).stdout.split('\n')).to.include(`BASE_WS_RPC_URL=${BASE_SEPOLIA_WS_RPC_URL}`);
+  });
+
+  it('both deploy workflows: WS URL is not required, but must be wss:// when set', function () {
+    for (const f of ['deploy-base-sepolia.yml', 'deploy-runtime-base-sepolia.yml']) {
+      const y = fs.readFileSync(path.join(ROOT, '.github/workflows', f), 'utf8');
+      const required = y.split('\n').filter((l) => /^\s*for n in .*do need "\$n"; done/.test(l));
+      expect(required.join('\n'), f).to.include('BASE_SEPOLIA_RPC_URL').and.not.include('BASE_SEPOLIA_WS_RPC_URL');
+      const check = y.split('\n').find((l) => l.includes('"$BASE_SEPOLIA_WS_RPC_URL" == wss://*'));
+      expect(check, f).to.be.a('string');
+      const run = (v) => spawnSync('bash', ['-c', `set -euo pipefail\n${check.trim()}`], { env: { PATH: process.env.PATH, BASE_SEPOLIA_WS_RPC_URL: v } }).status;
+      expect(run(''), f).to.equal(0);
+      expect(run('wss://rpc.invalid'), f).to.equal(0);
+      expect(run('ws://rpc.invalid'), f).to.equal(1);
+      expect(run('https://rpc.invalid'), f).to.equal(1);
+    }
+  });
+
   it('vercel-build-env: frontend names for vault and rewards', function () {
     const r = runStage('vercel-build-env', { ...BASE_ENV, REVENUE_VAULT: VAULT, REWARDS });
     expect(r.status, r.stderr).to.equal(0);

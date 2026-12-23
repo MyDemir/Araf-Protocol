@@ -17,7 +17,8 @@
 #
 # Girdi env (GitHub tarafı adlar):
 #   ESCROW USDT USDC DEPLOY_BLOCK FRONTEND_DOMAIN FLY_APP_NAME
-#   MONGODB_URI REDIS_URL JWT_SECRET MASTER_ENCRYPTION_KEY BASE_SEPOLIA_RPC_URL BASE_SEPOLIA_WS_RPC_URL  (secret)
+#   MONGODB_URI REDIS_URL JWT_SECRET MASTER_ENCRYPTION_KEY BASE_SEPOLIA_RPC_URL  (secret)
+#   BASE_SEPOLIA_WS_RPC_URL                                                                              (secret, opsiyonel)
 #   RELAYER_PRIVATE_KEY BASE_SEPOLIA_RPC_URL_FALLBACKS                                                   (secret, opsiyonel)
 #   ADMIN_WALLETS LIVE_POLL_INTERVAL_MS WORKER_BLOCK_BATCH_SIZE WORKER_REPLAY_BATCH_DELAY_MS EXPECTED_CHAIN_ID (variable, opsiyonel)
 #   REVENUE_VAULT REWARDS  (resolve-rewards-addresses.js çıktısı)
@@ -91,7 +92,7 @@ cmd_validate_optional() {
 # ETHERSCAN_API_KEY bilerek yoktur (yalnız verify).
 cmd_fly_secret_lines() {
   local n
-  for n in MONGODB_URI REDIS_URL JWT_SECRET MASTER_ENCRYPTION_KEY BASE_SEPOLIA_RPC_URL BASE_SEPOLIA_WS_RPC_URL ESCROW USDT USDC DEPLOY_BLOCK FRONTEND_DOMAIN; do
+  for n in MONGODB_URI REDIS_URL JWT_SECRET MASTER_ENCRYPTION_KEY BASE_SEPOLIA_RPC_URL ESCROW USDT USDC DEPLOY_BLOCK FRONTEND_DOMAIN; do
     [ -n "$(val "$n")" ] || die "$n is required for Fly secrets."
   done
   check_frontend_domain
@@ -106,7 +107,8 @@ cmd_fly_secret_lines() {
   printf '%s=%s\n' MASTER_ENCRYPTION_KEY "$MASTER_ENCRYPTION_KEY"
   printf '%s=%s\n' EXPECTED_CHAIN_ID "$TARGET_CHAIN_ID"
   printf '%s=%s\n' BASE_RPC_URL "$BASE_SEPOLIA_RPC_URL"
-  printf '%s=%s\n' BASE_WS_RPC_URL "$BASE_SEPOLIA_WS_RPC_URL"
+  # WS isteğe bağlı: backend WS aboneliği açmaz (services/eventListener.js); boşsa BASE_WS_RPC_URL hiç stage edilmez.
+  if [ -n "$(val BASE_SEPOLIA_WS_RPC_URL)" ]; then printf '%s=%s\n' BASE_WS_RPC_URL "$BASE_SEPOLIA_WS_RPC_URL"; fi
   printf '%s=%s\n' ARAF_ESCROW_ADDRESS "$ESCROW"
   printf '%s=%s\n' BASE_SEPOLIA_USDT_ADDRESS "$USDT"
   printf '%s=%s\n' BASE_SEPOLIA_USDC_ADDRESS "$USDC"
