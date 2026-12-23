@@ -330,7 +330,7 @@ Değerler **build sırasında** sabitlenir; Vercel'de değişiklik için yeniden
 | `VITE_SOCIAL_FARCASTER` | Sosyal bağlantı: Farcaster | Opsiyonel (boşsa gizli) | boş | boş | boş | F/.env, Vercel | `AppViews.jsx` |
 | `VITE_PUBLIC_URL` | Genel https origin (sonda `/` yok); tüm mutlak meta URL'lerinin ve `dist/.well-known/farcaster.json` kaynağı | Opsiyonel (boşsa fc:*/farcaster.json üretilmez + build uyarısı) | boş | boş | `https://$FRONTEND_DOMAIN` (workflow) | F/.env, Vercel build | `frontend/build/miniappMeta.js` |
 | `VITE_BASE_APP_ID` | `base:app_id` meta etiketi değeri | Opsiyonel | proje kimliği | proje kimliği | opsiyonel (variable) | F/.env, Vercel build | `frontend/build/miniappMeta.js` |
-| `VITE_BASE_BUILDER_CODE` | Base Builder Code (ERC-8021): her kontrat yazmasının calldata sonuna atıf eki olarak eklenir; geçersizse (basılabilir ASCII değil ya da 255'ten uzun) ek konmaz | Opsiyonel (boşsa koddaki varsayılan `bc_8rl9wmjx`) | boş | boş | boş | F/.env, Vercel build | `frontend/src/app/builderCode.js` |
+| `VITE_BASE_BUILDER_CODE` | Base Builder Code (ERC-8021): her kontrat yazmasının calldata sonuna atıf eki olarak eklenir; geçersizse (basılabilir ASCII değil ya da 255'ten uzun) ek konmaz | Opsiyonel (boşsa koddaki varsayılan `bc_8rl9wmjx`) | boş | boş | boş | F/.env, Vercel build (workflow variable) | `frontend/src/app/builderCode.js` |
 | `FARCASTER_ACCOUNT_ASSOCIATION_HEADER` / `_PAYLOAD` / `_SIGNATURE` | farcaster.json için imzalı alan adı ilişkisi (gizli değil ama alan adına bağlı); üçü birlikte ya hiçbiri | Opsiyonel | boş | boş | opsiyonel (variable) | F/.env, Vercel build | `frontend/build/miniappMeta.js` |
 
 Yerelde Sepolia build'i için `npm run build:frontend:testnet` (`package.json`) `VITE_TARGET_CHAIN=base-sepolia` verir. `contracts/scripts/deploy.js` yalnız local ağda `VITE_ESCROW_ADDRESS`, `VITE_USDT_ADDRESS`, `VITE_USDC_ADDRESS` değerlerini `frontend/.env`'e kendisi yazar (`deploy.js`). Public ağda yazmaz.
@@ -435,6 +435,7 @@ Tam: `deploy-base-sepolia.yml` 'Deploy frontend to Vercel' adımı · runtime: `
 | `VITE_PUBLIC_URL` | `https://$FRONTEND_DOMAIN` |
 | `VITE_BASE_APP_ID` | GitHub variable; boşsa verilmez |
 | `VITE_WALLETCONNECT_PROJECT_ID` | GitHub variable; boşsa verilmez (workflow uyarır) |
+| `VITE_BASE_BUILDER_CODE` | GitHub variable; boşsa verilmez |
 | `FARCASTER_ACCOUNT_ASSOCIATION_HEADER`, `_PAYLOAD`, `_SIGNATURE` | GitHub variable; yalnız üçü birlikte doluysa verilir |
 
 `VITE_REVENUE_VAULT_ADDRESS` / `VITE_REWARDS_ADDRESS`: çözülen `REVENUE_VAULT` / `REWARDS` adresleri doluysa verilir (kaynak 7.1'deki gibi); vault/rewards bu escrow'a bağlı değilse ikisi de **boş** değerle verilir (proje env'indeki eski değer ezilsin diye).
@@ -515,6 +516,7 @@ GitHub → repo → Settings → Secrets and variables → Actions. Adımlar: [D
 | `EXPECTED_CHAIN_ID` | Opsiyonel; boş ya da `84532` olmalı (workflow her zaman 84532 yazar) | `84532` |
 | `VITE_RPC_URL` | Opsiyonel; frontend birincil RPC (PUBLIC olur, kısıtlı/ayrı key kullanın) | `https://...` |
 | `VITE_WALLETCONNECT_PROJECT_ID` | Opsiyonel; WalletConnect/Reown proje kimliği (PUBLIC; secret değil, variable). Boşsa workflow uyarı verir ve WalletConnect kapalı olur | 32 hex |
+| `VITE_BASE_BUILDER_CODE` | Opsiyonel; Base Builder Code (PUBLIC; secret değil, variable). Boşsa frontend koddaki varsayılanı kullanır | |
 | `VITE_BASE_APP_ID`, `FARCASTER_ACCOUNT_ASSOCIATION_HEADER/_PAYLOAD/_SIGNATURE` | Opsiyonel; bkz. Farcaster bölümü | |
 | `ARAF_ESCROW_ADDRESS` | Deploy SONRASI yazılır (runtime workflow, `escrow-registry-adopt.yml` ve `rotate-escrow.yml` bunu okur); `GH_VARIABLES_TOKEN` varsa tam deploy YALNIZ registry yeni escrow'a geçtikten sonra (rotasyon ya da ilk kurulum registry yazımı başarılı) kendisi yazar. İlk kurulumda BOŞ olmalı; dolu ve registry yoksa tam deploy hata verir. Rotasyonda `ACTIVE` registry bu değişkenle birebir aynı olmak zorundadır | `0x...` |
 | `ARAF_DEPLOYMENT_BLOCK` | Deploy SONRASI yazılır (aynı şekilde); `rotate-escrow.yml` pozitif tamsayı bekler | `12345678` |

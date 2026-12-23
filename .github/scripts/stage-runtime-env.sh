@@ -23,7 +23,7 @@
 #   RELAYER_PRIVATE_KEY BASE_SEPOLIA_RPC_URL_FALLBACKS                                                   (secret, opsiyonel)
 #   ADMIN_WALLETS LIVE_POLL_INTERVAL_MS WORKER_BLOCK_BATCH_SIZE WORKER_REPLAY_BATCH_DELAY_MS EXPECTED_CHAIN_ID (variable, opsiyonel)
 #   REVENUE_VAULT REWARDS  (resolve-rewards-addresses.js çıktısı)
-#   VERCEL_TOKEN VITE_RPC_URL VITE_BASE_APP_ID VITE_WALLETCONNECT_PROJECT_ID FARCASTER_ACCOUNT_ASSOCIATION_{HEADER,PAYLOAD,SIGNATURE}
+#   VERCEL_TOKEN VITE_RPC_URL VITE_BASE_APP_ID VITE_BASE_BUILDER_CODE VITE_WALLETCONNECT_PROJECT_ID FARCASTER_ACCOUNT_ASSOCIATION_{HEADER,PAYLOAD,SIGNATURE}
 set -euo pipefail
 
 TARGET_CHAIN_ID=84532
@@ -173,6 +173,8 @@ cmd_vercel_build_env() {
   if [ -n "$(val VITE_RPC_URL)" ]; then echo "VITE_RPC_URL=$VITE_RPC_URL"; fi
   # Farcaster / Base mini app (opsiyonel; imza FRONTEND_DOMAIN'e bağlıdır, docs/*/DEPLOY_BASE_SEPOLIA.md)
   if [ -n "$(val VITE_BASE_APP_ID)" ]; then echo "VITE_BASE_APP_ID=$VITE_BASE_APP_ID"; fi
+  # Base Builder Code (ERC-8021; public; boşsa yazılmaz → frontend koddaki varsayılanı kullanır)
+  if [ -n "$(val VITE_BASE_BUILDER_CODE)" ]; then echo "VITE_BASE_BUILDER_CODE=$VITE_BASE_BUILDER_CODE"; fi
   # WalletConnect / Reown proje kimliği (public; boşsa yazılmaz → frontend WalletConnect'i hiç yüklemez)
   if [ -n "$(val VITE_WALLETCONNECT_PROJECT_ID)" ]; then
     echo "VITE_WALLETCONNECT_PROJECT_ID=$VITE_WALLETCONNECT_PROJECT_ID"

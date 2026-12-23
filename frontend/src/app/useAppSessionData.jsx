@@ -210,7 +210,7 @@ export function mapResolutionTypeLabel(resolutionType, lang = "EN") {
   return labels[key][lang === "TR" ? "TR" : "EN"];
 }
 
-const makeEmptyPayoutDraft = () => ({
+export const makeEmptyPayoutDraft = () => ({
   rail: 'TR_IBAN',
   country: 'TR',
   contact: { channel: null, value: null },
@@ -1838,6 +1838,7 @@ export function useAppSessionData({
     isAdmin,
     hasPayoutProfile,
     payoutRailDisabled,
+    setPayoutRailDisabled,
     enabledPaymentRails,
     setHasPayoutProfile,
     isRegisteringWallet,

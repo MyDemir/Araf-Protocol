@@ -370,7 +370,7 @@ router.post("/verify", authLimiter, asyncHandler(async (req, res) => {
           : { last_login: acceptedAt },
         $setOnInsert: { wallet_address: wallet },
       },
-      { upsert: true, new: true }
+      { upsert: true, returnDocument: 'after' }
     );
 
     await user.checkBanExpiry();
