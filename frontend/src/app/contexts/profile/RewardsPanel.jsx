@@ -16,6 +16,9 @@ const NOT_CONFIGURED = 'rewards_not_configured';
 // [TR] Geçmiş ucunun izin verdiği en büyük sayfa. [EN] Largest page the history endpoint allows.
 const RECORD_HISTORY_LIMIT = 50;
 const NO_TRADES = [];
+// [TR] Diğer kapanışların ağırlığı 0'dır (ArafRewards.sol:334-354); onlar için kayıt düğmesi gösterilmez.
+// [EN] Other close types carry zero weight (ArafRewards.sol:334-354), so no record button for them.
+const REWARDABLE_RESOLUTIONS = new Set(['MANUAL_RELEASE', 'PARTIAL_SETTLEMENT']);
 
 // [TR] Backend aynasındaki kapanış zamanından kayıt penceresinin sonu; süreler kontrattan (timing) gelir.
 //      ArafRewards._recordingDeadline: (dönem + 1) * epochDuration + claimDelay. Bilinmiyorsa null.
@@ -76,7 +79,7 @@ const STATUS_META = {
  *      claimed history from the backend mirror. Sponsors cannot select recipients, weights, outcomes,
  *      multipliers, or claim lists.
  */
-export const RewardsPanel = ({ lang = 'EN', address, showToast, tokenDecimalsMap = {}, rewardsReader = null, fetchClaimHistory = null, fetchTradeHistory = null, tradeHistory = NO_TRADES, now: nowOverride = null }) => {
+export const RewardsPanel = ({ lang = 'EN', address, showToast, tokenDecimalsMap = {}, rewardsReader = null, fetchClaimHistory = null, fetchTradeHistory = null, tradeHistory = NO_TRADES, now: nowOverride = null, authenticatedFetch = null }) => {
   const liveReader = useRewardsContract();
   const rewards = rewardsReader || liveReader;
   const tokens = React.useMemo(
@@ -148,12 +151,12 @@ export const RewardsPanel = ({ lang = 'EN', address, showToast, tokenDecimalsMap
   React.useEffect(() => {
     let cancelled = false;
     if (!address || !state.timing || !rewards.isConfigured || !rewards.isSupportedChain || typeof rewards.isTradeRecorded !== 'function') return undefined;
-    const load = fetchTradeHistory || (async (wallet) => {
-      const { res, data } = await fetchJsonWithTimeout(
-        () => buildApiUrl(`trades/history?page=1&limit=${RECORD_HISTORY_LIMIT}`),
-        { credentials: 'include', headers: { 'x-wallet-address': wallet.toLowerCase() } },
-      );
+    // [TR] Oturumlu uç: authenticatedFetch (oturum yenileme + cüzdan başlığı). [EN] Authenticated endpoint.
+    const load = fetchTradeHistory || (async () => {
+      if (typeof authenticatedFetch !== 'function') return [];
+      const res = await authenticatedFetch(buildApiUrl(`trades/history?page=1&limit=${RECORD_HISTORY_LIMIT}`));
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
       return data?.trades || [];
     });
     (async () => {
@@ -166,7 +169,7 @@ export const RewardsPanel = ({ lang = 'EN', address, showToast, tokenDecimalsMap
         const mine = [trade?.maker_address, trade?.taker_address].some((a) => String(a || '').toLowerCase() === me);
         const deadline = recordingDeadline(trade, state.timing);
         // [TR] Tier 0 kaydını kontrat reddeder (TierZeroNotRewardable).
-        if (!/^\d+$/.test(id) || !mine || trade.status !== 'RESOLVED' || Number(trade.tier) === 0 || deadline == null || now >= deadline) return;
+        if (!/^\d+$/.test(id) || !mine || trade.status !== 'RESOLVED' || !REWARDABLE_RESOLUTIONS.has(trade.resolution_type) || Number(trade.tier) === 0 || deadline == null || now >= deadline) return;
         byId.set(id, { id, deadline });
       });
       const checked = await Promise.all([...byId.values()].map(async (trade) => {
@@ -176,7 +179,7 @@ export const RewardsPanel = ({ lang = 'EN', address, showToast, tokenDecimalsMap
       if (!cancelled) setUnrecorded({ owner: address, trades: checked.filter(Boolean) });
     })();
     return () => { cancelled = true; };
-  }, [address, rewards, state.timing, state.clockOffsetSec, tradeHistory, fetchTradeHistory, nowOverride]);
+  }, [address, rewards, state.timing, state.clockOffsetSec, tradeHistory, fetchTradeHistory, authenticatedFetch, nowOverride]);
 
   const handleRecord = async (id) => {
     const markRecorded = () => {

@@ -1116,6 +1116,7 @@ export const buildAppViews = (ctx) => {
       <ProfileContextPage
         lang={lang}
         onConnect={handleAuthAction}
+        authenticatedFetch={authenticatedFetch}
         address={address}
         formatAddress={formatAddress}
         isConnected={isConnected || labSession}
