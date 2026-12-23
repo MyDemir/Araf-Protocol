@@ -1,7 +1,45 @@
 # Base Sepolia Deploy (GitHub Actions)
 
-Dört workflow (hepsi `workflow_dispatch`, `environment: base-sepolia`, aynı `deploy-base-sepolia` concurrency grubu: aynı anda ikisi çalışmaz): `deploy-base-sepolia.yml` (kontrat + Fly backend + opsiyonel Vercel frontend; escrow registry'yi okur/yazar, ACTIVE ise eski escrow'u arşivler), `deploy-runtime-base-sepolia.yml` (kontrat deploy etmeden backend/frontend yeniden deploy), `escrow-registry-adopt.yml` (mevcut canlı escrow'u registry'ye bir kez kaydeder) ve `rotate-escrow.yml` (rotasyon ön kontrolü / yarım kalan rotasyonu tamamlama / arşivi geri yükleme). `ci.yml` ve `release.yml` canlıya dokunmaz. Deploy sırası: kontratlar -> registry (adopt ya da rotasyon) -> backend (Fly) -> frontend (Vercel).
+Beş workflow (hepsi `workflow_dispatch`, `environment: base-sepolia`, aynı `deploy-base-sepolia` concurrency grubu: aynı anda ikisi çalışmaz). `ci.yml` ve `release.yml` canlıya dokunmaz.
+
+| Workflow | Ne yapar |
+|---|---|
+| `deploy-base-sepolia.yml` | **Yeni escrow üretir** + Fly backend + opsiyonel Vercel frontend; escrow registry'yi okur/yazar, ACTIVE ise eski escrow'u arşivler |
+| `deploy-runtime-base-sepolia.yml` | Kontrat deploy etmeden backend/frontend yeniden deploy |
+| `escrow-registry-adopt.yml` | Mevcut canlı escrow'u registry'ye bir kez kaydeder |
+| `scope-escrow-mirrors.yml` | Mongo aynalarına `escrow_address`/`chain_id` kapsamı yazar (veri silmez) |
+| `rotate-escrow.yml` | Rotasyon ön kontrolü / yarım kalan rotasyonu tamamlama / arşivi geri yükleme |
+
+> ⚠️ **`deploy-base-sepolia.yml` her çalıştırmada yeni bir escrow üretir ve eski adres terk edilir.** Yalnız yeni kontrat istendiğinde çalıştırın; kod, secret ya da ayar güncellemesi için `deploy-runtime-base-sepolia.yml` kullanın.
 Tam deploy, `deploy_rewards=true` ile revenue vault + rewards'ı da deploy edebilir (varsayılan kapalı; aşağıda güvenlik kilidi). Elle yol hâlâ geçerli: `npm --prefix contracts run deploy:rewards:base-sepolia`.
+
+## Doğru sıra
+
+Vercel'in Git otomatik deploy'u kapalıdır ve `deploy_frontend` girdisinin varsayılanı `false`'tur; girdi verilmezse frontend canlıya çıkmaz.
+
+**İlk kurulum** (registry ve `ARAF_ESCROW_ADDRESS` boş): `deploy-base-sepolia.yml` `deploy_frontend=true` ile (registry'yi kendisi yazar).
+
+**Çalışan kurulumu güncel koda taşıma** (kontrat aynı):
+
+1. `escrow-registry-adopt.yml` (yalnız registry kaydı yoksa; önce `dry_run=true`).
+2. Varsa daha eski escrow'ları owner/multisig ile `pause()` edin.
+3. **Scope Escrow Mirrors** `mode=dry-run`, ardından `mode=apply` (ayrıntı: [kapsam göçü](./DEPLOYMENT_GUIDE.md#66c-escrow-kapsamlı-mongo-göçü-scope-escrow-mirrorsyml)).
+4. `deploy-runtime-base-sepolia.yml` `deploy_frontend=true` ile (frontend backend ile aynı anda çıksın).
+5. **Scope Escrow Mirrors**'ı bir kez daha çalıştırın (dry-run, sonra apply); geciktirmeyin.
+6. `/ready` içinde `escrowRegistry.ok: true` olduğunu kontrol edin.
+
+**Yeni kontrat**: eski escrow'u `pause()` edin → `deploy-base-sepolia.yml` `deploy_frontend=true` ile (rotasyon içinde çalışır) → yalnız yarım kalırsa `rotate-escrow.yml` (`mode=rotate` öncesi repo değişkenlerini elle güncelleyin: [6.6b](./DEPLOYMENT_GUIDE.md#66b-escrow-rotasyonu-faz-2b)).
+
+`rotate-escrow.yml` frontend deploy etmez: yarım kalan rotasyonu tamamladıktan ya da restore yaptıktan sonra `deploy-runtime-base-sepolia.yml`'i `deploy_frontend=true` ile çalıştırın.
+
+### Rotasyon mu, kapsam göçü mü?
+
+| Durum | Kullan |
+|---|---|
+| Yeni escrow kontratı deploy edilecek; eski escrow'un verisi arşive alınmalı | Rotasyon: `deploy-base-sepolia.yml` içinde otomatik (registry `ACTIVE`) |
+| Rotasyon yarıda kaldı (`ROTATING`) ya da geri alınacak | `rotate-escrow.yml` (`mode=rotate` / `mode=restore`) |
+| Kontrat aynı; canlı veride `escrow_address` alanı olmayan belgeler var ve kapsamlı backend çıkacak | `scope-escrow-mirrors.yml` (+ runtime deploy) |
+| Kontrat ve veri kapsamı hazır; yalnız kod/ayar değişti | `deploy-runtime-base-sepolia.yml` |
 
 ## Hangi workflow ne zaman?
 
@@ -11,67 +49,23 @@ Tam deploy, `deploy_rewards=true` ile revenue vault + rewards'ı da deploy edebi
 | Kontrat | Library'ler + `ArafEscrow` (+ opsiyonel tUSDT, + opsiyonel vault/rewards) deploy eder | Deploy ETMEZ |
 | Adres kaynağı | Bu çalıştırmanın manifest'leri (`deployments/base-sepolia*.json`); `deploy_rewards=false` iken vault/rewards için variable yedeği | Repo variable'ları (`ARAF_ESCROW_ADDRESS`, `ARAF_DEPLOYMENT_BLOCK`, `BASE_SEPOLIA_USDT/USDC_ADDRESS`, `ARAF_REVENUE_VAULT_ADDRESS`, `ARAF_REWARDS_ADDRESS`); dolu input override'ı önceliklidir |
 | Fly secret / Vercel env | Ortak betik `.github/scripts/stage-runtime-env.sh` (aynı liste) | Aynı betik |
-| Health | `/health` 200 zorunlu; `/ready` 503 `degraded:true` ise yalnız uyarı; ardından canlı `/ready` `escrowRegistry.mode == enforce` doğrulanır (değilse job düşer) | Aynı (yalnız `deploy_backend=true` iken) |
+| Health | `/health` 200 zorunlu; `/ready` 503 `degraded:true` ise yalnız uyarı; ardından canlı `/ready` `escrowRegistry.mode == enforce` ve `escrowRegistry.ok == true` doğrulanır (değilse job kırmızı; tam deploy'da rotasyon öncesi çağrı `GUARD_MODE_ONLY=1` ile yalnız modu kontrol eder) | Aynı (yalnız `deploy_backend=true` iken) |
 | Geri alınamaz adım | Yeni escrow (eski adres terk edilir); `deploy_rewards=true` ise `vault.setRewards` (tek sefer) | Yok |
 | Escrow registry | Kontrat deploy'undan önce durumu okur (`none` / `ACTIVE` / `ROTATING`): `none` + `ARAF_ESCROW_ADDRESS` variable'ı boş = ilk kurulum (checkpoint sıfırlama + registry'ye ilk yazım); `none` + variable dolu = hata (önce `escrow-registry-adopt.yml`); `ACTIVE` = ön kontrol + rotasyon (aşağıda); `ROTATING` = kontrat deploy edilmeden durur (`rotate-escrow.yml`, `mode=rotate`) | Registry'ye yazmaz; `araf_escrow_address` override'ı registry'den farklıysa backend bekçisi `escrow_mismatch` bildirir |
 
-## Secrets (`gh secret set`)
+## Secrets ve Variables
 
-| Ad | Ne | Nereden | Örnek format |
-|---|---|---|---|
-| `DEPLOYER_PRIVATE_KEY` | Kontratı deploy eden cüzdan (Base Sepolia ETH gerekir) | Yeni cüzdan; faucet'ten ETH | `0x` + 64 hex |
-| `BASE_SEPOLIA_RPC_URL` | Alchemy HTTP RPC | Alchemy > Base Sepolia | `https://base-sepolia.g.alchemy.com/v2/KEY` |
-| `BASE_SEPOLIA_WS_RPC_URL` | Alchemy WebSocket RPC (event worker) | Aynı Alchemy app | `wss://base-sepolia.g.alchemy.com/v2/KEY` |
-| `ETHERSCAN_API_KEY` | Opsiyonel; yalnız tam deploy'da `verify_contracts=true` iken kullanılır (deneysel). `BASESCAN_API_KEY` yerine geçer (yedek olarak hâlâ okunur). etherscan.io hesabından alınan tek anahtar tüm zincirlerde geçerlidir | etherscan.io > API Keys | rastgele string |
-| `GH_VARIABLES_TOKEN` | Opsiyonel; tam deploy sonrası (registry yeni escrow'a geçince) `ARAF_ESCROW_ADDRESS`/`ARAF_DEPLOYMENT_BLOCK` variable'larını, `rotate-escrow.yml` `mode=restore` uygulanınca da bu ikisini geri yazar. Fine-grained PAT, yalnız bu repo, izin: Variables: read and write. Yoksa workflow uyarı verir, özetteki komutlar elle çalıştırılır | GitHub > Settings > Developer settings > Fine-grained tokens | `github_pat_...` |
-| `FLY_API_TOKEN` | Fly token. Org/kişisel token (dashboard > Tokens) eksik app'i workflow'un oluşturmasını sağlar; app-scoped deploy token yalnız app zaten varsa çalışır | `fly tokens create org` / `fly tokens create deploy -a <app>` | `FlyV1 ...` |
-| `MONGODB_URI` | MongoDB Atlas bağlantısı (backend'e ek olarak registry/rotasyon adımları da kullanır) | Atlas > Connect (IP allowlist: Fly çıkışı veya 0.0.0.0/0) | `mongodb+srv://u:p@cluster.mongodb.net/araf_protocol` |
-| `REDIS_URL` | Redis, TLS ZORUNLU (`rediss://`); rotasyon adımları DLQ/checkpoint anahtarları için de kullanır | Upstash > TLS endpoint | `rediss://default:PASS@host.upstash.io:6379` |
-| `JWT_SECRET` | >= 64 karakter | `node -e "console.log(require('crypto').randomBytes(64).toString('hex'))"` | 128 hex |
-| `MASTER_ENCRYPTION_KEY` | PII şifreleme anahtarı, tam 64 hex (testnet KMS istisnası) | `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"` | 64 hex |
-| `BASE_SEPOLIA_RPC_URL_FALLBACKS` | Opsiyonel; virgüllü yedek HTTPS RPC'ler (API anahtarı içerebilir, bu yüzden secret). Fly'a `BASE_RPC_URL_FALLBACKS` olarak yazılır; boşsa Fly'daki değer korunur | 2. sağlayıcı | `https://sepolia.base.org` |
-| `RELAYER_PRIVATE_KEY` | Opsiyonel; reputation decay / reward recorder için AYRI düşük bakiyeli cüzdan. Boşsa o işler pasif | Yeni cüzdan | `0x` + 64 hex |
-| `VERCEL_TOKEN` | Yalnız `deploy_frontend=true` | Vercel > Account > Tokens | string |
-| `VERCEL_ORG_ID` | Yalnız frontend | `.vercel/project.json` > `orgId` | `team_...` |
-| `VERCEL_PROJECT_ID` | Yalnız frontend | `.vercel/project.json` > `projectId` | `prj_...` |
-
-Önemli: `MASTER_ENCRYPTION_KEY` bir kez üretilip DEĞİŞTİRİLMEMELİ (mevcut şifreli PII çözülemez olur). `JWT_SECRET` ve `MASTER_ENCRYPTION_KEY` aynı değer olmasın.
-
-## Variables (`gh variable set`)
-
-| Ad | Ne | Örnek |
-|---|---|---|
-| `FRONTEND_DOMAIN` | Vercel production host'u (https:// ve path YOK); SIWE_DOMAIN/ALLOWED_ORIGINS buradan türer | `araf-demo.vercel.app` |
-| `TREASURY_ADDRESS` | Fee treasury adresi | `0x...` |
-| `FINAL_OWNER_ADDRESS` | Deploy sonrası ownership devri; TREASURY'den FARKLI olmalı (deploy.js reddeder) | `0x...` |
-| `BASE_SEPOLIA_USDT_ADDRESS` | Test USDT (6 decimals); yalnız `deploy_test_usdt=true` ile tam deploy'da BOŞ olabilir | `0x...` |
-| `BASE_SEPOLIA_USDC_ADDRESS` | Test USDC (Circle) | `0x036CbD53842c5426634e7929541eC2318f3dCF7e` |
-| `FLY_APP_NAME` | Opsiyonel; varsayılan `araf-protocol-backend` | `araf-protocol-backend` |
-| `FLY_ORG` | Opsiyonel; workflow app'i oluşturmak zorunda kalırsa kullanılan Fly org'u; varsayılan `personal` | `personal` |
-| `ADMIN_WALLETS` | Opsiyonel; admin paneli cüzdanları (virgüllü, her biri adres olarak doğrulanır). Boşsa Fly'daki değer korunur | `0xabc...,0xdef...` |
-| `FINAL_TREASURY_ADDRESS` | Yalnız `deploy_rewards=true`: vault'un final treasury'si | `0x...` |
-| `LIVE_POLL_INTERVAL_MS` | Opsiyonel backend ayarı [5000-300000]; boşsa Fly'daki değer korunur | `15000` |
-| `WORKER_BLOCK_BATCH_SIZE` | Opsiyonel [1-2000] (Alchemy ücretsiz: 10) | `10` |
-| `WORKER_REPLAY_BATCH_DELAY_MS` | Opsiyonel [0-10000] | `250` |
-| `EXPECTED_CHAIN_ID` | Opsiyonel; boş ya da `84532` olmalı (workflow her zaman 84532 yazar) | `84532` |
-| `VITE_RPC_URL` | Opsiyonel; frontend birincil RPC (PUBLIC olur, kısıtlı/ayrı key kullanın) | `https://...` |
-| `VITE_WALLETCONNECT_PROJECT_ID` | Opsiyonel; WalletConnect/Reown proje kimliği (PUBLIC; secret değil, variable). Boşsa workflow uyarı verir ve WalletConnect kapalı olur | 32 hex |
-| `VITE_BASE_BUILDER_CODE` | Opsiyonel; Base Builder Code (PUBLIC; secret değil, variable). Boşsa frontend koddaki varsayılanı kullanır | |
-| `VITE_BASE_APP_ID`, `FARCASTER_ACCOUNT_ASSOCIATION_HEADER/_PAYLOAD/_SIGNATURE` | Opsiyonel; bkz. Farcaster bölümü | |
-| `ARAF_ESCROW_ADDRESS` | Deploy SONRASI yazılır (runtime workflow, `escrow-registry-adopt.yml` ve `rotate-escrow.yml` bunu okur); `GH_VARIABLES_TOKEN` varsa tam deploy YALNIZ registry yeni escrow'a geçtikten sonra (rotasyon ya da ilk kurulum registry yazımı başarılı) kendisi yazar. İlk kurulumda BOŞ olmalı; dolu ve registry yoksa tam deploy hata verir. Rotasyonda `ACTIVE` registry bu değişkenle birebir aynı olmak zorundadır | `0x...` |
-| `ARAF_DEPLOYMENT_BLOCK` | Deploy SONRASI yazılır (aynı şekilde); `rotate-escrow.yml` pozitif tamsayı bekler | `12345678` |
-| `ARAF_REVENUE_VAULT_ADDRESS` | `deploy_rewards=true` sonrası (`GH_VARIABLES_TOKEN` varsa) otomatik yazılır; elle de girilebilir. İki workflow da Fly secret (`ARAF_REVENUE_VAULT_ADDRESS`) ve Vercel build-env (`VITE_REVENUE_VAULT_ADDRESS`) olarak geçirir. Doğrulama: 0x+40 hex, sıfır değil, karışık harfliyse EIP-55 checksum; `ARAF_REWARDS_ADDRESS` ile birlikte verilmeli. Tanımsızsa hiçbir şey yazılmaz | `0x...` |
-| `ARAF_REWARDS_ADDRESS` | Opsiyonel; yukarıdakiyle aynı (`ARAF_REWARDS_ADDRESS` / `VITE_REWARDS_ADDRESS`) | `0x...` |
+Tam liste, zorunlu/opsiyonel ayrımı, biçim ve davranış tek yerde: [ENV.md → 8. GitHub Secrets ve Variables](./ENV.md#8-github-secrets-ve-variables-base-sepolia). Girmeden önce okuyun: `MASTER_ENCRYPTION_KEY` bir kez üretilir ve değiştirilmez.
 
 ## Yalnız web arayüzüyle (mobil) deploy
 
 Bilgisayar ya da yerel CLI gerekmez; her şey tarayıcıdan yapılır.
 
-1. **GitHub secret/variable**: repo > Settings > Secrets and variables > Actions. Secret'lar için "Secrets" sekmesi > New repository secret; variable'lar için "Variables" sekmesi > New repository variable (yukarıdaki tablolar). Workflow'un test USDT'yi deploy etmesini istiyorsan `BASE_SEPOLIA_USDT_ADDRESS`'i BOŞ bırak (tanımlama).
+1. **GitHub secret/variable**: repo > Settings > Secrets and variables > Actions. Secret'lar için "Secrets" sekmesi > New repository secret; variable'lar için "Variables" sekmesi > New repository variable ([ENV.md tabloları](./ENV.md#8-github-secrets-ve-variables-base-sepolia)). Workflow'un test USDT'yi deploy etmesini istiyorsan `BASE_SEPOLIA_USDT_ADDRESS`'i BOŞ bırak (tanımlama).
 2. **Fly.io**: Fly dashboard'da Tokens sayfasını aç (dashboard > Tokens) ve bir **org token** üret (app-scoped deploy token app oluşturamaz). `FLY_API_TOKEN`'a yaz. App yoksa workflow kendisi oluşturur (`FLY_APP_NAME`; org opsiyonel `FLY_ORG` variable'ından, varsayılan `personal`). Deploy token kullanırsan app'i dashboard'dan (Launch an app / Create app) `FLY_APP_NAME` ile birebir aynı adla kendin oluştur.
-3. **Vercel**: dashboard > projeyi oluştur (Root Directory boş). `VERCEL_PROJECT_ID`: Project > Settings > General > Project ID. `VERCEL_ORG_ID`: Team Settings > General > Team ID (kişisel hesapta: Account Settings > General > Your ID). Token: Account Settings > Tokens.
-4. **Alchemy** (dashboard.alchemy.com): Base Sepolia app oluştur; HTTPS ve WSS URL'lerini kopyala. **Upstash** (console.upstash.com): TLS'li Redis DB oluştur, `rediss://` URL'sini kopyala. **MongoDB Atlas** (cloud.mongodb.com): ücretsiz cluster, veritabanı kullanıcısı, Network Access > `0.0.0.0/0` izni, Connect > Drivers'tan `mongodb+srv://` URL'si.
-5. **Çalıştır**: GitHub > Actions > "Deploy Base Sepolia" > Run workflow. `deploy_frontend=true` ve `deploy_test_usdt=true` seç, Run.
+3. **Vercel**: dashboard > projeyi oluştur (Root Directory boş). Git bağlantısı kurmayın; kuruluysa kesin (bkz. [Frontend deploy yolu](#frontend-deploy-yolu)). `VERCEL_PROJECT_ID`: Project > Settings > General > Project ID. `VERCEL_ORG_ID`: Team Settings > General > Team ID (kişisel hesapta: Account Settings > General > Your ID). Token: Account Settings > Tokens.
+4. **Alchemy** (dashboard.alchemy.com): Base Sepolia app oluştur; HTTPS URL'sini kopyala (WSS opsiyonel). **Upstash** (console.upstash.com): TLS'li Redis DB oluştur, `rediss://` URL'sini kopyala. **MongoDB Atlas** (cloud.mongodb.com): ücretsiz cluster, veritabanı kullanıcısı, Network Access > `0.0.0.0/0` izni, Connect > Drivers'tan `mongodb+srv://` URL'si.
+5. **Çalıştır** (yalnız ilk kurulum ya da yeni kontrat): GitHub > Actions > "Deploy Base Sepolia" > Run workflow. `deploy_frontend=true` ve `deploy_test_usdt=true` seç, Run.
 6. **Test USDT davranışı**: `deploy_test_usdt=true` ve `BASE_SEPOLIA_USDT_ADDRESS` variable'ı boşsa workflow kontratlardan önce `tUSDT` (MockERC20) deploy eder, adresi doğrular ve kullanır. Variable zaten doluysa girdi yok sayılır (log'a not düşer). Opsiyonel `GH_VARIABLES_TOKEN` secret'ı varsa adres variable'a yazılır; yoksa job özetinde `gh variable set` komutu çıkar (ya da web arayüzünden variable'ı elle ekle).
 
 ## Tek seferlik hazırlık
@@ -80,7 +74,7 @@ Bilgisayar ya da yerel CLI gerekmez; her şey tarayıcıdan yapılır.
 2. **Vercel**: frontend için proje oluştur; Project Settings > Root Directory BOŞ bırak (CLI `frontend/` içinden çalışır). Proje env'lerinde `VITE_API_URL` TANIMLAMA (prod mutlak URL'i reddeder). `frontend/vercel.json` `/api` rewrite'ı repo'da `https://araf-protocol-backend.fly.dev` adresine gider; workflow Vercel deploy'undan hemen önce runner üzerindeki kopyada hedefi `https://${FLY_APP_NAME}.fly.dev/api/$1` olarak yeniden yazar (`FLY_APP_NAME` `^[a-z0-9-]+$` doğrulanır; repo dosyası değişmez, sonuç log'a basılır). Vercel CLI sürümü workflow'da sabittir (`vercel@62.7.0`).
 3. **MongoDB Atlas**: ücretsiz cluster, DB kullanıcısı, network access.
 4. **Upstash Redis**: TLS endpoint'i (`rediss://`).
-5. **Alchemy**: Base Sepolia app; HTTP ve WSS URL.
+5. **Alchemy**: Base Sepolia app; HTTP URL (WSS opsiyonel).
 6. **Etherscan**: etherscan.io hesabından API key (opsiyonel; `verify_contracts` için; Base'de de geçerli).
 7. **Test USDC**: https://faucet.circle.com/ (Base Sepolia, USDC). Adres yukarıdaki örnek, doğrula.
 8. **Test USDT**: Circle faucet USDT vermez. `contracts/scripts/deployTestToken.js` 6 decimals'lı `MockERC20` deploy eder (yalnız chainId 84532 ve 31337; mainnet'te hata verir). deploy.js public ağda mock deploy ETMEZ; bu ayrı bir test aracıdır.
@@ -92,6 +86,15 @@ Bilgisayar ya da yerel CLI gerekmez; her şey tarayıcıdan yapılır.
    Gerekli env: `BASE_SEPOLIA_RPC_URL`, `DEPLOYER_PRIVATE_KEY`, `CONFIRM_TEST_TOKEN_DEPLOY=yes`; opsiyonel `TEST_TOKEN_SYMBOL` (varsayılan `tUSDT`), `TEST_TOKEN_NAME` (varsayılan `Test Tether USD`). Çıktı: token adresi ve sonraki adım; kayıt `contracts/deployments/base-sepolia-test-tokens.json`'a (`symbol, address, decimals, txHash, deployedAt`) eklenir. Sonra: `gh variable set BASE_SEPOLIA_USDT_ADDRESS --body <adres>`. Token basmak için `mint()` (saatte 1000) veya owner `mint(to, amount)`.
 9. Deployer cüzdanına Base Sepolia ETH yükle (Coinbase/Alchemy faucet).
 
+## Frontend deploy yolu
+
+Frontend **yalnız workflow** ile çıkar (`deploy_frontend=true`; tam ya da runtime deploy).
+
+- Kök `vercel.json` ve `frontend/vercel.json` `git.deploymentEnabled=false` içerir. Asıl ve kesin kapatma yine panelden Settings → Git → Disconnect. Merge sonrası Vercel deployments kaydında yeni bir Git deploy'u olmadığını kontrol edin.
+- `VITE_*` değerleri workflow build-env'inden gelir ([ENV.md 7.2](./ENV.md#72-vercel-build-env-workflowun-verdikleri-vercel-deploy---prod---build-env-)); Vercel proje env'ine girmeyin.
+- Vercel proje env'inde runtime değerleri kalır: `ORIGIN_SHARED_SECRET`.
+- **`ORIGIN_SHARED_SECRET` elle iki yere girilir** (workflow yazmaz): `fly secrets set ORIGIN_SHARED_SECRET="<değer>" -a <FLY_APP_NAME>` ve Vercel → Settings → Environment Variables (Production), sonra frontend'i yeniden deploy edin. Ayrıntı: [ENV.md 3.1](./ENV.md#31-sunucu--ağ).
+
 ## Komutlar
 
 Tam deploy girdileri: `deploy_frontend` (Vercel), `deploy_test_usdt` (variable boşsa otomatik test USDT; varsayılan false), `deploy_rewards` (vault + rewards; varsayılan false), `confirm_redeploy_rewards` (`YES` = mevcut rewards kurulumunu bilerek değiştir), `confirm_archive_active_trades` (`YES` = escrow rotasyonunda eski escrow'da hâlâ açık trade/order varken devam et; boş ya da tam `YES` olmalı), `verify_contracts` (deneysel; rewards deploy edildiyse vault ve rewards'ı da doğrular).
@@ -99,7 +102,7 @@ Tam deploy girdileri: `deploy_frontend` (Vercel), `deploy_test_usdt` (variable b
 ```bash
 gh secret set DEPLOYER_PRIVATE_KEY < key.txt        # veya --body "..."
 gh secret set BASE_SEPOLIA_RPC_URL --body "https://base-sepolia.g.alchemy.com/v2/KEY"
-gh secret set BASE_SEPOLIA_WS_RPC_URL --body "wss://base-sepolia.g.alchemy.com/v2/KEY"
+# opsiyonel: gh secret set BASE_SEPOLIA_WS_RPC_URL --body "wss://base-sepolia.g.alchemy.com/v2/KEY"
 gh secret set FLY_API_TOKEN --body "FlyV1 ..."
 gh secret set MONGODB_URI --body "mongodb+srv://..."
 gh secret set REDIS_URL --body "rediss://default:PASS@host:6379"
@@ -124,12 +127,16 @@ gh run watch
 
 `GH_VARIABLES_TOKEN` (opsiyonel): `gh secret set GH_VARIABLES_TOKEN` (fine-grained PAT, yalnız bu repo, Variables: read and write).
 
-Registry ve rotasyon workflow'ları:
+Registry, kapsam göçü ve rotasyon workflow'ları:
 
 ```bash
 # Mevcut (adopt edilmemiş) canlı escrow'u registry'ye bir kez kaydet. Varsayılan dry_run=true; yazmak için dry_run=false
 gh workflow run escrow-registry-adopt.yml                      # dry-run
 gh workflow run escrow-registry-adopt.yml -f dry_run=false     # yazar
+
+# Kapsam göçü (varsayılan dry-run; apply için expected_* dry-run toplamları)
+gh workflow run scope-escrow-mirrors.yml -f mode=dry-run
+gh workflow run scope-escrow-mirrors.yml -f mode=apply -f expected_active=<N> -f expected_legacy=<M>
 
 # Rotasyon ön kontrolü (salt okur) ve yarım kalan rotasyonu tamamlama (dry_run varsayılan true)
 gh workflow run rotate-escrow.yml -f mode=precheck
@@ -150,7 +157,7 @@ gh run watch
 
 Girdi override'ları: `araf_escrow_address`, `usdt_address`, `usdc_address`, `deployment_block`, `revenue_vault_address` + `rewards_address` (ikisi birlikte).
 
-Health: `/health` 200 dönmezse deploy başarısızdır. Backend RPC'ye ulaşamadan açıldıysa `/ready` 503 `degraded:true` döner; bu durumda iş başarılı sayılır ama `::warning::` yazar (RPC secret'larını ve Fly loglarını kontrol edin). `/health` adımından sonra `stage-runtime-env.sh guard-mode` canlı `/ready` gövdesindeki `escrowRegistry.mode` değerini okur; `enforce` değilse (ya da okunamazsa) job düşer. `fly-secrets` her çalışmada `ESCROW_REGISTRY_GUARD_MODE=enforce` yazdığı için elle ayar gerekmez.
+Health: `/health` 200 dönmezse deploy başarısızdır. Backend RPC'ye ulaşamadan açıldıysa `/ready` 503 `degraded:true` döner; bu durumda iş başarılı sayılır ama `::warning::` yazar (RPC secret'larını ve Fly loglarını kontrol edin). `/health` adımından sonra `stage-runtime-env.sh guard-mode` canlı `/ready` gövdesinde `escrowRegistry.mode == enforce` ve `escrowRegistry.ok == true` ister; aksi hâlde (ya da okunamazsa) job kırmızı olur. Tam deploy'da rotasyondan önceki çağrı `GUARD_MODE_ONLY=1` ile yalnız modu kontrol eder (o anda `escrow_mismatch` beklenir). `fly-secrets` her çalışmada `ESCROW_REGISTRY_GUARD_MODE=enforce` yazdığı için elle ayar gerekmez.
 
 ## Escrow registry ve rotasyon
 
@@ -178,7 +185,7 @@ Varsayılan `false`: rewards bir go-live kararıdır (bkz. `REWARDS_ROLLOUT.md`)
 - Bilinçli yeniden deploy yalnız `confirm_redeploy_rewards=YES` (büyük harf, birebir) ile. Eski vault/rewards terk edilir; içlerindeki bakiye eski owner'da kalır.
 - Manifest ile variable'lar çelişirse (onaysız) adres çözümü hata verir.
 
-**Bağlılık kontrolü** (`.github/scripts/check-rewards-binding.js`, `eth_call`): `vault.escrow() == ESCROW`, `rewards.escrow() == ESCROW`, `rewards.revenueVault() == vault`. Okuma hatası da uyumsuzluk sayılır.
+**Bağlılık kontrolü** (`.github/scripts/check-rewards-binding.js`, `eth_call`): `vault.escrow() == ESCROW`, `rewards.escrow() == ESCROW`, `rewards.revenueVault() == vault`. Okuma hatası (RPC) uyumsuzluk **sayılmaz**: geçici hatalar yeniden denenir, sonra `BASE_SEPOLIA_RPC_URL_FALLBACKS` denenir; yine okunamazsa her iki modda da `::error::` ile durur ve hiçbir şey boşaltılmaz. Gerçek uyumsuzlukta:
 - Tam deploy, `deploy_rewards=true`: uyumsuzluk `::error::`.
 - Tam deploy, `deploy_rewards=false`: her çalıştırma YENİ escrow ürettiği için variable'daki vault/rewards neredeyse her zaman eski escrow'a bağlıdır. Uyumsuzlukta iş DURMAZ (escrow deploy'u tamamlandı, yarım kalmasın); vault/rewards Fly'a ve Vercel'e verilmez, Fly'daki `ARAF_REVENUE_VAULT_ADDRESS`/`ARAF_REWARDS_ADDRESS` silinir (unset), Vercel build'ine boş `VITE_REVENUE_VAULT_ADDRESS`/`VITE_REWARDS_ADDRESS` verilir ve özet "vault/rewards bu escrow'a bağlı değil, runtime'a verilmedi; deploy_rewards=true ile yeniden çalıştırın" yazar.
 - Runtime workflow: uyumsuzluk `::error::` (kontrat deploy'u yok, durmak güvenli); `araf_escrow_address` override'ı ile variable'daki vault'un karışması da burada yakalanır.
