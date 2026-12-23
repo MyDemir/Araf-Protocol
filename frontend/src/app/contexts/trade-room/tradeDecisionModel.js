@@ -8,7 +8,7 @@ const labels = {
     CHALLENGED: { TR: 'İtiraz Süreci', EN: 'Challenge Phase' },
     RESOLVED: { TR: 'Tamamlandı', EN: 'Completed' },
     CANCELED: { TR: 'İptal Edildi', EN: 'Canceled' },
-    BURNED: { TR: 'Yakıldı', EN: 'Burned' },
+    BURNED: { TR: 'Hazineye aktarıldı', EN: 'Sent to treasury' },
   },
   role: {
     taker: { TR: 'Alıcı', EN: 'Taker' },
@@ -137,7 +137,7 @@ const decisionCopy = {
 const terminalCopy = {
   RESOLVED: { headline: { TR: 'İşlem tamamlandı', EN: 'Trade completed' }, subheadline: { TR: 'Fonlar kontrat tarafından dağıtıldı.', EN: 'Funds were distributed by the contract.' } },
   CANCELED: { headline: { TR: 'İşlem iptal edildi', EN: 'Trade canceled' }, subheadline: { TR: 'Kilit çözüldü; fonlar kontrat kurallarına göre iade edildi.', EN: 'The lock was released; funds were returned under contract rules.' } },
-  BURNED: { headline: { TR: 'İşlem yakıldı', EN: 'Trade burned' }, subheadline: { TR: '240 saatlik süre dolduğu için kalan değer yakıldı.', EN: 'The 240h window ran out, so the remaining value was burned.' } },
+  BURNED: { headline: { TR: 'Hazineye aktarıldı', EN: 'Sent to treasury' }, subheadline: { TR: '240 saatlik süre dolduğu için kalan değer hazineye aktarıldı.', EN: 'The 240h window ran out, so the remaining value was sent to the treasury.' } },
 };
 export const TERMINAL_TRADE_STATES = Object.freeze(['RESOLVED', 'CANCELED', 'BURNED']);
 
