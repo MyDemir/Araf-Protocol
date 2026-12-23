@@ -168,6 +168,8 @@ flowchart LR
 
 **Seçici tahsis ve Sybil cüzdanlar.** Ağırlıklar epoch bitişi + 24 saatte kesinleşir (`ArafRewards.sol:193`, `ArafRewards.sol:326-328`). Epoch henüz finalize edilmemişse owner ağırlıklara bakıp istediği miktarı tahsis edebilir (`ArafRewards.sol:232-233`). Owner'a ait cüzdanlar ağırlığın çoğunu tutuyorsa tahsisin çoğu onlara gider (`ArafRewards.sol:257`). Self-trade engeli yalnız aynı adres içindir (`ArafEscrow.sol:762`). Ödenen ücretin hazine payı owner'a döner, ödül payı da kendi ağırlığı oranında geri alınabilir; bu yüzden owner'ın net maliyeti başka katılımcılara göre çok düşük olabilir (çıkarım). Sınır: finalize herkese açıktır; kayıt penceresi kapanınca biri finalize ederse o epoch/token'a sonradan tahsis yapılamaz (`ArafRewards.sol:233`, `ArafRewards.sol:273-285`).
 
+<a id="settreasury"></a>
+
 **`setTreasury` gelecekteki gelirin tamamını başka yere yönlendirebilir.** Escrow yalnız yeni adresin `escrow()` çağrısına kendi adresini döndürüp döndürmediğini kontrol eder; adresin gerçek bir `ArafRevenueVault` olduğunu kontrol etmez (`ArafEscrow.sol:1790-1797`). `escrow()` sunan ve iki gelir hook'unu boş uygulayan bir kontrat, kullanıcı payı dahil gelirin tamamını alır (`ArafSettlementLib.sol:101-131`). Yalnız gelecekteki gelir etkilenir; eski kasadaki rezervler yerinde kalır. Bugünkü `main`'de açık işlemler de etkilenir, çünkü ödeme anında güncel `treasury` okunur (`ArafEscrow.sol:1362-1373`). Açık PR #159 hazineyi işleme sabitliyor; **PR #159 birleşirse** yalnız `setTreasury` sonrasında açılan işlemler etkilenir. PR #159 bu belge yazıldığında birleşmemişti.
 
 **`setFeeConfig` geliri ve ağırlık uygunluğunu değiştirir.** Taraf başına en çok 2.000 bps (`ArafEscrow.sol:310`, `ArafEscrow.sol:1814-1822`). Ücret order açılışında snapshot'lanır (`ArafEscrow.sol:733-736`). Ücreti 0 olan taraf ağırlık almaz (`ArafRewards.sol:211-212`).
@@ -185,8 +187,9 @@ flowchart LR
 
 - Alıcı ya da ağırlık seçmek: ağırlık yalnız escrow görünümünden hesaplanır (`ArafRewards.sol:187-215`).
 - Kayıt, finalize, talep ya da sweep'i durdurmak (`ArafRewards.sol:165`, `ArafRewards.sol:244`, `ArafRewards.sol:273`, `ArafRewards.sol:295`).
-- Ödül payını %40'ın altına indirmek ya da geçmiş geliri yeniden bölmek (`ArafRevenueVault.sol:125`, `ArafRevenueVault.sol:215-219`).
-- Bağlanmış Rewards adresini değiştirmek (`ArafRevenueVault.sol:144`).
+- Mevcut kasada ödül payını %40'ın altına indirmek (`ArafRevenueVault.sol:125`). Bu sınır gelecekteki geliri korumaz: escrow owner'ı `setTreasury` ile başka bir adres bağlayıp kullanıcı payını sıfırlayabilir (`ArafEscrow.sol:1790-1797`, `ArafEscrow.sol:1366`; [`setTreasury` notu](#settreasury)).
+- Mevcut kasada geçmiş geliri yeniden bölmek (`ArafRevenueVault.sol:215-219`).
+- Mevcut kasada bağlanmış Rewards adresini değiştirmek (`ArafRevenueVault.sol:144`). `setTreasury` ile başka Rewards'a bağlı yeni bir kasa gelecekteki gelir için kullanılabilir (`ArafEscrow.sol:1790-1797`; [`setTreasury` notu](#settreasury)).
 
 ## 9. Backend'in rolü
 
@@ -233,7 +236,7 @@ Aşağıdaki dosyalar **bu PR'de değişmedi**:
 
 - `README.md:181-182`: "`setTreasury` yalnız bu escrow'a bağlı `ArafRevenueVault` kabul eder" diyor; kontrat yalnız `escrow()` dönüşünü kontrol eder (`ArafEscrow.sol:1790-1797`).
 - `README.md:156`: ödülü "hızlı temiz release'ler" için diye anlatıyor; yavaş release ve kısmi uzlaşma da ağırlık alır (`ArafRewards.sol:84-85`).
-- `frontend/src/app/homeContent.js:99`, `frontend/src/app/homeContent.js:130`: owner yetkileri ödül tarafındaki nüansları (bölüm 8) içermiyor.
+- `frontend/src/app/homeContent.js:99`, `frontend/src/app/homeContent.js:130`: owner yetkileri ödül tarafındaki nüansları (bölüm 8) içermiyor. `homeContent.js:130` ayrıca `README.md:181-182` ile aynı yanlış ifadeyi taşıyor ("hazine adresini bu escrow'a bağlı bir kasayla değiştirebilir"); kod adresin kasa olduğunu kontrol etmez (`ArafEscrow.sol:1790-1797`).
 - `frontend/src/app/homeContent.js:152`: ağırlık almayan sonuçlar ve pencere eksik anlatılmış.
 - `frontend/src/app/legal/terms.js:54`, `frontend/src/app/legal/terms.js:108`: "yalnız ileriye dönük parametreler" ifadesi tahsis yetkisini ve `setTreasury`'nin açık işlemlere etkisini içermiyor.
 - `frontend/src/app/legal/terms.js:88`, `frontend/src/app/legal/terms.js:142`: finalize şartı, devrin sweep çağrısı gerektirdiği belirtilmiyor.

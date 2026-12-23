@@ -168,6 +168,8 @@ flowchart LR
 
 **Selective allocation and Sybil wallets.** Weights are final at epoch end + 24 hours (`ArafRewards.sol:193`, `ArafRewards.sol:326-328`). While the epoch is not finalized, the owner can look at the weights and allocate whatever amount they like (`ArafRewards.sol:232-233`). If wallets belonging to the owner hold most of the weight, most of the allocation goes to them (`ArafRewards.sol:257`). The self-trade block applies to the same address only (`ArafEscrow.sol:762`). The treasury share of the fees paid returns to the owner and the reward share can be recovered in proportion to their own weight, so the owner's net cost can be far lower than other participants' (inference). Limit: finalize is open to anyone; if somebody finalizes once the recording window closes, no later allocation is possible for that epoch/token (`ArafRewards.sol:233`, `ArafRewards.sol:273-285`).
 
+<a id="settreasury"></a>
+
 **`setTreasury` can redirect all future revenue elsewhere.** Escrow only checks whether the new address returns the escrow's address from `escrow()`; it does not check that the address is a real `ArafRevenueVault` (`ArafEscrow.sol:1790-1797`). A contract that offers `escrow()` and implements the two revenue hooks as no-ops receives the whole revenue, including the users' share (`ArafSettlementLib.sol:101-131`). Only future revenue is affected; reserves in the old vault stay. On today's `main`, open trades are affected too, because the current `treasury` is read at payout time (`ArafEscrow.sol:1362-1373`). Open PR #159 pins the treasury per trade; **if PR #159 is merged**, only trades opened after `setTreasury` are affected. PR #159 was not merged when this document was written.
 
 **`setFeeConfig` changes revenue and weight eligibility.** At most 2,000 bps per side (`ArafEscrow.sol:310`, `ArafEscrow.sol:1814-1822`). Fees are snapshotted when an order is opened (`ArafEscrow.sol:733-736`). A side with fee 0 gets no weight (`ArafRewards.sol:211-212`).
@@ -185,8 +187,9 @@ flowchart LR
 
 - Choose recipients or weights: weight is computed only from the escrow view (`ArafRewards.sol:187-215`).
 - Stop recording, finalize, claim or sweep (`ArafRewards.sol:165`, `ArafRewards.sol:244`, `ArafRewards.sol:273`, `ArafRewards.sol:295`).
-- Lower the reward share below 40% or re-split past revenue (`ArafRevenueVault.sol:125`, `ArafRevenueVault.sol:215-219`).
-- Change the wired Rewards address (`ArafRevenueVault.sol:144`).
+- Lower the reward share below 40% in the current vault (`ArafRevenueVault.sol:125`). This bound does not protect future revenue: the escrow owner can wire another address with `setTreasury` and reduce the users' share to zero (`ArafEscrow.sol:1790-1797`, `ArafEscrow.sol:1366`; [`setTreasury` note](#settreasury)).
+- Re-split past revenue in the current vault (`ArafRevenueVault.sol:215-219`).
+- Change the wired Rewards address in the current vault (`ArafRevenueVault.sol:144`). With `setTreasury`, a new vault wired to a different Rewards can be used for future revenue (`ArafEscrow.sol:1790-1797`; [`setTreasury` note](#settreasury)).
 
 ## 9. The backend's role
 
@@ -233,7 +236,7 @@ The following files were **not changed in this PR**:
 
 - `README.md:181-182`: says "`setTreasury` accepts only an `ArafRevenueVault` wired to this escrow"; the contract only checks the `escrow()` return value (`ArafEscrow.sol:1790-1797`).
 - `README.md:156`: describes rewards as being for "fast clean releases"; slow releases and partial settlements also get weight (`ArafRewards.sol:84-85`).
-- `frontend/src/app/homeContent.js:99`, `frontend/src/app/homeContent.js:130`: owner powers omit the reward-side nuances (section 8).
+- `frontend/src/app/homeContent.js:99`, `frontend/src/app/homeContent.js:130`: owner powers omit the reward-side nuances (section 8). `homeContent.js:130` also carries the same wrong statement as `README.md:181-182` (in Turkish: the treasury address can be changed to "a vault wired to this escrow"); the code does not check that the address is a vault (`ArafEscrow.sol:1790-1797`).
 - `frontend/src/app/homeContent.js:152`: zero-weight outcomes and the window are described incompletely.
 - `frontend/src/app/legal/terms.js:54`, `frontend/src/app/legal/terms.js:108`: "forward-looking parameters only" omits the allocation power and the effect of `setTreasury` on open trades.
 - `frontend/src/app/legal/terms.js:88`, `frontend/src/app/legal/terms.js:142`: the finalize requirement and that roll-over needs a sweep call are not mentioned.
