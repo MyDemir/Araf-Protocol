@@ -109,6 +109,37 @@ describe("BLG-KD-0001: yarım dekont yüklemesi", () => {
     expect(openTmpFds()).toEqual([]);
   });
 
+  it("yazma bittikten sonra, pipeline geri çağrısından önce koparsa dosya kalmaz", async () => {
+    // Codex P2: yazma akışının kapanışı tutulur; kopma "kaynak bitti, geri çağrı henüz çalışmadı" anına denk gelir.
+    const createWriteStream = fs.createWriteStream;
+    let release;
+    let held;
+    const spy = jest.spyOn(fs, "createWriteStream").mockImplementation((...args) => {
+      const out = createWriteStream(...args);
+      const destroy = out._destroy;
+      out._destroy = (err, cb) => { held = out; release = () => destroy.call(out, err, cb); };
+      return out;
+    });
+    let aborted = false;
+    server.once("request", (_req, res) => res.once("close", () => { aborted = true; }));
+    try {
+      const tail = Buffer.from(`\r\n--${BOUNDARY}\r\nContent-Disposition: form-data; name="onchainEscrowId"\r\n\r\n`);
+      const req = startUpload(HEAD.length + CONTENT.length + tail.length + 100);
+      req.write(Buffer.concat([HEAD, CONTENT, tail]));
+      expect(await waitFor(() => Boolean(release))).toBe(true);
+      expect(held.writableFinished).toBe(true);
+      req.destroy();
+      expect(await waitFor(() => aborted)).toBe(true);
+    } finally {
+      spy.mockRestore();
+      release?.();
+    }
+    await waitFor(() => newFiles().length === 0 && openTmpFds().length === 0);
+    expect(newFiles()).toEqual([]);
+    expect(openTmpFds()).toEqual([]);
+    expect(Trade.findOne).not.toHaveBeenCalled();
+  });
+
   it("eksik gövde (kapanış sınırı yok) hata döner; dosya ve fd kalmaz", async () => {
     // Yanıt, geçici dosya açılmadan/silinmeden önce gelebilir; "henüz oluşmadı" hali temizlik sayılmasın
     // diye route'un yazma akışı izlenir ve kapanması beklenir.
