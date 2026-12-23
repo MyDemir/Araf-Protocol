@@ -5,7 +5,7 @@
 // [EN] Araf Terms of Use, grounded in the protocol's actual behaviour. Version must match the backend;
 //      acceptance is part of the signed SIWE statement. Not legal advice; have counsel review before use.
 
-export const TERMS_VERSION = '2026-12-18';
+export const TERMS_VERSION = '2026-12-23';
 
 // [TR] Cüzdanın imzaladığı beyan. Backend bu cümleyi ve sürümü doğrular; değiştirirken backend regex'ini güncelleyin.
 // [EN] Clause signed by the wallet; the backend parses it, keep it in sync with backend/scripts/config/terms.js.
@@ -51,7 +51,7 @@ export const TERMS_SECTIONS = {
     { title: '2. Araf\'ın rolü: yalnızca yazılım', body: [
       'Araf bir yazılım aracıdır. Araf; aracı kurum, emanetçi, borsa, ödeme veya elektronik para kuruluşu, yatırım danışmanı, hakem ya da alım-satımlarınızın tarafı değildir. Karşı tarafı Araf seçmez, işlemlere onay vermez ve işlemlere garanti vermez.',
       'Kriptolar yalnız sizin cüzdanınız ile akıllı kontrat arasında hareket eder. Araf ekibinin veya kontrat sahibinin (owner) kilitli fonları taşıma, dondurma, iade etme veya başkasına verme yetkisi yoktur.',
-      'Kontrat sahibi yalnız ileriye dönük parametreleri (ücret oranları, hazine adresi, desteklenen tokenlar, itibar eşikleri) değiştirebilir ve yeni emir açılmasını/doldurulmasını geçici olarak durdurabilir. Açık işlemler bu durdurmadan etkilenmez ve kendi kurallarıyla sonuçlanır; ücretler işlem kilitlendiği anda sabitlenir.',
+      'Kontrat sahibi yalnız ileriye dönük parametreleri (ücret oranları, hazine adresi, desteklenen tokenlar, itibar eşikleri) değiştirebilir ve yeni emir açılmasını/doldurulmasını geçici olarak durdurabilir. Açık işlemler bu durdurmadan etkilenmez ve kendi kurallarıyla sonuçlanır; ücretler ve hazine adresi işlem kilitlendiği anda sabitlenir; hazine adresi değişikliği yalnız sonradan açılan işlemleri etkiler.',
     ] },
     { title: '3. Karar mercii kontrattır', body: [
       'İşlemlerin sonucu yalnız akıllı kontratın kuralları ve zaman sayaçlarıyla belirlenir. İnsan hakem, müşteri hizmetleri kararı veya itiraz makamı yoktur. Araf ekibi bir işlemin sonucunu değiştiremez, iptal edemez veya tazmin edemez.',
@@ -105,7 +105,7 @@ export const TERMS_SECTIONS = {
     { title: '2. Araf\'s role: software only', body: [
       'Araf is a software tool. Araf is not a broker, custodian, exchange, payment or e-money institution, investment adviser, arbitrator or a party to your trades. Araf does not choose counterparties, approve trades or guarantee them.',
       'Crypto moves only between your wallet and the smart contract. Neither the Araf team nor the contract owner can move, freeze, refund or reassign locked funds.',
-      'The contract owner can only change forward-looking parameters (fee rates, treasury address, supported tokens, reputation thresholds) and temporarily pause creating/filling orders. Open trades are not affected by a pause and settle under their own rules; fees are fixed when a trade locks.',
+      'The contract owner can only change forward-looking parameters (fee rates, treasury address, supported tokens, reputation thresholds) and temporarily pause creating/filling orders. Open trades are not affected by a pause and settle under their own rules; fees and the treasury address are fixed when a trade locks; a treasury address change affects only trades opened afterwards.',
     ] },
     { title: '3. The contract is the final authority', body: [
       'Outcomes are decided only by the smart contract\'s rules and timers. There is no human arbitrator, support decision or appeal. The Araf team cannot change, cancel or compensate the outcome of a trade.',

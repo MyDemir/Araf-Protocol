@@ -179,7 +179,18 @@ actions are signed by the user's wallet directly against the contract.
   `pause` blocks only new orders and fills; open trades can always be closed. Fees are snapshotted per order, so
   a fee change does not affect trades already open.
 - `setTreasury` accepts only an `ArafRevenueVault` wired to this same escrow
-  ([`ArafEscrow.sol#L1790`](contracts/src/ArafEscrow.sol#L1790)); other addresses revert with `TreasuryEscrowMismatch`.
+  ([`ArafEscrow.sol#L1801`](contracts/src/ArafEscrow.sol#L1801)); other addresses revert with `TreasuryEscrowMismatch`.
+- The treasury is pinned per trade when the trade is created (`tradeTreasury(tradeId)`,
+  [`ArafEscrow.sol#L849`](contracts/src/ArafEscrow.sol#L849)). All protocol revenue of that trade (fees, penalties,
+  decay, `burnExpired`) and the vault hook calls go to the pinned address
+  ([`ArafEscrow.sol#L1374`](contracts/src/ArafEscrow.sol#L1374)). `setTreasury` affects only trades created after the
+  call, so a new treasury cannot block or collect the funds of trades that are already open.
+- Known risk of pinning: if the token blacklists a trade's pinned treasury, or that treasury's revenue hook
+  reverts, the exits of that trade that send a non-zero amount to the treasury revert (release, auto-release,
+  settlement, a fee-bearing cancel in PAID/CHALLENGED, `burnExpired`). The owner can no longer fix this by
+  wiring a new treasury, because open trades keep their pinned one; only new trades use the new address. Exits
+  that send nothing to the treasury still work: `expirePaymentWindow` (no treasury share) and a mutual cancel
+  while LOCKED (no fee, no decay).
 - The owner is a single address today. Moving it to a multisig is part of the mainnet checklist
   ([MAINNET_READINESS_CHECKLIST](docs/TR/MAINNET_READINESS_CHECKLIST.md), Turkish; owner powers:
   [GOVERNANCE_READINESS](docs/EN/GOVERNANCE_READINESS.md)).
