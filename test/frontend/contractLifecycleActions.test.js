@@ -308,6 +308,7 @@ describe('contract lifecycle action builders', () => {
       setOrders: vi.fn(),
       setMyOrders: vi.fn(),
       setConfirmDeleteId: vi.fn(),
+      isConnected: true,
     };
 
     await buildOrderActions(deps).handleDeleteOrder({ onchainId: '11', side: 'SELL_CRYPTO' });
@@ -316,5 +317,30 @@ describe('contract lifecycle action builders', () => {
     expect(deps.setOrders).toHaveBeenCalledWith(expect.any(Function));
     expect(deps.setMyOrders).toHaveBeenCalledWith(expect.any(Function));
     expect(deps.setConfirmDeleteId).toHaveBeenCalledWith(null);
+  });
+
+  // [TR] ER-0001: iptal kontrat çıkışıdır; imzalı backend oturumu istenmez, yalnız bağlı cüzdan gerekir.
+  it.each([
+    ['cancels without a signed backend session when the wallet is connected', true, 1],
+    ['does not cancel when no wallet is connected', false, 0],
+  ])('%s', async (_name, isConnected, calls) => {
+    const requireSignedSessionForActiveWallet = vi.fn(() => false);
+    const deps = {
+      lang: 'EN',
+      isContractLoading: false,
+      isConnected,
+      requireSignedSessionForActiveWallet,
+      cancelSellOrder: vi.fn().mockResolvedValue(undefined),
+      showToast: vi.fn(),
+      setIsContractLoading: vi.fn(),
+      setOrders: vi.fn(),
+      setMyOrders: vi.fn(),
+      setConfirmDeleteId: vi.fn(),
+    };
+
+    await buildOrderActions(deps).handleDeleteOrder({ onchainId: '11', side: 'SELL_CRYPTO' });
+
+    expect(deps.cancelSellOrder).toHaveBeenCalledTimes(calls);
+    expect(requireSignedSessionForActiveWallet).not.toHaveBeenCalled();
   });
 });

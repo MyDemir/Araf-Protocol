@@ -13,6 +13,8 @@ import { useSessionActions } from './app/providers/SessionProvider';
 import { useAppSessionData } from './app/useAppSessionData';
 import { useChainFallbackTrades, useChainFallbackRoomSync } from './app/useChainFallbackTrades';
 import { shouldUseChainFallback } from './app/chainFallback';
+import { shouldUseChainOrders } from './app/chainOrders';
+import { useChainOpenOrders } from './app/useChainOpenOrders';
 import { removeKnownTradeIds } from './app/knownTrades';
 // [TR] Admin paneli yalnız yöneticiler içindir; ayrı chunk olarak ilk ihtiyaçta yüklenir.
 // [EN] The admin panel is for admins only; loaded as a separate chunk on first use.
@@ -237,6 +239,7 @@ function App() {
     getFirstSuccessfulTradeAt,
     getTrade,
     getTradesBatch,
+    getOrderCounter,
   } = useArafContract({ expectedChainId: deploymentChainId });
 
   const {
@@ -301,6 +304,8 @@ function App() {
     fetchStats,
     fetchMyTrades,
     tradesBackendUnavailable,
+    myOrdersUnavailable,
+    retryMyOrders,
     tradeState,
     setTradeState,
     userRole,
@@ -353,9 +358,9 @@ function App() {
     marketFilters,
     devScenarioActive,
   });
-  // [TR] P4: backend işlem listesi alınamadığında bilinen tradeId'ler kontrattan okunur. Backend sağlıklıyken
-  //      `chainFallbackEnabled` false'tur ve hiçbir okuma yapılmaz (mevcut akış aynen kalır).
-  const chainFallbackEnabled = shouldUseChainFallback({ backendTradesUnavailable: tradesBackendUnavailable, isConnected, address, devScenarioActive });
+  // [TR] P4: backend işlem listesi alınamadığında ya da imzalı oturum yokken bilinen tradeId'ler kontrattan okunur.
+  //      Oturum varken ve backend sağlıklıyken false'tur. Oturum henüz doğrulanırken (authChecked false) açılmaz.
+  const chainFallbackEnabled = shouldUseChainFallback({ backendTradesUnavailable: tradesBackendUnavailable, isAuthenticated: isAuthenticated || !authChecked, isConnected, address, devScenarioActive });
   const chainFallbackState = useChainFallbackTrades({
     enabled: chainFallbackEnabled,
     viewActive: currentView === 'home' || currentView === 'profile' || currentView === 'tradeRoom',
@@ -368,6 +373,25 @@ function App() {
     tokenDecimalsMap,
     onRetryBackend: fetchMyTrades,
   });
+  // [TR] Backend emir listesi alınamadığında kullanıcının açık emirleri kontrattan okunur (iptal edilebilsin).
+  const chainOrders = useChainOpenOrders({
+    enabled: shouldUseChainOrders({ isAuthenticated, myOrdersUnavailable, backendUnavailable: tradesBackendUnavailable, isConnected, address, devScenarioActive }),
+    viewActive: currentView === 'profile',
+    address,
+    chainId,
+    escrowAddress: import.meta.env.VITE_ESCROW_ADDRESS,
+    readCounter: getOrderCounter,
+    readOrder: getOrder,
+    supportedTokens: SUPPORTED_TOKEN_ADDRESSES,
+    tokenDecimalsMap,
+    onRetryBackend: retryMyOrders,
+  });
+  const setChainOrders = chainOrders.setOrders;
+  // [TR] İptal edilen emir her iki listeden de düşer. [EN] A cancelled order leaves both lists.
+  const setMyAndChainOrders = React.useCallback((updater) => {
+    setMyOrders(updater);
+    setChainOrders(updater);
+  }, [setMyOrders, setChainOrders]);
   const openChainFallbackTrade = React.useCallback((trade) => {
     if (!trade?.onchainId) return;
     const { role, cancelStatus: chainCancelStatus, ...roomTrade } = trade;
@@ -386,7 +410,8 @@ function App() {
     failedIds: chainFallbackState.failedIds,
     submitManualId: chainFallbackState.submitManualId,
     openTrade: openChainFallbackTrade,
-  }), [chainFallbackEnabled, chainFallbackState.trades, chainFallbackState.loading, chainFallbackState.loadedAt, chainFallbackState.failedIds, chainFallbackState.submitManualId, openChainFallbackTrade]);
+    orders: { active: chainOrders.active, loading: chainOrders.loading, loadedAt: chainOrders.loadedAt, failedCount: chainOrders.failedCount, error: chainOrders.error },
+  }), [chainFallbackEnabled, chainFallbackState.trades, chainFallbackState.loading, chainFallbackState.loadedAt, chainFallbackState.failedIds, chainFallbackState.submitManualId, openChainFallbackTrade, chainOrders.active, chainOrders.loading, chainOrders.loadedAt, chainOrders.failedCount, chainOrders.error]);
 
   // [TR] Açık yedek odayı zincirle eşitler; cüzdan değişip görüntüleyen artık aynı rolde taraf değilse odayı kapatır.
   useChainFallbackRoomSync({
@@ -920,7 +945,7 @@ function App() {
   const orderActions = React.useMemo(() => buildOrderActions({
     lang,
     isContractLoading,
-    requireSignedSessionForActiveWallet,
+    isConnected,
     fillSellOrder: labOr('fill_sell_order', fillSellOrder),
     fillBuyOrder: labOr('fill_buy_order', fillBuyOrder),
     createSellOrder: labOr('create_sell_order', createSellOrder),
@@ -930,12 +955,12 @@ function App() {
     showToast,
     setIsContractLoading,
     setOrders,
-    setMyOrders,
+    setMyOrders: setMyAndChainOrders,
     setConfirmDeleteId,
   }), [
     lang,
     isContractLoading,
-    requireSignedSessionForActiveWallet,
+    isConnected,
     fillSellOrder,
     fillBuyOrder,
     createSellOrder,
@@ -944,7 +969,7 @@ function App() {
     cancelBuyOrder,
     showToast,
     setOrders,
-    setMyOrders,
+    setMyAndChainOrders,
     labOr,
   ]);
 
@@ -1187,7 +1212,7 @@ function App() {
     payoutProfileDraft,
     setPayoutProfileDraft,
     canonicalizePayoutProfileDraft,
-    myOrders,
+    myOrders: chainOrders.active ? chainOrders.orders : myOrders,
     confirmDeleteId,
     tradeHistory,
     profileContextTab,

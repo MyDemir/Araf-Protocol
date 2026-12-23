@@ -2,6 +2,7 @@ import { Wallet } from 'lucide-react';
 import React from 'react';
 import { ProfileNav } from './ProfilePanels';
 import ProfileContextPanel from './ProfileContextPanel';
+import MyOrdersPanel from './MyOrdersPanel';
 import ChainFallbackTradesPanel from '../trade-room/ChainFallbackTradesPanel';
 
 export const ProfileContextPage = (props) => {
@@ -22,7 +23,11 @@ export const ProfileContextPage = (props) => {
     return (
       <div className="w-full max-w-[1200px] px-4 md:px-8">
         <h1 className="text-2xl font-bold text-textPrimary mb-4">{lang === 'TR' ? 'Profil Merkezi' : 'Profile Center'}</h1>
-        <div className="max-w-xl"><ChainFallbackTradesPanel lang={lang} chainFallback={props.chainFallback} /></div>
+        <div className="max-w-xl">
+          <ChainFallbackTradesPanel lang={lang} chainFallback={props.chainFallback} />
+          {/* [TR] Sunucu yoksa açık emirler de burada iptal edilebilir. [EN] Cancel open orders without a server. */}
+          {props.chainFallback.orders?.active && <MyOrdersPanel {...props} />}
+        </div>
       </div>
     );
   }

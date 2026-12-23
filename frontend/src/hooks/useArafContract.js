@@ -28,6 +28,7 @@ import { addKnownTradeIds } from '../app/knownTrades';
 import { safeStorage } from '../app/safeStorage';
 import { prepareTxParams } from '../app/txGasFee';
 import { BUILDER_SUFFIX_PARAMS } from '../app/builderCode';
+import { ESCROW_ADMIN_ABI } from '../app/contexts/admin/adminChainConfig';
 
 const ArafEscrowABI = parseAbi([
   'function registerWallet()',
@@ -1018,6 +1019,23 @@ export function useArafContract({ expectedChainId = null } = {}) {
           return await readTradesBatch(publicClient, tradeIds);
         } catch (err) {
           console.error('[ArafContract] getTradesBatch hatası:', err.message);
+          return null;
+        }
+      },
+      [publicClient]
+    ),
+    // [TR] En son emir id'si (yedek emir listesi buradan geriye tarar). [EN] Latest order id.
+    getOrderCounter: useCallback(
+      async () => {
+        if (!_isValidAddress) return null;
+        try {
+          return await publicClient.readContract({
+            address: getAddress(ESCROW_ADDRESS),
+            abi: ESCROW_ADMIN_ABI,
+            functionName: 'orderCounter',
+          });
+        } catch (err) {
+          console.error('[ArafContract] getOrderCounter hatası:', err.message);
           return null;
         }
       },

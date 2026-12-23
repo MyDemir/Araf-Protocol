@@ -394,6 +394,10 @@ export function useAppSessionData({
   // [EN] Distinguish an unreachable feed from an empty market.
   const [ordersFeedError, setOrdersFeedError] = useState(false);
   const [myOrders, setMyOrders] = useState([]);
+  // [TR] orders/my alınamadı mı? Yalnız bu durumda açık emirler zincirden okunur. [EN] orders/my unavailable?
+  const [myOrdersUnavailable, setMyOrdersUnavailable] = useState(false);
+  const [myOrdersRetry, setMyOrdersRetry] = useState(0);
+  const retryMyOrders = React.useCallback(() => setMyOrdersRetry((n) => n + 1), []);
   const [activeEscrows, setActiveEscrowsRaw] = useState([]);
   const setActiveEscrows = React.useCallback((value) => {
     setActiveEscrowsRaw((prev) => {
@@ -1210,6 +1214,7 @@ export function useAppSessionData({
   useEffect(() => {
     if (!isAuthenticated || !isConnected) {
       setMyOrders([]);
+      setMyOrdersUnavailable(false);
       return;
     }
 
@@ -1228,6 +1233,7 @@ export function useAppSessionData({
         });
         // [TR] Logout/cüzdan değişimi/yeni istek sonrası gelen yanıt yazılmaz (F10).
         if (cancelled || seq !== myOrdersSeqRef.current || epoch !== sessionEpochRef.current) return;
+        setMyOrdersUnavailable(false);
         setMyOrders(myOrdersPayload.map((o) => mapApiOrderToUi({
           order: o,
           lang,
@@ -1239,12 +1245,14 @@ export function useAppSessionData({
       } catch (err) {
         if (cancelled || err?.name === 'AbortError') return;
         console.error('My orders fetch error:', err);
+        // [TR] 429 (hız sınırı) backend arızası değildir. [EN] A rate limit is not an outage.
+        if (seq === myOrdersSeqRef.current && epoch === sessionEpochRef.current && err?.httpStatus !== 429) setMyOrdersUnavailable(true);
       }
     };
 
     fetchMyOrders();
     return () => { cancelled = true; controller?.abort(); };
-  }, [isAuthenticated, isConnected, authenticatedFetch, lang, onchainBondMap, onchainTokenMap, paymentRiskConfig, formatAddress]);
+  }, [isAuthenticated, isConnected, authenticatedFetch, lang, onchainBondMap, onchainTokenMap, paymentRiskConfig, formatAddress, infraEpoch, myOrdersRetry]);
 
   useEffect(() => { fetchStats(); }, [fetchStats, infraEpoch]);
 
@@ -1881,6 +1889,8 @@ export function useAppSessionData({
     orders,
     ordersFeedError,
     myOrders,
+    myOrdersUnavailable,
+    retryMyOrders,
     setMyOrders,
     setOrders,
     activeEscrows,

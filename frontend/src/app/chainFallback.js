@@ -14,9 +14,14 @@ export const CHAIN_FALLBACK_REFRESH_MS = 30_000;
 const ZERO_ADDRESS = '0x0000000000000000000000000000000000000000';
 const DEFAULT_DECIMALS = 6;
 
-/** [TR] Yedek görünüm yalnız backend listesi alınamadığında ve cüzdan bağlıyken açılır (lab senaryosunda asla). */
-export const shouldUseChainFallback = ({ backendTradesUnavailable = false, isConnected = false, address = null, devScenarioActive = false } = {}) => (
-  Boolean(backendTradesUnavailable) && Boolean(isConnected) && Boolean(address) && !devScenarioActive
+/**
+ * [TR] Yedek görünüm cüzdan bağlıyken, backend listesi alınamadığında YA DA imzalı oturum yokken açılır (lab
+ *      senaryosunda asla). Oturum durumu henüz bilinmiyorsa çağıran isAuthenticated=true vermelidir.
+ * [EN] Opens for a connected wallet when the backend list is unavailable OR there is no signed session. While the
+ *      session is still unknown the caller passes isAuthenticated=true.
+ */
+export const shouldUseChainFallback = ({ backendTradesUnavailable = false, isAuthenticated = false, isConnected = false, address = null, devScenarioActive = false } = {}) => (
+  (Boolean(backendTradesUnavailable) || !isAuthenticated) && Boolean(isConnected) && Boolean(address) && !devScenarioActive
 );
 
 const field = (raw, name, index) => (raw?.[name] !== undefined ? raw[name] : raw?.[index]);

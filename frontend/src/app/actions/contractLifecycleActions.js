@@ -1019,7 +1019,7 @@ export const buildProfileActions = ({
 export const buildOrderActions = ({
   lang = 'EN',
   isContractLoading,
-  requireSignedSessionForActiveWallet,
+  isConnected = false,
   fillSellOrder,
   fillBuyOrder,
   createSellOrder,
@@ -1034,7 +1034,13 @@ export const buildOrderActions = ({
 }) => ({
   handleDeleteOrder: async (order) => {
     if (order?.onchainId == null || isContractLoading) return;
-    if (!requireSignedSessionForActiveWallet()) return;
+    // [TR] İptal bir kontrat çıkışıdır: backend oturumu istenmez (sunucu yokken de çalışmalı); sahipliği kontrat
+    //      msg.sender ile denetler. Yalnız bağlı cüzdan gerekir.
+    // [EN] Cancel is a contract exit: no backend session required; the contract checks ownership via msg.sender.
+    if (!isConnected) {
+      showToast(lang === 'TR' ? 'Önce cüzdanınızı bağlayın.' : 'Connect your wallet first.', 'error');
+      return;
+    }
     try {
       setIsContractLoading(true);
       showToast(lang === 'TR' ? 'Order zincirde iptal ediliyor... Cüzdanınızdan onaylayın.' : 'Cancelling order on-chain... Confirm in wallet.', 'info');
