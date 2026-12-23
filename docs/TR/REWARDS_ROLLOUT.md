@@ -100,16 +100,5 @@ Rollout fazları ürün ve operasyon aşamalarıdır. On-chain'de kayıt, finali
 Backend/frontend yüzeyleri: `/api/rewards/*` altında public read-only mirror ve admin `/api/admin/revenue`, `/api/admin/rewards/health`; `claimable` backend tarafından asla tahmin edilmez (on-chain getter'ı kullanın). `.env.example` dosyalarındaki rewards bayrakları (`REWARDS_READ_ONLY`, `REWARDS_SOURCE`) belge amaçlı sabitlerdir ve kod tarafından okunmaz.
 
 ## Go-Live Öncesi Doğrulama
-- Vault kontrat adresi deployment manifest/config üzerinden doğrulanmalıdır.
-- Rewards kontrat adresi deployment manifest/config üzerinden doğrulanmalıdır.
-- Supported token seti USDT/USDC olmalıdır.
-- `rewardBps` başlangıcı 4000 olmalıdır.
-- Backend/frontend read-only / mirror-only kalmalıdır.
-- Backend/frontend reward eligibility, weight, outcome, recipient veya claimable authority tanımlamamalıdır.
-- Treasury switch deployment sürecinin parçası değildir.
-- Treasury switch doğrulama sonrası ayrı ve açık bir operasyon olarak yürütülmelidir.
-- Production adresleri hardcode edilmemelidir.
-- Treasury switch öncesi smoke ve verify komutları başarılı olmalıdır (`npm run smoke:rewards` yerel Hardhat ağında çalışır; `npm run verify:rewards` salt okunur wiring kontrolüdür; `npm run switch:rewards:treasury` `CONFIRM_TREASURY_SWITCH=true` ve `EXPECTED_CURRENT_TREASURY_ADDRESS` ister).
-- Fast clean release / partial settlement / zero-weight outcome kayıtları staging'de doğrulanmalıdır.
-- Sponsor/funder recipient seçemiyor olmalıdır.
-- Admin reward reserve'i treasury gibi çekemiyor olmalıdır.
+
+Liste tek yerdedir: [MAINNET_READINESS_CHECKLIST.md → Go-Live Öncesi Doğrulama](./MAINNET_READINESS_CHECKLIST.md#go-live-öncesi-doğrulama).
