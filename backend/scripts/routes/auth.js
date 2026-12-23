@@ -281,7 +281,8 @@ router.post("/verify", authLimiter, asyncHandler(async (req, res) => {
   try {
     const schema = Joi.object({
       message: Joi.string().max(2000).required(),
-      signature: Joi.string().pattern(/^0x[a-fA-F0-9]{130}$/).required(),
+      // [TR] 65 bayt (EOA) ile ERC-6492/EIP-1271 akıllı cüzdan imzaları: en az 130, en fazla 20000 hex.
+      signature: Joi.string().min(132).max(20002).pattern(/^0x[a-fA-F0-9]+$/).required(),
     });
 
     const { error, value } = schema.validate(req.body);
@@ -390,6 +391,10 @@ router.post("/verify", authLimiter, asyncHandler(async (req, res) => {
     if (_isExpectedAuthError(err)) {
       logger.warn(`[Auth] SIWE başarısız: ${err.message}`);
       return res.status(401).json({ error: `Kimlik doğrulama başarısız: ${err.message}` });
+    }
+    if (err?.isVerifierUnavailable) {
+      logger.error(`[Auth] /verify imza doğrulama RPC hatası: ${err.rpcCode || "?"} ${err.rpcMessage || ""}`);
+      return res.status(503).json({ error: "Kimlik doğrulama servisi geçici olarak kullanılamıyor." });
     }
     logger.error(`[Auth] /verify beklenmeyen hata: ${err?.stack || err?.message || err}`);
     return res.status(500).json({ error: "Kimlik doğrulama sırasında sunucu hatası oluştu. Lütfen tekrar deneyin." });
