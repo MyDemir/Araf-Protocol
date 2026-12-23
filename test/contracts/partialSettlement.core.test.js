@@ -2,6 +2,7 @@ const { expect } = require("chai");
 const { ethers } = require("hardhat");
 const { loadFixture, time } = require("@nomicfoundation/hardhat-network-helpers");
 const { getEscrowFactory } = require("../../contracts/scripts/deploy");
+const { launchEscrow } = require("./helpers/launch");
 
 describe("ArafEscrow partial settlement core", () => {
   const USDT_DECIMALS = 6;
@@ -33,11 +34,15 @@ describe("ArafEscrow partial settlement core", () => {
 
 
   async function deployFixture() {
-    const [owner, treasury, maker, taker, outsider] = await ethers.getSigners();
+    const [owner, finalTreasury, maker, taker, outsider] = await ethers.getSigners();
     const MockERC20 = await ethers.getContractFactory("MockERC20");
     const mockUSDT = await MockERC20.deploy("Mock USDT", "USDT", USDT_DECIMALS);
     const { factory: Escrow } = await getEscrowFactory();
-    const escrow = await Escrow.deploy(treasury.address);
+    const escrow = await Escrow.deploy(finalTreasury.address);
+    // [TR] Açılış şartı: hazine bağlı vault olmalı; hazine bakiyesi vault adresinde ölçülür (vault geliri tutar).
+    // [EN] Launch gate: treasury must be the wired vault; treasury balance is measured at the vault (it holds revenue).
+    const vault = await launchEscrow(escrow, { owner, finalTreasury: finalTreasury.address });
+    const treasury = { address: await vault.getAddress() };
 
     const token = await mockUSDT.getAddress();
     await escrow.connect(owner).setTokenConfig(token, true, true, true, USDT_DECIMALS, TIER_MAX_AMOUNTS_BASE_UNIT);

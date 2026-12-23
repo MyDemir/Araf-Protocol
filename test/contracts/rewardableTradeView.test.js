@@ -2,6 +2,7 @@ const { expect } = require("chai");
 const { ethers } = require("hardhat");
 const { loadFixture, time } = require("@nomicfoundation/hardhat-network-helpers");
 const { getEscrowFactory } = require("../../contracts/scripts/deploy");
+const { launchEscrow } = require("./helpers/launch");
 
 describe("ArafEscrow rewardable trade view", function () {
   const USDT_DECIMALS = 6;
@@ -51,6 +52,7 @@ describe("ArafEscrow rewardable trade view", function () {
 
     const { factory: Escrow } = await getEscrowFactory();
     const escrow = await Escrow.deploy(treasury.address);
+    await launchEscrow(escrow, { owner, finalTreasury: treasury.address });
 
     const tokenAddress = await token.getAddress();
     await escrow.connect(owner).setTokenConfig(

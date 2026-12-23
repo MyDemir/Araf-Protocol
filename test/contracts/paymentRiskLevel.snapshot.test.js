@@ -2,6 +2,7 @@ const { expect } = require("chai");
 const { ethers } = require("hardhat");
 const { loadFixture, time } = require("@nomicfoundation/hardhat-network-helpers");
 const { getEscrowFactory } = require("../../contracts/scripts/deploy");
+const { launchEscrow } = require("./helpers/launch");
 
 describe("ArafEscrow payment risk level snapshot", function () {
   const USDT_DECIMALS = 6;
@@ -43,6 +44,7 @@ describe("ArafEscrow payment risk level snapshot", function () {
 
     const { factory: Escrow } = await getEscrowFactory();
     const escrow = await Escrow.deploy(treasury.address);
+    await launchEscrow(escrow, { owner, finalTreasury: treasury.address });
 
     const MockERC20 = await ethers.getContractFactory("MockERC20");
     const token = await MockERC20.deploy("Mock USDT", "USDT", USDT_DECIMALS);

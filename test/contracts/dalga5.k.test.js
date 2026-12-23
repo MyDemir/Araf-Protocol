@@ -23,6 +23,7 @@ async function base() {
     await escrow.getAddress(), finalTreasury.address, owner.address
   );
   await escrow.setTreasury(await vault.getAddress());
+  await escrow.unpause(); // [TR] açılış şartı: hazine bağlı vault [EN] launch gate: treasury is the wired vault
   await escrow.setTokenConfig(await token.getAddress(), true, true, true, 6, [U(1500), U(15000), U(75000), U(300000)]);
   await escrow.setCooldownConfig(0, 0);
   for (const w of [maker, taker, helper, other, helper2]) {

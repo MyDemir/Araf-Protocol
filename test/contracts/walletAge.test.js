@@ -2,6 +2,7 @@ const { expect } = require("chai");
 const { ethers } = require("hardhat");
 const { time } = require("@nomicfoundation/hardhat-network-helpers");
 const { deployEscrowWithLibraries } = require("../../contracts/scripts/deploy");
+const { launchEscrow } = require("./helpers/launch");
 
 // [TR] Cüzdan yaşı şartı: registerWallet sonrası 2 gün. [EN] Wallet age gate: 2 days after registerWallet.
 describe("ArafEscrow wallet age gate", function () {
@@ -9,6 +10,7 @@ describe("ArafEscrow wallet age gate", function () {
     const [owner, treasury, maker, taker] = await ethers.getSigners();
     const token = await (await ethers.getContractFactory("MockERC20")).deploy("Mock USDT", "USDT", 6);
     const escrow = (await deployEscrowWithLibraries(treasury.address)).escrow;
+    await launchEscrow(escrow, { owner, finalTreasury: treasury.address });
     const u = (v) => ethers.parseUnits(String(v), 6);
     await escrow.connect(owner).setTokenConfig(await token.getAddress(), true, true, true, 6, [u(150), u(1500), u(7500), u(30000)]);
     for (const w of [maker, taker]) {

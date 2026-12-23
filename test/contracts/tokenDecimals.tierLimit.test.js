@@ -2,6 +2,7 @@ const { expect } = require("chai");
 const { ethers } = require("hardhat");
 const { loadFixture, time } = require("@nomicfoundation/hardhat-network-helpers");
 const { getEscrowFactory } = require("../../contracts/scripts/deploy");
+const { launchEscrow } = require("./helpers/launch");
 
 describe("ArafEscrow token decimals and token-specific tier limits", function () {
   const DECIMALS_6 = 6;
@@ -30,6 +31,7 @@ describe("ArafEscrow token decimals and token-specific tier limits", function ()
     const [owner, treasury, maker, taker] = await ethers.getSigners();
     const { factory: Escrow } = await getEscrowFactory();
     const escrow = await Escrow.deploy(treasury.address);
+    await launchEscrow(escrow, { owner, finalTreasury: treasury.address });
 
     const MockERC20 = await ethers.getContractFactory("MockERC20");
     const token6 = await MockERC20.deploy("Token6", "TK6", DECIMALS_6);

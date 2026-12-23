@@ -2,6 +2,7 @@ const { expect } = require("chai");
 const { ethers } = require("hardhat");
 const { time, setBalance, loadFixture } = require("@nomicfoundation/hardhat-network-helpers");
 const { deployEscrowWithLibraries } = require("../../contracts/scripts/deploy");
+const { launchEscrow } = require("./helpers/launch");
 
 // [TR] Alış emri AÇILIRKEN cüzdan yaşı aranmaz; ban/DUST/cooldown açılışta sürer; yaş fillBuyOrder'da aranır.
 // [EN] Wallet age is NOT checked when OPENING a buy order; ban/DUST/cooldown still apply at create;
@@ -23,6 +24,7 @@ async function fixture() {
   const [owner, treasury, maker, taker, helper, other, helper2] = await ethers.getSigners();
   const token = await (await ethers.getContractFactory("MockERC20")).deploy("USDT", "USDT", 6);
   const { escrow } = await deployEscrowWithLibraries(treasury.address);
+  await launchEscrow(escrow, { owner, finalTreasury: treasury.address });
   await escrow.setTokenConfig(await token.getAddress(), true, true, true, 6, [U(1500), U(15000), U(75000), U(300000)]);
   for (const w of [maker, taker, helper, other, helper2]) {
     await token.mint(w.address, U(100000));
