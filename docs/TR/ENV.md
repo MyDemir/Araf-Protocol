@@ -403,7 +403,7 @@ Tam deploy: `deploy-base-sepolia.yml` 'Stage backend secrets on Fly' adımı · 
 | `KMS_PROVIDER` | sabit `env` |
 | `ALLOW_ENV_KMS_ON_TESTNET` | sabit `yes` |
 | `EXPECTED_CHAIN_ID` | sabit `84532` |
-| `ESCROW_REGISTRY_GUARD_MODE` | sabit `enforce`; deploy sonrası `guard-mode` adımı canlı `/ready` içinde yalnız `escrowRegistry.mode=enforce` ister, aksi hâlde job kırmızı; `escrowRegistry.ok` değerini `/ready`'den elle kontrol edin |
+| `ESCROW_REGISTRY_GUARD_MODE` | sabit `enforce`; deploy sonrası `guard-mode` adımı canlı `/ready` içinde `escrowRegistry.mode=enforce` ve `escrowRegistry.ok=true` ister, aksi hâlde job kırmızı; rotasyon öncesi çağrı `GUARD_MODE_ONLY=1` ile yalnız modu kontrol eder |
 | `ARAF_ESCROW_ADDRESS` | tam: deploy manifestinden (`escrowAddress`); runtime: variable/girdi |
 | `BASE_SEPOLIA_USDT_ADDRESS`, `BASE_SEPOLIA_USDC_ADDRESS` | tam: manifest `tokens[]`; runtime: variable/girdi |
 | `ARAF_DEPLOYMENT_BLOCK` | tam: `deployTxHash` receipt bloğu; runtime: variable/girdi (0 olamaz) |

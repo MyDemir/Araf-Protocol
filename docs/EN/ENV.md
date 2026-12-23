@@ -405,7 +405,7 @@ Full deploy: `deploy-base-sepolia.yml` 'Stage backend secrets on Fly' step · ru
 | `KMS_PROVIDER` | fixed `env` |
 | `ALLOW_ENV_KMS_ON_TESTNET` | fixed `yes` |
 | `EXPECTED_CHAIN_ID` | fixed `84532` |
-| `ESCROW_REGISTRY_GUARD_MODE` | constant `enforce`; after the deploy the `guard-mode` step requires only `escrowRegistry.mode=enforce` in the live `/ready`, otherwise the job fails; check `escrowRegistry.ok` by hand in `/ready` |
+| `ESCROW_REGISTRY_GUARD_MODE` | constant `enforce`; after the deploy the `guard-mode` step requires `escrowRegistry.mode=enforce` and `escrowRegistry.ok=true` in the live `/ready`, otherwise the job fails; the pre-rotation call checks only the mode with `GUARD_MODE_ONLY=1` |
 | `ARAF_ESCROW_ADDRESS` | full: from the deploy manifest (`escrowAddress`); runtime: variable/input |
 | `BASE_SEPOLIA_USDT_ADDRESS`, `BASE_SEPOLIA_USDC_ADDRESS` | full: manifest `tokens[]`; runtime: variable/input |
 | `ARAF_DEPLOYMENT_BLOCK` | full: block of the `deployTxHash` receipt; runtime: variable/input (cannot be 0) |

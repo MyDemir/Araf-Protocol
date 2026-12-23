@@ -230,7 +230,7 @@ jobs:
         shell: bash
         run: bash .github/scripts/stage-runtime-env.sh health
 
-      # K4-01: canlı /ready escrowRegistry.mode == enforce doğrulaması (warn/off ise job düşer).
+      # K4-01: canlı /ready escrowRegistry.mode == enforce ve ok == true doğrulaması (değilse job düşer).
       - name: Verify registry guard mode (enforce)
         if: ${{ inputs.deploy_backend }}
         shell: bash

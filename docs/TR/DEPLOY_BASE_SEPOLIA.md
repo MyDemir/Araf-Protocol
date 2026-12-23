@@ -47,7 +47,7 @@ Vercel'in Git otomatik deploy'u kapalıdır ve `deploy_frontend` girdisinin vars
 | Kontrat | Library'ler + `ArafEscrow` (+ opsiyonel tUSDT, + opsiyonel vault/rewards) deploy eder | Deploy ETMEZ |
 | Adres kaynağı | Bu çalıştırmanın manifest'leri (`deployments/base-sepolia*.json`); `deploy_rewards=false` iken vault/rewards için variable yedeği | Repo variable'ları (`ARAF_ESCROW_ADDRESS`, `ARAF_DEPLOYMENT_BLOCK`, `BASE_SEPOLIA_USDT/USDC_ADDRESS`, `ARAF_REVENUE_VAULT_ADDRESS`, `ARAF_REWARDS_ADDRESS`); dolu input override'ı önceliklidir |
 | Fly secret / Vercel env | Ortak betik `.github/scripts/stage-runtime-env.sh` (aynı liste) | Aynı betik |
-| Health | `/health` 200 zorunlu; `/ready` 503 `degraded:true` ise yalnız uyarı; ardından canlı `/ready` `escrowRegistry.mode == enforce` doğrulanır (değilse job kırmızı); `escrowRegistry.ok` workflow'da kontrol edilmez, elle bakın | Aynı (yalnız `deploy_backend=true` iken) |
+| Health | `/health` 200 zorunlu; `/ready` 503 `degraded:true` ise yalnız uyarı; ardından canlı `/ready` `escrowRegistry.mode == enforce` ve `escrowRegistry.ok == true` doğrulanır (değilse job kırmızı; tam deploy'da rotasyon öncesi çağrı `GUARD_MODE_ONLY=1` ile yalnız modu kontrol eder) | Aynı (yalnız `deploy_backend=true` iken) |
 | Geri alınamaz adım | Yeni escrow (eski adres terk edilir); `deploy_rewards=true` ise `vault.setRewards` (tek sefer) | Yok |
 | Escrow registry | Kontrat deploy'undan önce durumu okur (`none` / `ACTIVE` / `ROTATING`): `none` + `ARAF_ESCROW_ADDRESS` variable'ı boş = ilk kurulum (checkpoint sıfırlama + registry'ye ilk yazım); `none` + variable dolu = hata (önce `escrow-registry-adopt.yml`); `ACTIVE` = ön kontrol + rotasyon (aşağıda); `ROTATING` = kontrat deploy edilmeden durur (`rotate-escrow.yml`, `mode=rotate`) | Registry'ye yazmaz; `araf_escrow_address` override'ı registry'den farklıysa backend bekçisi `escrow_mismatch` bildirir |
 
@@ -155,7 +155,7 @@ gh run watch
 
 Girdi override'ları: `araf_escrow_address`, `usdt_address`, `usdc_address`, `deployment_block`, `revenue_vault_address` + `rewards_address` (ikisi birlikte).
 
-Health: `/health` 200 dönmezse deploy başarısızdır. Backend RPC'ye ulaşamadan açıldıysa `/ready` 503 `degraded:true` döner; bu durumda iş başarılı sayılır ama `::warning::` yazar (RPC secret'larını ve Fly loglarını kontrol edin). `/health` adımından sonra `stage-runtime-env.sh guard-mode` canlı `/ready` gövdesinde yalnız `escrowRegistry.mode == enforce` ister; aksi hâlde (ya da okunamazsa) job kırmızı olur. `escrowRegistry.ok` değerine bakmaz; deploy sonrası `/ready` içinden elle kontrol edin. `fly-secrets` her çalışmada `ESCROW_REGISTRY_GUARD_MODE=enforce` yazdığı için elle ayar gerekmez.
+Health: `/health` 200 dönmezse deploy başarısızdır. Backend RPC'ye ulaşamadan açıldıysa `/ready` 503 `degraded:true` döner; bu durumda iş başarılı sayılır ama `::warning::` yazar (RPC secret'larını ve Fly loglarını kontrol edin). `/health` adımından sonra `stage-runtime-env.sh guard-mode` canlı `/ready` gövdesinde `escrowRegistry.mode == enforce` ve `escrowRegistry.ok == true` ister; aksi hâlde (ya da okunamazsa) job kırmızı olur. Tam deploy'da rotasyondan önceki çağrı `GUARD_MODE_ONLY=1` ile yalnız modu kontrol eder (o anda `escrow_mismatch` beklenir). `fly-secrets` her çalışmada `ESCROW_REGISTRY_GUARD_MODE=enforce` yazdığı için elle ayar gerekmez.
 
 ## Escrow registry ve rotasyon
 

@@ -411,13 +411,15 @@ jobs:
         working-directory: backend
         env:
           FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+          # Rotasyon öncesi env yeni escrow'u, Mongo eski kaydı gösterir (escrow_mismatch beklenir): yalnız mode kontrol edilir.
+          GUARD_MODE_ONLY: "1"
         shell: bash
         run: |
           set -euo pipefail
           flyctl deploy --remote-only -a "$FLY_APP_NAME"
           # K4-01: Rotasyon (makineleri durdurma + arşivleme) ÖNCESİ canlı bekçi modu "enforce" olmalı; değilse ::error::
           # ile düşer ve rotasyon adımı hiç başlamaz. (Ayrı adım olarak eklenemez: mevcut testler Fly deploy -> rotasyon
-          # bitişikliğini sabitler.) Enforce + yeni ESCROW + eski registry = escrow_mismatch (beklenen engel); yalnız mod okunur.
+          # bitişikliğini sabitler.) Burada yalnız mod okunur (GUARD_MODE_ONLY).
           if [ "${REGISTRY_STATE:-}" = "ACTIVE" ]; then
             bash ../.github/scripts/stage-runtime-env.sh guard-mode
           fi
@@ -468,7 +470,7 @@ jobs:
         shell: bash
         run: bash .github/scripts/stage-runtime-env.sh health
 
-      # K4-01: Deploy sonrası canlı /ready escrowRegistry.mode == enforce doğrulaması (warn/off ise job düşer).
+      # K4-01: Deploy sonrası canlı /ready escrowRegistry.mode == enforce ve ok == true doğrulaması (değilse job düşer).
       - name: Verify registry guard mode (enforce)
         shell: bash
         run: bash .github/scripts/stage-runtime-env.sh guard-mode

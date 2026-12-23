@@ -653,6 +653,27 @@ describe('deploy workflows (YAML structure)', function () {
     expect(active.env).to.include('REGISTRY_STATE=ACTIVE');
   });
 
+  it('guard-mode: only the pre-rotation call sets GUARD_MODE_ONLY; all other calls also require ok=true', function () {
+    const calls = [];
+    for (const f of fs.readdirSync(path.join(ROOT, '.github/workflows')).filter((x) => /\.ya?ml$/.test(x))) {
+      const wf = load(f);
+      for (const job of Object.values(wf.jobs)) {
+        for (const s of job.steps || []) {
+          if (!String(s.run || '').includes('stage-runtime-env.sh guard-mode')) continue;
+          const only = { ...wf.env, ...job.env, ...s.env }.GUARD_MODE_ONLY;
+          calls.push([f, s.name, only ?? null]);
+          if (s.name !== 'Deploy backend to Fly' || f !== 'deploy-base-sepolia.yml') expect(s.run, `${f} ${s.name}`).to.not.include('GUARD_MODE_ONLY');
+        }
+      }
+    }
+    expect(calls).to.have.deep.members([
+      ['deploy-base-sepolia.yml', 'Deploy backend to Fly', '1'],
+      ['deploy-base-sepolia.yml', 'Verify registry guard mode (enforce)', null],
+      ['deploy-runtime-base-sepolia.yml', 'Verify registry guard mode (enforce)', null],
+      ['rotate-escrow.yml', 'Verify registry guard mode (enforce)', null],
+    ]);
+  });
+
   it('both deploy workflows share the same Fly/Vercel/health script and secret list; ETHERSCAN never reaches Fly', function () {
     for (const [f, job] of [['deploy-base-sepolia.yml', 'deploy'], ['deploy-runtime-base-sepolia.yml', 'runtime-deploy']]) {
       const steps = load(f).jobs[job].steps;

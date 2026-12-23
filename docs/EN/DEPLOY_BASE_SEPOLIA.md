@@ -49,7 +49,7 @@ Vercel's automatic Git deploy is turned off and the `deploy_frontend` input defa
 | Contracts | Deploys the libraries + `ArafEscrow` (+ optional tUSDT, + optional vault/rewards) | Deploys NOTHING |
 | Address source | This run's manifests (`deployments/base-sepolia*.json`); with `deploy_rewards=false` the vault/rewards variables are the fallback | Repository variables (`ARAF_ESCROW_ADDRESS`, `ARAF_DEPLOYMENT_BLOCK`, `BASE_SEPOLIA_USDT/USDC_ADDRESS`, `ARAF_REVENUE_VAULT_ADDRESS`, `ARAF_REWARDS_ADDRESS`); a non-empty input override wins |
 | Fly secrets / Vercel env | Shared script `.github/scripts/stage-runtime-env.sh` (same list) | Same script |
-| Health | `/health` must be 200; `/ready` 503 `degraded:true` is only a warning; then the live `/ready` `escrowRegistry.mode == enforce` is verified (the job fails otherwise); the workflow does not check `escrowRegistry.ok`, check it by hand | Same (only when `deploy_backend=true`) |
+| Health | `/health` must be 200; `/ready` 503 `degraded:true` is only a warning; then the live `/ready` `escrowRegistry.mode == enforce` and `escrowRegistry.ok == true` are verified (the job fails otherwise; in the full deploy the pre-rotation call checks only the mode with `GUARD_MODE_ONLY=1`) | Same (only when `deploy_backend=true`) |
 | Irreversible step | New escrow (the old address is abandoned); with `deploy_rewards=true`, `vault.setRewards` (one-shot) | None |
 | Escrow registry | Reads the state before the contract deploy (`none` / `ACTIVE` / `ROTATING`): `none` + empty `ARAF_ESCROW_ADDRESS` variable = first install (checkpoint reset + first registry write); `none` + variable set = error (run `escrow-registry-adopt.yml` first); `ACTIVE` = precheck + rotation (below); `ROTATING` = stops without deploying a contract (`rotate-escrow.yml`, `mode=rotate`) | Does not write the registry; if an `araf_escrow_address` override differs from the registry the backend guard reports `escrow_mismatch` |
 
@@ -157,7 +157,7 @@ gh run watch
 
 Input overrides: `araf_escrow_address`, `usdt_address`, `usdc_address`, `deployment_block`, `revenue_vault_address` + `rewards_address` (together).
 
-Health: the deploy fails if `/health` is not 200. If the backend started without reaching the RPC, `/ready` returns 503 `degraded:true`; the job still succeeds but emits a `::warning::` (check the RPC secrets and Fly logs). After the health step, `stage-runtime-env.sh guard-mode` requires only `escrowRegistry.mode == enforce` in the live `/ready` body; otherwise (or if unreadable) the job fails. It does not look at `escrowRegistry.ok`; check that by hand in `/ready` after the deploy. `fly-secrets` writes `ESCROW_REGISTRY_GUARD_MODE=enforce` on every run, so no manual setting is needed.
+Health: the deploy fails if `/health` is not 200. If the backend started without reaching the RPC, `/ready` returns 503 `degraded:true`; the job still succeeds but emits a `::warning::` (check the RPC secrets and Fly logs). After the health step, `stage-runtime-env.sh guard-mode` requires `escrowRegistry.mode == enforce` and `escrowRegistry.ok == true` in the live `/ready` body; otherwise (or if unreadable) the job fails. In the full deploy the call before the rotation checks only the mode with `GUARD_MODE_ONLY=1` (an `escrow_mismatch` is expected at that point). `fly-secrets` writes `ESCROW_REGISTRY_GUARD_MODE=enforce` on every run, so no manual setting is needed.
 
 ## Escrow registry and rotation
 

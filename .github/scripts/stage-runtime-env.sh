@@ -10,7 +10,8 @@
 #   stage-runtime-env.sh fly-secrets     # NAME=VALUE satırlarını flyctl secrets import --stage'e verir
 #   stage-runtime-env.sh vercel-deploy   # vercel deploy --prod (build-env listesiyle)
 #   stage-runtime-env.sh health          # /health zorunlu (200), /ready degraded ise ::warning::
-#   stage-runtime-env.sh guard-mode     # K4-01: canlı /ready escrowRegistry.mode == "enforce" değilse ::error:: + çıkış 1
+#   stage-runtime-env.sh guard-mode     # K4-01: canlı /ready escrowRegistry.mode == "enforce" ve .ok == true değilse ::error:: + çıkış 1
+#                                        # GUARD_MODE_ONLY=1: yalnız mode (rotasyon öncesi)
 #   stage-runtime-env.sh rewards-binding # vault/rewards ESCROW'a bağlı mı (eth_call); ON_MISMATCH=error|clear
 #                                        # clear: REVENUE_VAULT/REWARDS boşaltılır, REWARDS_UNBOUND=1 (Fly/Vercel'de silinir)
 #   stage-runtime-env.sh fly-secret-lines | vercel-build-env   # yalnız test içindir; workflow'da kullanılmaz
@@ -225,27 +226,32 @@ cmd_health() {
   rm -f "$tmp"
 }
 
-# K4-01: Deploy edilmiş backend'in registry bekçisi modu "enforce" olmalı. /ready kimliksiz görünümde `escrowRegistry.mode`
-# gövdede her durum kodunda (200/503) bulunur; enforce + uyumsuzluk 503'ü beklenen durumdur, bu yüzden yalnız mod okunur.
+# K4-01: Deploy edilmiş backend'in registry bekçisi modu "enforce" ve kaydı env ile uyumlu (ok=true) olmalı. /ready kimliksiz
+# görünümde `escrowRegistry.{mode,ok}` gövdede her durum kodunda (200/503) bulunur; karar yalnız bu iki alandan verilir.
+# GUARD_MODE_ONLY=1: yalnız mode (rotasyon öncesi enforce + escrow_mismatch 503'ü beklenen durumdur).
 # Mod okunamıyorsa (erişilemez, JSON değil, alan yok) doğrulanamadığı için de hata. Gizli değer okunmaz/basılmaz.
 cmd_guard_mode() {
   local base="${HEALTH_BASE_URL:-https://$(val FLY_APP_NAME).fly.dev}"
   local retries="${HEALTH_RETRIES:-12}" delay="${HEALTH_RETRY_DELAY:-10}"
-  local tmp mode="" i=0 code=""
+  local mode_only="${GUARD_MODE_ONLY:-0}"
+  local tmp mode="" ok="" i=0 code=""
   tmp="$(mktemp)"
-  # Rolling deploy'da eski makine warn/off dönebilir: yalnız enforce görülünce çık, aksi halde HEALTH_RETRIES bitene kadar dene.
+  # Rolling deploy'da eski makine warn/off dönebilir: koşul sağlanınca çık, aksi halde HEALTH_RETRIES bitene kadar dene.
   while :; do
     code="$(curl --connect-timeout 5 --max-time 15 --silent --output "$tmp" --write-out '%{http_code}' "$base/ready" || true)"
-    # Yalnız üst düzey escrowRegistry.mode; JSON değilse ya da alan yoksa boş.
-    mode="$(node -e 'let b="";process.stdin.on("data",d=>b+=d).on("end",()=>{try{const m=JSON.parse(b).escrowRegistry?.mode;if(typeof m==="string")process.stdout.write(m.slice(0,16).replace(/[^a-z]/gi,""))}catch{}})' < "$tmp" || true)"
-    [ "$mode" = "enforce" ] && break
+    # Yalnız üst düzey escrowRegistry.mode / .ok; JSON değilse ya da alan yoksa boş.
+    mode="" ok=""
+    read -r mode ok <<< "$(node -e 'let b="";process.stdin.on("data",d=>b+=d).on("end",()=>{try{const r=JSON.parse(b).escrowRegistry;const m=r?.mode;if(typeof m==="string")process.stdout.write(m.slice(0,16).replace(/[^a-z]/gi,"")+" "+(r.ok===true))}catch{}})' < "$tmp" || true)" || true
+    if [ "$mode" = "enforce" ] && { [ "$mode_only" = "1" ] || [ "$ok" = "true" ]; }; then break; fi
     [ "$i" -lt "$retries" ] || break
     i=$((i + 1)); sleep "$delay"
   done
   rm -f "$tmp"
   [ -n "$mode" ] || die "Could not read escrowRegistry.mode from $base/ready (HTTP ${code:-n/a}); cannot verify ESCROW_REGISTRY_GUARD_MODE=enforce."
   [ "$mode" = "enforce" ] || die "ESCROW_REGISTRY_GUARD_MODE must be enforce on Base Sepolia, but the live backend reports '$mode'. Re-run deploy-runtime-base-sepolia (it stages enforce) and check the Fly secrets."
-  echo "Escrow registry guard mode: enforce (verified via /ready)."
+  if [ "$mode_only" = "1" ]; then echo "Escrow registry guard mode: enforce (verified via /ready)."; return 0; fi
+  [ "$ok" = "true" ] || die "escrow registry mismatch: /ready escrowRegistry.ok is not true; check ARAF_ESCROW_ADDRESS/ARAF_DEPLOYMENT_BLOCK vs Mongo escrow_registry (run Escrow Registry Adopt with dry_run=true)"
+  echo "Escrow registry guard mode: enforce, ok: true (verified via /ready)."
 }
 
 case "${1:-}" in
