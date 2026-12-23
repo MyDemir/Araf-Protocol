@@ -10,10 +10,10 @@ const path = require("path");
 describe("ABI drift: off-chain fragments match compiled contracts", function () {
   const repoRoot = path.resolve(__dirname, "..", "..");
   const SCAN_DIRS = ["frontend/src", "backend/scripts", "contracts/scripts"];
-  // Generic ERC-20 / Ownable helpers and deprecated historical events are intentionally not Araf ABI.
+  // Generic ERC-20 / Ownable / EIP-1271 helpers and deprecated historical events are intentionally not Araf ABI.
   const IGNORED = new Set([
     "approve", "allowance", "decimals", "balanceOf", "transfer", "transferFrom", "mint", "symbol", "name",
-    "Transfer", "owner", "EscrowCreated", "EscrowLocked",
+    "Transfer", "owner", "EscrowCreated", "EscrowLocked", "isValidSignature",
   ]);
 
   function walk(dir, out = []) {
