@@ -5,6 +5,11 @@ import { describe, it, expect } from 'vitest';
 const cfg = JSON.parse(fs.readFileSync(path.resolve(process.cwd(), 'vercel.json'), 'utf8'));
 
 describe('frontend vercel.json schema guards', () => {
+  // Frontend canlıya yalnız deploy workflow'u ile çıkar; Vercel Git otomatik deploy kapalı kalmalı.
+  it('git auto deploy is disabled', () => {
+    expect(cfg.git).toEqual({ deploymentEnabled: false });
+  });
+
   it('every headers entry has string source and headers array', () => {
     expect(Array.isArray(cfg.headers)).toBe(true);
     for (const h of cfg.headers) {
