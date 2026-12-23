@@ -23,7 +23,7 @@ describe('deploy.js + deployRewards.js end-to-end (hardhat)', function () {
     for (const k of ['ARAF_ESCROW_ADDRESS', 'FINAL_OWNER_ADDRESS', 'FINAL_TREASURY_ADDRESS', 'CONFIRM_REDEPLOY_REWARDS',
       'CONFIRM_OVERWRITE_REWARDS_MANIFEST', 'EXISTING_REVENUE_VAULT_ADDRESS', 'EXISTING_REWARDS_ADDRESS',
       'BASE_MAINNET_USDT_ADDRESS', 'BASE_MAINNET_USDC_ADDRESS', 'BASE_SEPOLIA_USDT_ADDRESS', 'BASE_SEPOLIA_USDC_ADDRESS',
-      'USE_EXTERNAL_TOKEN_ADDRESSES', 'NODE_ENV', 'START_ESCROW_PAUSED']) delete process.env[k];
+      'USE_EXTERNAL_TOKEN_ADDRESSES', 'NODE_ENV']) delete process.env[k];
     process.env.ARAF_DEPLOYMENTS_DIR = dir;
     process.env.SKIP_FRONTEND_ENV_WRITE = 'true';
     process.env.SKIP_ABI_EXPORT = 'true';
@@ -184,16 +184,20 @@ describe('deploy.js + deployRewards.js end-to-end (hardhat)', function () {
     });
     expect(reasons).to.deep.equal([]);
   });
-  it('switch-treasury on a paused escrow moves treasury to vault, keeps escrow paused and warns', async function () {
+  // [TR] Local uçtan uca açılış: deploy.js (paused doğar) → deployRewards.js → rewardsOps switch-treasury →
+  //      escrow.unpause(). Switch'ten önce unpause TreasuryEscrowMismatch ile reddedilir.
+  // [EN] Local end-to-end launch: deploy.js (born paused) → deployRewards.js → switch-treasury → unpause.
+  it('switch-treasury on a paused escrow moves treasury to vault, keeps escrow paused and warns; then unpause opens it', async function () {
     const [deployer, treasury] = signers;
     process.env.TREASURY_ADDRESS = treasury.address;
     process.env.FINAL_OWNER_ADDRESS = deployer.address; // setTreasury onlyOwner: rewardsOps varsayılan signer ile çalışır
-    process.env.START_ESCROW_PAUSED = 'true';
     const { manifest: escrowManifest } = await deployScript.main();
+    expect(escrowManifest.escrowPaused).to.equal(true);
     const env = rewardsEnv(escrowManifest);
     const { manifest } = await rewardsScript.main(env);
     const escrow = await ethers.getContractAt('ArafEscrow', manifest.escrow);
     expect(await escrow.paused()).to.equal(true);
+    await expect(escrow.unpause()).to.be.revertedWithCustomError(escrow, 'TreasuryEscrowMismatch').withArgs(treasury.address);
 
     const warnings = [];
     const origWarn = console.warn;
@@ -214,5 +218,9 @@ describe('deploy.js + deployRewards.js end-to-end (hardhat)', function () {
     expect(await escrow.treasury()).to.equal(manifest.vault);
     expect(await escrow.paused()).to.equal(true); // otomatik unpause yok
     expect(warnings.some((w) => /escrow paused; switch doğrulandıktan sonra unpause edin/.test(w))).to.equal(true);
+
+    // Hazine bağlı vault: owner unpause edebilir; escrow emir kabul eder hale gelir.
+    await (await escrow.connect(deployer).unpause()).wait();
+    expect(await escrow.paused()).to.equal(false);
   });
 });
