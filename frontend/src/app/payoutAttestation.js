@@ -1,4 +1,5 @@
 import { assertTradeMatchesChain, resolveChainRole } from './chainGuards';
+import { mapChainTradeState } from './tradeStateSync';
 
 // [TR] Satıcının imzaladığı ödeme bilgisi beyanının doğrulanması. Saf modül: zincir okuması ve imza doğrulaması
 //      dışarıdan verilir. Güvenin kökü, zincirdeki maker adresinin imzasıdır; backend hakem değildir.
@@ -8,6 +9,8 @@ const HEADER = 'Araf Protocol ödeme bilgisi beyanı';
 const WALLET_LINE = /^Cüzdan: (0x[0-9a-f]{40})$/;
 const CHAIN_LINE = /^Zincir: ([1-9][0-9]*)$/;
 const PAYLOAD_PREFIX = 'Bilgi: ';
+// [TR] Ödeme bilgisinin ekranda gösterildiği durumlar (AppViews showTakerPii).
+const PAYABLE_STATES = ['LOCKED', 'PAID'];
 
 const isPlainObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
 
@@ -50,7 +53,7 @@ const isSame = (a, b) => {
 
 /**
  * @param {object}   args.attestation     { message, signature } | null
- * @param {object}   args.chainTrade      getTrade(onchainId): { maker, taker, tokenAddress, cryptoAmount }
+ * @param {object}   args.chainTrade      getTrade(onchainId): { maker, taker, tokenAddress, cryptoAmount, state }
  * @param {string}   args.viewer          Bağlı cüzdan; zincirdeki taker olmalı
  * @param {object}   args.displayedTrade  buildDisplayedTrade(kayıt, 'taker', ...): ekrandaki tutar, token, satıcı
  * @param {number}   args.expectedChainId
@@ -69,6 +72,9 @@ export const verifyPayoutAttestation = async ({ attestation, chainTrade, viewer,
   } catch {
     return fail('trade_mismatch');
   }
+  // [TR] Kapanmış ya da okunamayan durumda işlem id'si eski bir işleme çevrilmiş olabilir: gizle.
+  // [EN] Fail closed unless the on-chain trade is still in a payable state.
+  if (!PAYABLE_STATES.includes(mapChainTradeState(chainTrade))) return fail('trade_mismatch');
   const chainMaker = chainTrade.maker;
   if (!attestation) return fail('unsigned');
   const parsed = parseAttestationMessage(attestation.message);

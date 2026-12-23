@@ -730,7 +730,7 @@ describe('item 9: trade room fee is unknown, not 0', () => {
 
   it('passes the trade id, connected wallet and on-screen trade to the payment details', async () => {
     const [viewer, seller, token] = ['a', '1', '3'].map((c) => `0x${c.repeat(40)}`);
-    chainAccess.getChainTrade.mockClear().mockResolvedValue({ maker: seller, taker: viewer, tokenAddress: token, cryptoAmount: 5n });
+    chainAccess.getChainTrade.mockClear().mockResolvedValue({ maker: seller, taker: viewer, tokenAddress: token, cryptoAmount: 5n, state: 2 });
     const authenticatedFetch = vi.fn()
       .mockResolvedValueOnce({ ok: true, json: async () => ({ piiToken: 't' }) })
       .mockResolvedValue({ ok: true, json: async () => ({ payoutProfile: { fields: {} }, attestation: null }) });

@@ -46,7 +46,7 @@ const signed = async (signer = account, message = messageFor(account.address)) =
 });
 const taker = privateKeyToAccount(generatePrivateKey());
 const TOKEN = '0x3333333333333333333333333333333333333333';
-const tradeOnChain = (over = {}) => ({ maker: account.address, taker: taker.address, tokenAddress: TOKEN, cryptoAmount: 100n, ...over });
+const tradeOnChain = (over = {}) => ({ maker: account.address, taker: taker.address, tokenAddress: TOKEN, cryptoAmount: 100n, state: 1, ...over });
 const onScreen = (over = {}) => ({ cryptoAmountRaw: '100', tokenAddress: TOKEN, counterparty: account.address, ...over });
 const args = (over = {}) => ({
   chainTrade: tradeOnChain(),
@@ -120,6 +120,17 @@ describe('verifyPayoutAttestation', () => {
     ['content_mismatch', async () => ({ attestation: await signed(), displayed: changed('fields.sort_code', '123456') })],
   ])('reports %s', async (reason, over) => {
     await expect(verifyPayoutAttestation(args(await over()))).resolves.toEqual({ ok: false, reason });
+  });
+
+  // [TR] TradeState: OPEN, LOCKED, PAID, CHALLENGED, RESOLVED, CANCELED, BURNED.
+  it.each([[1], [2]])('accepts on-chain state %s', async (state) => {
+    await expect(verifyPayoutAttestation(args({ attestation: await signed(), chainTrade: tradeOnChain({ state }) })))
+      .resolves.toEqual({ ok: true, reason: null });
+  });
+
+  it.each([[0], [3], [4], [5], [6], [undefined]])('rejects on-chain state %s', async (state) => {
+    await expect(verifyPayoutAttestation(args({ attestation: await signed(), chainTrade: tradeOnChain({ state }) })))
+      .resolves.toEqual({ ok: false, reason: 'trade_mismatch' });
   });
 });
 
@@ -346,6 +357,18 @@ describe('handleUpdatePII signs the statement before saving', () => {
     const { run } = setup({ signMessageAsync: vi.fn().mockRejectedValue(error) });
     await run();
     expect(log).toHaveBeenCalledWith('PII update error:', { name: 'SignError', code: -32603, shortMessage: 'signing failed' });
+    log.mockRestore();
+  });
+
+  it.each([
+    ['has no short message', {}, 'Ödeme bilgisi kaydedilemedi.'],
+    ['has a short message', { shortMessage: 'signing failed' }, 'signing failed'],
+  ])('never toasts the message body of a wallet error that %s', async (_name, extra, toast) => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const error = Object.assign(new Error(`signing failed: ${fixture.message}`), extra);
+    const { deps, run } = setup({ lang: 'TR', signMessageAsync: vi.fn().mockRejectedValue(error) });
+    await run();
+    expect(deps.showToast.mock.calls).toEqual([[toast, 'error']]);
     log.mockRestore();
   });
 

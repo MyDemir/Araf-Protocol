@@ -343,7 +343,7 @@ export function usePayoutChainAccess() {
         args: [BigInt(onchainId)],
       });
       if (!trade?.maker || BigInt(trade.maker) === 0n) throw new Error('trade not found on chain');
-      return { maker: trade.maker, taker: trade.taker, tokenAddress: trade.tokenAddress, cryptoAmount: trade.cryptoAmount };
+      return { maker: trade.maker, taker: trade.taker, tokenAddress: trade.tokenAddress, cryptoAmount: trade.cryptoAmount, state: trade.state };
     },
     verifyMessage: (args) => publicClient.verifyMessage(args),
   }), [expectedChainId, publicClient]);

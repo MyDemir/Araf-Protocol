@@ -1002,6 +1002,9 @@ export const buildTradeRoomActions = ({
   };
 };
 
+// [TR] Metni bizim kurduğumuz, kullanıcıya aynen gösterilebilen hata.
+const uiError = (text) => Object.assign(new Error(text), { isUiMessage: true });
+
 export const buildProfileActions = ({
   lang = 'EN',
   isContractLoading,
@@ -1039,14 +1042,14 @@ export const buildProfileActions = ({
       const messageBody = await messageRes.json().catch(() => ({}));
       if (messageBody?.code === 'SESSION_WALLET_MISMATCH') return;
       if (!messageRes.ok) {
-        throw new Error(messageBody?.error || (lang === 'TR' ? 'Güncelleme başarısız oldu.' : 'Update failed.'));
+        throw uiError(messageBody?.error || (lang === 'TR' ? 'Güncelleme başarısız oldu.' : 'Update failed.'));
       }
       const { message } = messageBody;
       // [TR] Körlemesine imza yok: yalnız kendi cüzdanımıza ait beyan biçimindeki metin imzalatılır.
       // [EN] No blind signing: only a payout statement for the connected wallet reaches the wallet.
       const statement = parseAttestationMessage(message);
       if (!address || statement?.wallet !== String(address).toLowerCase()) {
-        throw new Error(lang === 'TR' ? 'Sunucudan gelen imza metni beklenen biçimde değil; imzalanmadı.' : 'The statement from the server is not in the expected form; nothing was signed.');
+        throw uiError(lang === 'TR' ? 'Sunucudan gelen imza metni beklenen biçimde değil; imzalanmadı.' : 'The statement from the server is not in the expected form; nothing was signed.');
       }
       // [TR] Satıcı, imzalayacağı metnin içeriğini cüzdan isteğinden önce okur (farklı IBAN fark edilsin).
       // [EN] The seller reads the statement's content before the wallet prompt, so a swapped IBAN is visible.
@@ -1074,13 +1077,13 @@ export const buildProfileActions = ({
         if (body.code === 'SESSION_WALLET_MISMATCH') return;
         // [TR] Eşzamanlı yazım çakışması (başka oturum profili güncelledi) "aktif trade" değildir; ayrı mesaj.
         if (body.code === 'PROFILE_UPDATE_CONFLICT') {
-          throw new Error(lang === 'TR' ? 'Profil başka bir oturumda güncellendi, lütfen yeniden deneyin.' : 'Your profile was updated elsewhere, please try again.');
+          throw uiError(lang === 'TR' ? 'Profil başka bir oturumda güncellendi, lütfen yeniden deneyin.' : 'Your profile was updated elsewhere, please try again.');
         }
-        throw new Error(lang === 'TR' ? 'Aktif trade varken ödeme profili oluşturulamaz ya da değiştirilemez.' : 'Payout profile cannot be created or changed during active trades.');
+        throw uiError(lang === 'TR' ? 'Aktif trade varken ödeme profili oluşturulamaz ya da değiştirilemez.' : 'Payout profile cannot be created or changed during active trades.');
       }
       if (!res.ok) {
         const body = await readBody();
-        throw new Error(body.error || (lang === 'TR' ? 'Güncelleme başarısız oldu.' : 'Update failed.'));
+        throw uiError(body.error || (lang === 'TR' ? 'Güncelleme başarısız oldu.' : 'Update failed.'));
       }
       // [TR] Kayıt başarılı: kayıtlı profil artık var (emir oluşturma/doldurma kapısı açılır).
       if (typeof setHasPayoutProfile === 'function') setHasPayoutProfile(true);
@@ -1090,7 +1093,10 @@ export const buildProfileActions = ({
       // [TR] Hata nesnesi imzalanan metni (düz PII) taşıyabilir: yalnız ad, kod ve kısa mesaj loglanır.
       // [EN] The error object may carry the signed statement (plain PII): log name, code and short message only.
       console.error('PII update error:', { name: err?.name, code: err?.code, shortMessage: err?.shortMessage });
-      showToast(err.message || (lang === 'TR' ? 'Profil güncelleme başarısız.' : 'Profile update failed.'), 'error');
+      // [TR] Cüzdan/kütüphane hatasının mesaj gövdesi beyanı içerebilir: yalnız kendi metnimiz ya da shortMessage gösterilir.
+      // [EN] A wallet error's message body may carry the statement: show only our own text or shortMessage.
+      const fallback = lang === 'TR' ? 'Ödeme bilgisi kaydedilemedi.' : 'Payout info could not be saved.';
+      showToast((err?.isUiMessage ? err.message : err?.shortMessage) || fallback, 'error');
     } finally {
       setIsContractLoading(false);
     }
