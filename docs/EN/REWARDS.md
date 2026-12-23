@@ -6,7 +6,7 @@ Sources are written as `File:line`. Contracts are under `contracts/src/`. `rewar
 
 ## 1. Summary
 
-Protocol revenue from escrow trades goes to the `ArafRevenueVault` and is split on arrival into two reserves: the reward reserve (`rewardReserve`) and the treasury reserve (`treasuryReserve`) (`ArafRevenueVault.sol:215-219`). Order-child trades of Tier 1 or higher that close with a clean release or a partial settlement produce weight for both sides in 30-day epochs (`ArafRewards.sol:187-215`). The owner allocates from the reward reserve to an epoch (`ArafRewards.sol:226-237`), and sponsors can add funds (`ArafRevenueVault.sol:229-259`). After the epoch ends the pool is finalized and each wallet claims its weighted share itself within a short window (`ArafRewards.sol:244-265`). Rewards are not cashback and are not guaranteed.
+Protocol revenue from escrow trades goes to the `ArafRevenueVault` and is split on arrival into two reserves: the reward reserve (`rewardReserve`) and the treasury reserve (`treasuryReserve`) (`ArafRevenueVault.sol:215-219`). Order-child trades of Tier 1 or higher that close with a clean release or a partial settlement produce weight in 30-day epochs for each side that paid a non-zero fee (`ArafRewards.sol:211-212`) (`ArafRewards.sol:187-215`). The owner allocates from the reward reserve to an epoch (`ArafRewards.sol:226-237`), and sponsors can add funds (`ArafRevenueVault.sol:229-259`). After the epoch ends the pool is finalized and each wallet claims its weighted share itself within a short window (`ArafRewards.sol:244-265`). Rewards are not cashback and are not guaranteed.
 
 ### Who can do what
 

@@ -6,7 +6,7 @@ Kaynak gösterimi `Dosya:satır` biçimindedir. Kontratlar `contracts/src/` alt�
 
 ## 1. Özet
 
-Escrow'daki işlemlerden protokole kalan gelir `ArafRevenueVault` kasasına gider ve gelir anında iki rezerve bölünür: ödül rezervi (`rewardReserve`) ve hazine rezervi (`treasuryReserve`) (`ArafRevenueVault.sol:215-219`). Temiz release ya da kısmi uzlaşmayla kapanan, Tier 1 ve üzeri order child işlemler 30 günlük dönemlerde (epoch) iki taraf için ağırlık üretir (`ArafRewards.sol:187-215`). Owner ödül rezervinden bir epoch'a tahsis yapar (`ArafRewards.sol:226-237`), sponsorlar da fon ekleyebilir (`ArafRevenueVault.sol:229-259`). Epoch bitince havuz finalize edilir ve her cüzdan ağırlığı oranında payını kısa bir pencerede kendisi talep eder (`ArafRewards.sol:244-265`). Ödüller cashback değildir ve garanti değildir.
+Escrow'daki işlemlerden protokole kalan gelir `ArafRevenueVault` kasasına gider ve gelir anında iki rezerve bölünür: ödül rezervi (`rewardReserve`) ve hazine rezervi (`treasuryReserve`) (`ArafRevenueVault.sol:215-219`). Temiz release ya da kısmi uzlaşmayla kapanan, Tier 1 ve üzeri order child işlemler 30 günlük dönemlerde (epoch) ücreti 0'dan büyük olan her taraf için ağırlık üretir (`ArafRewards.sol:211-212`) (`ArafRewards.sol:187-215`). Owner ödül rezervinden bir epoch'a tahsis yapar (`ArafRewards.sol:226-237`), sponsorlar da fon ekleyebilir (`ArafRevenueVault.sol:229-259`). Epoch bitince havuz finalize edilir ve her cüzdan ağırlığı oranında payını kısa bir pencerede kendisi talep eder (`ArafRewards.sol:244-265`). Ödüller cashback değildir ve garanti değildir.
 
 ### Kim neyi yapabilir
 
