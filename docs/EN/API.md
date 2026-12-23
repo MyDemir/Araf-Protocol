@@ -378,7 +378,7 @@ Expected multipart fields:
 Behavior:
 - verifies MIME magic bytes
 - encrypts payload with the caller's wallet-derived key
-- stores receipt hash + encrypted blob on the trade document (receipt retention: 30 days)
+- stores receipt hash + encrypted blob on the trade document (retention: cleared 24h after the terminal event for `RESOLVED` / `CANCELED` trades, 30 days after it for `BURNED`; not cleared while the trade is not terminal)
 - allowed only for the taker while the trade is `LOCKED`, once per trade
 
 `hash` is the SHA-256 of the encrypted payload (hex). The authorization/state checks run before the file is processed (magic bytes, base64, encryption); the plain file sits temporarily under `os.tmpdir()/araf-receipts` (0700), is deleted when the request ends, and leftovers older than 1 hour are swept at startup.

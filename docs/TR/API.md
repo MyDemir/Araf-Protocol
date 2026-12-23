@@ -378,7 +378,7 @@ Beklenen multipart alanlar:
 Davranış:
 - MIME magic byte doğrular
 - payload'ı çağıranın cüzdanından türetilen anahtarla şifreler
-- dekont hash'ini + şifreli blob'u trade belgesine yazar (dekont saklama süresi: 30 gün)
+- dekont hash'ini + şifreli blob'u trade belgesine yazar (saklama: `RESOLVED` / `CANCELED` işlemde terminal andan 24 saat, `BURNED` işlemde 30 gün sonra temizlenir; terminale ulaşmayan işlemde silinmez)
 - yalnız taker için, trade `LOCKED` iken ve trade başına bir kez izinlidir
 
 `hash`, şifreli payload'ın (hex) SHA-256'sıdır. Yetki/durum kontrolü dosya işlenmeden (magic byte, base64, şifreleme) önce yapılır; düz dosya `os.tmpdir()/araf-receipts` (0700) altında geçici durur, istek bitince silinir, açılışta 1 saatten eski artıklar süpürülür.

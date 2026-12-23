@@ -59,7 +59,7 @@ HKDF değişikliğinden önce `encryptField(...)` ile şifrelenen her alan migra
 | `trades` | `payout_snapshot.maker.contact_value_enc` | Opsiyonel şifreli maker contact snapshot'ı. |
 | `trades` | `payout_snapshot.taker.payout_details_enc` | Lock anında kopyalanan taker payout snapshot'ı. |
 | `trades` | `payout_snapshot.taker.contact_value_enc` | Opsiyonel şifreli taker contact snapshot'ı. |
-| `trades` | `evidence.receipt_encrypted` | Şifreli dekont/base64 payload. Trade terminal olduğunda ve `receipt_delete_at` (yüklemeden 30 gün sonrası) geçince retention ile temizlenir. |
+| `trades` | `evidence.receipt_encrypted` | Şifreli dekont/base64 payload. Trade terminal olduğunda ve `receipt_delete_at` (`RESOLVED`/`CANCELED` için terminal an + 24 saat, `BURNED` için + 30 gün) geçince retention ile temizlenir. |
 
 `rail`, `country`, fingerprint hash'leri, profile version, timestamp'ler ve bank-change sayaçları gibi şifrelenmemiş metadata bu migration ile yeniden şifrelenmez. Payout snapshot'ları (`payout_snapshot.*`, `fingerprint_hash_at_lock` dahil) trade terminal olduktan sonra kilitten 30 gün sonra retention işi tarafından silinir (`jobs/cleanupSensitiveData.js`). Arşivlenmiş trade koleksiyonları (`archive_<chainId>_<escrow>_trades`) için `jobs/archiveRetention.js` aynı alanları durum filtresi olmadan temizler; silme zamanı `min(mevcut delete_at, _archive.archived_at + 30 gün)`'dür ve şifreli alanlar bu işte asla çözülmez.
 
