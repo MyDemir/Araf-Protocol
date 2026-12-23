@@ -427,6 +427,15 @@ export const buildAppModals = (ctx) => {
               <label className={makerLabelClass} htmlFor="maker-min">{tr ? `Min. işlem (${makerFiat})` : `Min. trade (${makerFiat})`}</label>
               <input id="maker-min" type="number" inputMode="decimal" min="0" placeholder={tr ? 'Boş = tek seferde tamamı' : 'Empty = whole amount in one fill'} value={makerMinLimit} onChange={e => setMakerMinLimit(e.target.value)} className={makerFieldClass} />
               {cryptoAmt > 0 && <p className="mt-1 text-[11px] text-textMuted">{tr ? 'Kontrata yazılacak en küçük dolum' : 'Smallest fill written on-chain'}: {fmt(minFillToken, 4)} {makerToken}</p>}
+              {/* [TR] Kontrat: Tier 0/1 alış emrinde her dolum emir sahibinin cooldown'unu başlatır (fillBuyOrder); koşul emrin tier'ıdır. */}
+              {/* [EN] Contract: each fill of a tier 0/1 buy order starts the owner's cooldown (fillBuyOrder); the order tier decides. */}
+              {makerSide === 'BUY_CRYPTO' && makerTier <= 1 && cryptoAmt > 0 && minFillToken < cryptoAmt && (
+                <p className="mt-1 text-[11px] text-warning" data-testid="maker-buy-cooldown-warning">
+                  {tr
+                    ? `Tier ${makerTier} alış emrinde her dolum size bekleme süresi başlatır (varsayılan 4 saat). Küçük bir dolum, emrin kalanını bu süre boyunca kapatır. İstemiyorsanız bu alanı boş bırakın.`
+                    : `On a Tier ${makerTier} buy order every fill starts a cooldown for you (4 hours by default). A small fill closes the rest of the order for that time. Leave this field empty to avoid it.`}
+                </p>
+              )}
             </div>
 
             <div>

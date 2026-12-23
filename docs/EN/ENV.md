@@ -320,7 +320,7 @@ The workflow writes this triple itself (see 7.1). Apart from this, all other pro
 
 ## 4. Frontend (`frontend/.env` / Vercel build-env)
 
-Vite embeds only `VITE_*` variables into the browser bundle. **16 `VITE_*` variables + 3 `FARCASTER_ACCOUNT_ASSOCIATION_*` variables are read** (+ Vite's built-in `import.meta.env.PROD` / `DEV` values).
+Vite embeds only `VITE_*` variables into the browser bundle. **17 `VITE_*` variables + 3 `FARCASTER_ACCOUNT_ASSOCIATION_*` variables are read** (+ Vite's built-in `import.meta.env.PROD` / `DEV` values).
 Values are fixed **at build time**; on Vercel a change requires a rebuild.
 
 | Variable | What it does | Required? | L | S | M | Where | Used at |
@@ -341,6 +341,7 @@ Values are fixed **at build time**; on Vercel a change requires a rebuild.
 | `VITE_SOCIAL_FARCASTER` | Social link: Farcaster | Optional (hidden if empty) | empty | empty | empty | F/.env, Vercel | `AppViews.jsx:72` |
 | `VITE_PUBLIC_URL` | Public https origin (no trailing `/`); source of all absolute meta URLs and `dist/.well-known/farcaster.json` | Optional (fc:*/farcaster.json skipped + build warning if empty) | empty | empty | `https://$FRONTEND_DOMAIN` (workflow) | F/.env, Vercel build | `frontend/build/miniappMeta.js` |
 | `VITE_BASE_APP_ID` | `base:app_id` meta tag value | Optional | project id | project id | optional (variable) | F/.env, Vercel build | `frontend/build/miniappMeta.js` |
+| `VITE_BASE_BUILDER_CODE` | Base Builder Code (ERC-8021): appended as an attribution suffix to the calldata of every contract write; if invalid (not printable ASCII or longer than 255) no suffix is added | Optional (empty: the in-code default `bc_8rl9wmjx`) | empty | empty | empty | F/.env, Vercel build | `frontend/src/app/builderCode.js` |
 | `FARCASTER_ACCOUNT_ASSOCIATION_HEADER` / `_PAYLOAD` / `_SIGNATURE` | Signed domain association for farcaster.json (public but bound to the domain); all three or none | Optional | empty | empty | optional (variables) | F/.env, Vercel build | `frontend/build/miniappMeta.js` |
 
 For a local Sepolia build, `npm run build:frontend:testnet` (`package.json:13`) sets `VITE_TARGET_CHAIN=base-sepolia`. `contracts/scripts/deploy.js` writes `VITE_ESCROW_ADDRESS`, `VITE_USDT_ADDRESS`, `VITE_USDC_ADDRESS` to `frontend/.env` itself only on the local network (`deploy.js:281-316`, `:486`). It does not write them on a public network.

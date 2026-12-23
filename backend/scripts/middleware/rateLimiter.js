@@ -200,12 +200,7 @@ function clampTier(value) {
 }
 
 function normalizeTierFromMirror(mirrorUser) {
-  const effectiveTier = _safeInt(mirrorUser?.reputation_cache?.effective_tier, DEFAULT_ANON_TIER);
-  const maxAllowedTier = mirrorUser?.max_allowed_tier;
-  const boundedTier = maxAllowedTier === undefined || maxAllowedTier === null
-    ? effectiveTier
-    : Math.min(effectiveTier, _safeInt(maxAllowedTier, MAX_TIER));
-  return clampTier(boundedTier);
+  return clampTier(_safeInt(mirrorUser?.reputation_cache?.effective_tier, DEFAULT_ANON_TIER));
 }
 
 async function resolveRequestTier(req) {
@@ -234,7 +229,7 @@ async function resolveRequestTier(req) {
 
     try {
       const mirrorUser = await User.findOne({ wallet_address: normalizedWallet })
-        .select("reputation_cache.effective_tier max_allowed_tier")
+        .select("reputation_cache.effective_tier")
         .lean();
       req.rateLimitTier = normalizeTierFromMirror(mirrorUser);
     } catch (err) {

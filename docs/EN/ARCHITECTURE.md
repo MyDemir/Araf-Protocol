@@ -860,7 +860,7 @@ erDiagram
 - These are anti-fraud/risk signals, not contract enforcement authority.
 
 ### Reputation/ban mirror boundary
-- `reputation_cache` and ban mirrors (`is_banned`, `banned_until`, `consecutive_bans`, `max_allowed_tier`) support query/UI convenience.
+- `reputation_cache` and ban mirrors (`is_banned`, `banned_until`, `consecutive_bans`) support query/UI convenience.
 - If mirror state diverges from chain state, on-chain data remains authoritative.
 - Reputation extension includes `partialSettlementCount` as an event-taxonomy counter.
 - `partialSettlementCount` is not a penalty by itself and does not imply user failure.
@@ -1086,7 +1086,7 @@ Frontend does not replace contract enforcement; it is a guardrail/orchestration 
 | Risk | Description |
 |---|---|
 | Governance key risk | mutable fee/cooldown/token config/reputation policy/treasury surfaces remain owner-controlled without a timelock and require multisig/ops discipline. |
-| Blacklisted party (K1-01) | Payouts are pushed directly; if a party is put on the token's blacklist, a LOCKED Tier≥1 trade has no exit until the blacklist is lifted. By user decision (2026-10-21) no withdrawable (pull) balance was added. |
+| Blacklisted party (K1-01) | Payouts are pushed directly; if a party is put on the token's blacklist, a LOCKED Tier≥1 trade has no exit until the blacklist is lifted. In PAID on Tier≥1, if the maker is blacklisted, `releaseFunds`, `autoRelease` and mutual cancel revert too: the transfer to the maker is part of the same call (`ArafSettlementLib.payout`). The trade is fully locked if the taker has called `pingMaker`, the maker missed the challenge window, or the maker does not cooperate. If the taker has not pinged and the maker cooperates, the only agreed exit is `pingTakerForChallenge` → `challengeTrade` → settlement with a 0% maker share (the taker gets the whole pool including the maker bond; the taker must agree); without a settlement, `burnExpired` closes the trade. By user decision (2026-10-21) no withdrawable (pull) balance was added; the "withdrawable claim" (pull) option will be re-evaluated before mainnet. |
 | Decay perverse incentive (remaining after K3-01) | A never-banned wallet cannot call `decayReputation` (`NoPriorBanHistory`) and its `riskPoints` only go down through positive signals, while a banned wallet gets a `riskPoints` reset after the clean period. The last-negative-event condition narrows the gap but does not close it (§8.3). |
 | `renounceOwnership` | The inherited `Ownable` function is not disabled; calling it locks owner surfaces (pause included) permanently. |
 | Fake receipt / off-chain payment ambiguity | encrypted receipt + hash trace raises fraud cost but cannot cryptographically prove fiat transfer truth. |

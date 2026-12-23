@@ -16,7 +16,9 @@ jest.mock("../../backend/scripts/utils/logger", () => ({
   debug: jest.fn(),
 }));
 
+const mockGetConfig = jest.fn();
 jest.mock("../../backend/scripts/services/protocolConfig", () => ({
+  getConfig: () => mockGetConfig(),
   updateCachedFeeConfig: jest.fn(),
   updateCachedCooldownConfig: jest.fn(),
   updateCachedTokenConfig: jest.fn(),
@@ -217,5 +219,60 @@ describe("eventListener OrderFilled mirror hardening", () => {
 
     expect(firstPayload["financials.crypto_amount"]).toBe("123456789");
     expect(secondPayload["financials.crypto_amount"]).toBe("123456789000000000000");
+  });
+
+  describe("financials.fiat_amount enrichment", () => {
+    const TOKEN_6 = "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+    const TOKEN_18 = "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
+    const meta = { fiat_currency: "TRY", exchange_rate: 34.567 };
+    const upsert = async (tokenAddress, cryptoAmount, marketMeta) => {
+      const tradeData = await worker._fetchTradeFromChain();
+      await worker._upsertTradeMirror(
+        { ...tradeData, tokenAddress, cryptoAmount },
+        { parentOrder: await worker._fetchOrderFromChain(), marketMeta }
+      );
+      return mockFindOneAndUpdateTrade.mock.calls.at(-1)[1].$set;
+    };
+
+    beforeEach(() => {
+      mockGetConfig.mockReturnValue({ tokenMap: { [TOKEN_6]: { decimals: 6 }, [TOKEN_18]: { decimals: 18 } } });
+    });
+
+    it.each([
+      [TOKEN_6, 100_500000n],
+      [TOKEN_18, 100_500000000000000000n],
+    ])("writes human amount x rate (2 decimals) using the decimals of %s", async (token, raw) => {
+      const set = await upsert(token, raw, meta);
+      expect(set["financials.fiat_amount"]).toBe(3473.98);
+      expect(set["financials.fiat_currency"]).toBe("TRY");
+    });
+
+    it("leaves fiat_amount unset without a rate", async () => {
+      const set = await upsert(TOKEN_6, 100_000000n, { fiat_currency: null, exchange_rate: null });
+      expect(set).not.toHaveProperty(["financials.fiat_amount"]);
+    });
+
+    it.each([
+      ["unknown token", () => ({ tokenMap: {} })],
+      ["null decimals", () => ({ tokenMap: { [TOKEN_6]: { decimals: null } } })],
+      ["config unavailable", () => { throw new Error("CONFIG_UNAVAILABLE"); }],
+    ])("does not guess decimals: %s", async (_label, config) => {
+      mockGetConfig.mockImplementation(config);
+      const set = await upsert(TOKEN_6, 100_000000n, meta);
+      expect(set).not.toHaveProperty(["financials.fiat_amount"]);
+      expect(set["financials.exchange_rate"]).toBe(34.567);
+    });
+
+    it("is written through the OrderFilled flow from the parent order market", async () => {
+      mockFindOneAndUpdateOrder.mockResolvedValueOnce({ market: meta });
+      worker._fetchTradeFromChain.mockResolvedValue({
+        ...(await worker._fetchTradeFromChain()), cryptoAmount: 2_000000n,
+      });
+      await worker._onOrderFilled({
+        eventName: "OrderFilled", blockNumber: 1, transactionHash: "0xabc", logIndex: 0,
+        args: { orderId: 7n, tradeId: 99n, filler: "0x3333333333333333333333333333333333333333", fillAmount: 2_000000n, remainingAmount: 0n },
+      });
+      expect(mockFindOneAndUpdateTrade.mock.calls[0][1].$set["financials.fiat_amount"]).toBe(69.13);
+    });
   });
 });

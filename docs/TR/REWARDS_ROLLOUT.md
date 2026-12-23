@@ -77,6 +77,7 @@ Bu nedenle sponsor kampanyaları, external funding ve `rewardBps` artışları k
 - Oracle-free dispute modeli ve settlement authority daima kontratta kalır.
 - Reward bütçesi hiçbir zaman kullanıcıyı riskli release yapmaya ekonomik olarak teşvik edecek büyüklüğe taşınmamalıdır.
 - Reward dili kullanıcıya "getiri garantisi" veya "işlem başına cashback" olarak sunulmamalıdır.
+- **Sponsor fonlamasında hedef epoch (operatör uyarısı):** `fundGlobalRewards` / `fundProductRewards` öncesinde hedef epoch'u `ArafRewards.currentEpoch()` ile kıyaslayın; en fazla birkaç epoch ileri olsun. Kontrat yalnız geçmiş epoch'u reddeder, üst sınır uygulamaz; yanlış (çok ileri) epoch'a giden fon geri alınamaz.
 
 ## 5) Kontrat Parametreleri (`ArafRewards` / `ArafRevenueVault` kodundan doğrulanmıştır)
 
@@ -94,7 +95,7 @@ Rollout fazları ürün ve operasyon aşamalarıdır. On-chain'de kayıt, finali
 | Weight formülü | `stableNotional × outcome × tier`; maker ve taker aynı formülü kullanır, ancak ücret ödemeyen (snapshot ücreti 0) taraf weight almaz (K3-02) |
 | Claim tutarı | `epochRewardPool × userWeight / totalWeight` |
 | Dust | claim penceresi bittikten sonra (ya da tüm weight claim edildiyse) `sweepEpochDust` talep edilmeyen kalanı **içinde bulunulan** epoch'un havuzuna devreder; alıcı seçilemez |
-| Funding | sponsor fonu mevcut ya da gelecek bir epoch'u hedefler; epoch havuzu = o epoch için sponsor fonu + owner'ın tetiklediği, reward reserve'den `allocateEpochRewards` |
+| Funding | sponsor fonu mevcut ya da gelecek bir epoch'u hedefler; `allocateEpochRewards` tutarı önce o epoch'un bekleyen sponsor fonundan, kalanı reward reserve'den karşılanır; kalan sponsor fonu finalize'da eklenir. Tek allocation (A) ve sponsor fonu (S) için: sponsor önce geldiyse havuz `max(A, S)`, allocation'dan sonra geldiyse `A + S`. Operatör: reserve'den R eklemek için allocation öncesi `externalFundingByEpoch(epoch, token)` okunur ve tutar bekleyen fon + R verilir |
 | Owner yetkileri | `setRewardBps` (4000–7000), `allocateEpochRewards`, `setProductPool`, `withdrawTreasuryShare*` (yalnız treasury reserve; reward reserve çekilemez), `setSupportedToken`, `setFinalTreasury`, `pause()` / `unpause()`; `setRewards` tek seferliktir. `allocateEpochRewards` `whenNotPaused`'tır (`ArafRewards.sol:230`); bu yüzden owner'ın `ArafRewards`'ı pause etmesi yalnız allocation'ı durdurur; kayıt, finalize, claim ve sweep açık kalır |
 
 Backend/frontend yüzeyleri: `/api/rewards/*` altında public read-only mirror ve admin `/api/admin/revenue`, `/api/admin/rewards/health`; `claimable` backend tarafından asla tahmin edilmez (on-chain getter'ı kullanın). `.env.example` dosyalarındaki rewards bayrakları (`REWARDS_READ_ONLY`, `REWARDS_SOURCE`) belge amaçlı sabitlerdir ve kod tarafından okunmaz.

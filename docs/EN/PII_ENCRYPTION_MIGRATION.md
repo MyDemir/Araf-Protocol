@@ -59,7 +59,7 @@ Any field encrypted with `encryptField(...)` before the HKDF change may require 
 | `trades` | `payout_snapshot.maker.contact_value_enc` | Optional encrypted maker contact snapshot. |
 | `trades` | `payout_snapshot.taker.payout_details_enc` | Encrypted payout snapshot copied at lock time. |
 | `trades` | `payout_snapshot.taker.contact_value_enc` | Optional encrypted taker contact snapshot. |
-| `trades` | `evidence.receipt_encrypted` | Encrypted receipt/base64 payload. Cleared by retention once the trade is terminal and `receipt_delete_at` (30 days after upload) has passed. |
+| `trades` | `evidence.receipt_encrypted` | Encrypted receipt/base64 payload. Cleared by retention once the trade is terminal and `receipt_delete_at` (terminal time + 24h for `RESOLVED`/`CANCELED`, + 30 days for `BURNED`) has passed. |
 
 Non-encrypted metadata such as `rail`, `country`, fingerprint hashes, profile version, timestamps, and bank-change counters is not re-encrypted by this migration. Payout snapshots (`payout_snapshot.*`, including `fingerprint_hash_at_lock`) are wiped by the retention job 30 days after the lock once the trade is terminal (`jobs/cleanupSensitiveData.js`). For archived trade collections (`archive_<chainId>_<escrow>_trades`), `jobs/archiveRetention.js` clears the same fields with no status filter; the deadline is `min(existing delete_at, _archive.archived_at + 30 days)` and encrypted fields are never decrypted by this job.
 

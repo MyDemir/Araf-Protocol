@@ -207,6 +207,16 @@ Invalid example (rejected with 400):
 
 Legacy flat fields are no longer accepted: `bankOwner`, `iban`, `telegram`, `contactChannel`, `contactValue`.
 
+### `DELETE /api/auth/profile`
+Middleware: `requireAuth`, `requireSessionWalletMatch`, `authLimiter`.
+
+Deletes the saved payout profile. Response: `200 { "success": true }` (also when no profile is saved).
+
+- `409 { code: "PROFILE_LOCKED_OPEN_ACTIVITY" }`: there is an `OPEN/LOCKED/PAID/CHALLENGED` trade as maker or taker, or an owned `OPEN/PARTIALLY_FILLED` order (buy or sell).
+- `409 { code: "PROFILE_UPDATE_CONFLICT" }`: the profile was written concurrently; retry.
+- Cleared fields: `rail`, `country`, `contact.channel`, `contact.value_enc`, `payout_details_enc`, `fingerprint.hash`, `fingerprint.hash_scheme`.
+- Deletion counts as a bank-profile change: `profileVersion` and the 7d/30d change counters increase.
+
 ---
 
 ## 4) Orders routes (`/api/orders`)
@@ -378,10 +388,10 @@ Expected multipart fields:
 Behavior:
 - verifies MIME magic bytes
 - encrypts payload with the caller's wallet-derived key
-- stores receipt hash + encrypted blob on the trade document (receipt retention: 30 days)
+- stores receipt hash + encrypted blob on the trade document (retention: cleared 24h after the terminal event for `RESOLVED` / `CANCELED` trades, 30 days after it for `BURNED`; not cleared while the trade is not terminal)
 - allowed only for the taker while the trade is `LOCKED`, once per trade
 
-`hash` is the SHA-256 of the encrypted payload (hex). The authorization/state checks run before the file is processed (magic bytes, base64, encryption); the plain file sits temporarily under `os.tmpdir()/araf-receipts` (0700), is deleted when the request ends, and leftovers older than 1 hour are swept at startup.
+`hash` is the SHA-256 of the encrypted payload (hex). The authorization/state checks run before the file is processed (magic bytes, base64, encryption); the plain file sits temporarily under `os.tmpdir()/araf-receipts` (0700), and is deleted when the request ends; if the request fails or is aborted the file is deleted immediately. In addition, a sweep at startup and every 15 minutes deletes temporary files older than 1 hour.
 
 Response: `201 { hash }`. Errors: `400` (no file / bad `onchainEscrowId` / trade not `LOCKED`; other multer errors `400 { code: "RECEIPT_UPLOAD_INVALID" }`), `403` (not the taker), `404`, `409` (receipt already uploaded; no overwrite), `413 { code: "RECEIPT_TOO_LARGE" }` (file over 5 MB, or the record exceeds the BSON limit), `415` (unsupported MIME `{ code: "RECEIPT_UNSUPPORTED_TYPE" }`; a magic-byte/MIME mismatch returns a plain `{ error }` without a code).
 

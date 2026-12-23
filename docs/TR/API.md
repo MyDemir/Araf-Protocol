@@ -207,6 +207,16 @@ Geçersiz kombinasyon örneği (400):
 
 Legacy flat alanlar artık kabul edilmez: `bankOwner`, `iban`, `telegram`, `contactChannel`, `contactValue`.
 
+### `DELETE /api/auth/profile`
+Middleware: `requireAuth`, `requireSessionWalletMatch`, `authLimiter`.
+
+Kayıtlı ödeme profilini siler. Yanıt: `200 { "success": true }` (kayıtlı profil yoksa da).
+
+- `409 { code: "PROFILE_LOCKED_OPEN_ACTIVITY" }`: maker ya da taker olarak `OPEN/LOCKED/PAID/CHALLENGED` trade, ya da sahibi olunan `OPEN/PARTIALLY_FILLED` emir (alış ya da satış) var.
+- `409 { code: "PROFILE_UPDATE_CONFLICT" }`: profil eşzamanlı yazıldı; tekrar deneyin.
+- Boşaltılan alanlar: `rail`, `country`, `contact.channel`, `contact.value_enc`, `payout_details_enc`, `fingerprint.hash`, `fingerprint.hash_scheme`.
+- Silme banka profili değişimi sayılır: `profileVersion` ve 7g/30g değişim sayaçları artar.
+
 ---
 
 ## 4) Order rotaları (`/api/orders`)
@@ -378,10 +388,10 @@ Beklenen multipart alanlar:
 Davranış:
 - MIME magic byte doğrular
 - payload'ı çağıranın cüzdanından türetilen anahtarla şifreler
-- dekont hash'ini + şifreli blob'u trade belgesine yazar (dekont saklama süresi: 30 gün)
+- dekont hash'ini + şifreli blob'u trade belgesine yazar (saklama: `RESOLVED` / `CANCELED` işlemde terminal andan 24 saat, `BURNED` işlemde 30 gün sonra temizlenir; terminale ulaşmayan işlemde silinmez)
 - yalnız taker için, trade `LOCKED` iken ve trade başına bir kez izinlidir
 
-`hash`, şifreli payload'ın (hex) SHA-256'sıdır. Yetki/durum kontrolü dosya işlenmeden (magic byte, base64, şifreleme) önce yapılır; düz dosya `os.tmpdir()/araf-receipts` (0700) altında geçici durur, istek bitince silinir, açılışta 1 saatten eski artıklar süpürülür.
+`hash`, şifreli payload'ın (hex) SHA-256'sıdır. Yetki/durum kontrolü dosya işlenmeden (magic byte, base64, şifreleme) önce yapılır; düz dosya `os.tmpdir()/araf-receipts` (0700) altında geçici durur ve istek bitince silinir; istek başarısız olur ya da kesilirse dosya hemen silinir. Ayrıca açılışta ve 15 dakikada bir yapılan süpürme 1 saatten eski geçici dosyaları siler.
 
 Yanıt: `201 { hash }`. Hatalar: `400` (dosya yok / hatalı `onchainEscrowId` / trade `LOCKED` değil; diğer multer hataları `400 { code: "RECEIPT_UPLOAD_INVALID" }`), `403` (taker değil), `404`, `409` (dekont zaten yüklenmiş; üzerine yazılamaz), `413 { code: "RECEIPT_TOO_LARGE" }` (5 MB üstü dosya ya da kayıt BSON sınırını aşıyor), `415` (desteklenmeyen MIME `{ code: "RECEIPT_UNSUPPORTED_TYPE" }`; magic byte MIME ile uyuşmuyorsa kodsuz `{ error }`).
 

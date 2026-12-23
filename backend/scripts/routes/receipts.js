@@ -13,6 +13,7 @@ const multer = require("multer");
 const crypto = require("crypto");
 const path = require("path");
 const fs = require("fs");
+const { pipeline } = require("stream");
 const os = require("os");
 const { asyncHandler } = require("../utils/asyncHandler");
 const router = express.Router();
@@ -50,10 +51,52 @@ function sweepStaleReceiptTmp(dir = tmpDir, maxAgeMs = STALE_RECEIPT_TMP_MS, now
 }
 sweepStaleReceiptTmp();
 
-const storage = multer.diskStorage({
-  destination: (_req, _file, cb) => cb(null, tmpDir),
-  filename: (_req, _file, cb) => cb(null, `${Date.now()}-${crypto.randomBytes(8).toString("hex")}`),
-});
+const STALE_RECEIPT_SWEEP_INTERVAL_MS = 15 * 60 * 1000;
+// [TR] Süpürme yalnız açılışta kalmaz; app.js döndürülen interval'ı kapanışta temizler.
+function startReceiptTmpSweeper() {
+  const timer = setInterval(() => sweepStaleReceiptTmp(), STALE_RECEIPT_SWEEP_INTERVAL_MS);
+  timer.unref();
+  return timer;
+}
+
+// [TR] multer.diskStorage, gövde yarıda kalınca yazma akışını kapatmaz (fd sızar, düz dosya diskte kalır).
+//      pipeline iki akışı da kapatır; her geçici dosya istek üzerinde izlenir.
+// [EN] multer.diskStorage leaks the fd and the plaintext file on truncated bodies; pipeline closes both.
+const storage = {
+  _handleFile(req, file, cb) {
+    const filename = `${Date.now()}-${crypto.randomBytes(8).toString("hex")}`;
+    const filePath = path.join(tmpDir, filename);
+    const out = fs.createWriteStream(filePath, { mode: 0o600 });
+    const entry = { path: filePath, source: file.stream, written: false, discarded: false };
+    req.receiptTmpFiles.push(entry);
+    pipeline(file.stream, out, (err) => {
+      if (!err && !entry.discarded) {
+        entry.written = true;
+        return cb(null, { destination: tmpDir, filename, path: filePath, size: out.bytesWritten });
+      }
+      // Akış kapandıktan sonra silinir. Kaynak akış hatasını multer kendisi işler (ikinci cb yok).
+      // İptal yazma bittikten sonra geldiyse pipeline hatasızdır; multer'a yine hata verilir.
+      const failure = err || Object.assign(new Error("Yükleme iptal edildi."), { statusCode: 400 });
+      _unlinkTmp(filePath).then(() => { if (!file.stream.errored) cb(failure); });
+    });
+  },
+  _removeFile(_req, file, cb) {
+    _unlinkTmp(file.path).then(() => cb(null));
+  },
+};
+
+async function _unlinkTmp(filePath) {
+  try { await fsp.unlink(filePath); } catch (err) { if (err.code !== "ENOENT") logger.warn(`[Receipts] Geçici dosya silinemedi: ${filePath}`); }
+}
+
+// [TR] Yarım kalan yüklemeyi iptal eder: açık yazma akışı kapatılır (pipeline dosyayı siler), biten dosya silinir.
+function _discardTmpFiles(req) {
+  for (const entry of req.receiptTmpFiles) {
+    entry.discarded = true;
+    if (entry.written) _unlinkTmp(entry.path);
+    else entry.source.destroy();
+  }
+}
 
 const upload = multer({
   storage,
@@ -123,9 +166,28 @@ async function encryptFileFromDisk(filePath, wallet) {
   });
 }
 
+const parseReceipt = upload.single("receipt");
+
+// [TR] İstemci yarıda koparsa multer callback'i hiç çağrılmaz ve handler'a ulaşılmaz; temizlik burada yapılır.
+// [EN] A client abort never reaches the handler, so temp files are discarded here.
+function receiveReceipt(req, res, next) {
+  if (req.aborted || (req.destroyed && !req.complete)) return;
+  req.receiptTmpFiles = [];
+  const onAbort = () => _discardTmpFiles(req);
+  req.once("aborted", onAbort);
+  res.once("close", onAbort);
+  parseReceipt(req, res, (err) => {
+    req.removeListener("aborted", onAbort);
+    res.removeListener("close", onAbort);
+    if (req.aborted) return _discardTmpFiles(req);
+    if (err) _discardTmpFiles(req);
+    return next(err);
+  });
+}
+
 // [TR] Receipt upload write-adjacent coordination yüzeyidir; generic trade-room bucket'tan ayrıdır.
 // [EN] Receipt upload is write-adjacent coordination, isolated from generic room-read bucket.
-router.post("/upload", requireAuth, requireSessionWalletMatch, receiptUploadLimiter, upload.single("receipt"), asyncHandler(async (req, res, next) => {
+router.post("/upload", requireAuth, requireSessionWalletMatch, receiptUploadLimiter, receiveReceipt, asyncHandler(async (req, res, next) => {
   const tempFilePath = req.file?.path;
   try {
     if (!req.file) return res.status(400).json({ error: "Dekont dosyası eksik veya boş." });
@@ -198,3 +260,4 @@ router.post("/upload", requireAuth, requireSessionWalletMatch, receiptUploadLimi
 
 module.exports = router;
 module.exports.sweepStaleReceiptTmp = sweepStaleReceiptTmp;
+module.exports.startReceiptTmpSweeper = startReceiptTmpSweeper;

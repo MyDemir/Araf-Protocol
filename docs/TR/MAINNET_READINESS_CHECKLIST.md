@@ -145,6 +145,15 @@ Aşağıdaki sıra **bozulmamalıdır**:
 3. Checkpoint'i sadece en son güvenli işlenmiş bloğa geri al (asla ileri alma).
 4. Trafiği açmadan readiness ve smoke kontrollerini tekrar çalıştır.
 
+## 7) Olay Runbook'u: Bir Token'ın Desteğini Kapatma
+
+`setTokenConfig` ile desteği kapatmak yalnız **yeni emir açılmasını** durdurur; `fillSellOrder` / `fillBuyOrder` token ayarını kontrol etmez, açık emirler dolmaya devam eder.
+
+1. Owner `setTokenConfig(token, false, false, false, decimals, tierLimits)` çağırır (`decimals` ve tier limitleri mevcut değerlerle; sıfır limit reddedilir).
+2. Açık emirlerin dolması da durmalıysa owner `pause()` çağırır. Tek durdurma yolu budur ve **tüm token'ları** etkiler: emir açma ve doldurma durur; iptal ve mevcut trade'lerin çıkışları açık kalır.
+3. İlgili token'ın açık emirlerini listeleyin ve sahiplerinden iptal etmelerini isteyin (emri yalnız sahibi iptal edebilir; pause sırasında da çalışır).
+4. `unpause()` öncesi o token'da açık emir kalmadığını doğrulayın; kalan emirler unpause sonrası yeniden doldurulabilir.
+
 ## Go-Live Öncesi Doğrulama
 - Vault kontrat adresi deployment manifest/config üzerinden doğrulanmalıdır.
 - Rewards kontrat adresi deployment manifest/config üzerinden doğrulanmalıdır.

@@ -74,27 +74,23 @@ describe("rate limiter tier-aware overlay", () => {
     expect(userFindOne).not.toHaveBeenCalled();
   });
 
-  it("resolves tier from Mongo on cache miss and clamps effective tier by max_allowed_tier", async () => {
-    userFindOne.mockReturnValue({
-      select: jest.fn().mockReturnValue({
-        lean: jest.fn().mockResolvedValue({
-          reputation_cache: { effective_tier: 4 },
-          max_allowed_tier: 2,
-        }),
-      }),
+  it("resolves tier from Mongo effective_tier on cache miss", async () => {
+    const select = jest.fn().mockReturnValue({
+      lean: jest.fn().mockResolvedValue({ reputation_cache: { effective_tier: 2 } }),
     });
+    userFindOne.mockReturnValue({ select });
 
     const req = { wallet: "0xdef" };
     const tier = await rateLimiter.__private.resolveRequestTier(req);
 
     expect(tier).toBe(2);
+    expect(select).toHaveBeenCalledWith("reputation_cache.effective_tier");
     expect(redisClient.setEx).toHaveBeenCalled();
   });
 
   it("does not perform duplicate mirror reads on repeated resolve calls in same request", async () => {
     const lean = jest.fn().mockResolvedValue({
       reputation_cache: { effective_tier: 3 },
-      max_allowed_tier: 4,
     });
     const select = jest.fn().mockReturnValue({ lean });
     userFindOne.mockReturnValue({ select });
