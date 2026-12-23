@@ -95,6 +95,7 @@ describe('live wiring regressions', () => {
       requireSignedSessionForActiveWallet: () => true,
       hasPayoutProfile: true,
       effectiveTier: 1,
+      feeConfig: { takerFeeBps: 15, makerFeeBps: 15 },
       supportedTokens: { USDT: { address: '0x0000000000000000000000000000000000000001', decimalsRequired: true } },
       address: '0xabc0000000000000000000000000000000000000',
       lang: 'EN',

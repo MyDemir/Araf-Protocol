@@ -45,6 +45,8 @@ export const useMakerOrderForm = ({
   openProfilePage = null,
   // [TR] Cüzdanın kontrattaki efektif tier'ı (userReputation.effectiveTier); okunamazsa 0.
   effectiveTier: effectiveTierProp = 0,
+  // [TR] Kullanıcıya gösterilen ücret config'i; create imzasında _maxFeeBps olarak kullanılır.
+  feeConfig = null,
   // [TR] Cüzdan yaşı (true/false/null=bilinmiyor) ve kalan gün; false iken alış emri approve'dan önce engellenir.
 }) => {
   const [makerTier, setMakerTier] = React.useState(MAKER_ORDER_DEFAULTS.makerTier);
@@ -142,6 +144,7 @@ export const useMakerOrderForm = ({
     openProfilePage,
     txGate,
     effectiveTier,
+    feeConfig,
   }), [
     getFormState,
     resetMakerOrderForm,
@@ -176,6 +179,7 @@ export const useMakerOrderForm = ({
     openProfilePage,
     txGate,
     effectiveTier,
+    feeConfig,
   ]);
 
   const handleOpenMakerModal = React.useCallback(() => {

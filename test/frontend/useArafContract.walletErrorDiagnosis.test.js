@@ -29,7 +29,7 @@ const revertErr = (errorName) => {
   });
   return outer;
 };
-const call = (c) => c.createSellOrder('0x1111111111111111111111111111111111111111', 1n, 1n, 1, '0x' + '00'.repeat(32), 0);
+const call = (c) => c.createSellOrder('0x1111111111111111111111111111111111111111', 1n, 1n, 1, '0x' + '00'.repeat(32), 0, 15);
 const logBody = () => JSON.parse(globalThis.fetch.mock.calls.at(-1)[1].body);
 
 beforeEach(() => {

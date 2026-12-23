@@ -96,6 +96,21 @@ export const getMakerOrderValidationError = ({
   return null;
 };
 
+/**
+ * [TR] Create imzasındaki _maxFeeBps: kullanıcıya gösterilen ücret config'inden (backend orders/config ->
+ *      zincirdeki getFeeConfig) türer, ek tolerans yoktur. Kontrat taker VE maker ücretini bu sınıra karşı
+ *      kontrol ettiği için (FeeAboveMax) ikisinin büyüğü verilir. Config bilinmiyorsa null (fail-closed).
+ * [EN] _maxFeeBps for the create call: derived from the fee config shown to the user, no extra tolerance.
+ *      The contract checks both taker and maker fee against it, so the larger one is used. Unknown -> null.
+ */
+export const resolveCreateMaxFeeBps = (feeConfig) => {
+  const taker = Number(feeConfig?.takerFeeBps);
+  const maker = Number(feeConfig?.makerFeeBps);
+  const valid = (v) => Number.isInteger(v) && v >= 0 && v <= 65535;
+  if (!valid(taker) || !valid(maker)) return null;
+  return Math.max(taker, maker);
+};
+
 export const getRestrictedPaymentRiskEntry = ({ paymentRiskConfig, canonicalPayoutProfile }) => {
   const selectedRiskEntry = resolvePaymentRiskEntry({
     paymentRiskConfig: paymentRiskConfig || {},
@@ -145,6 +160,8 @@ export const buildCreateOrderAction = ({
   txGate = null,
   // [TR] Efektif tier (okunamazsa 0). Tier uygun değilse approve'a hiç gidilmez.
   effectiveTier = 0,
+  // [TR] Kullanıcıya gösterilen ücret config'i ({ takerFeeBps, makerFeeBps }); create'te _maxFeeBps olur.
+  feeConfig = null,
 }) => async () => {
   if (txGate && !enforceTxGate(txGate, showToast)) return;
   if (!requireSignedSessionForActiveWallet()) return;
@@ -249,6 +266,19 @@ export const buildCreateOrderAction = ({
     return;
   }
 
+  // [TR] Ücret üst sınırı approve'dan ÖNCE çözülür; bilinmiyorsa emir açılmaz (fail-closed).
+  // [EN] Resolve the fee ceiling BEFORE approve; unknown fee config blocks creation (fail-closed).
+  const maxFeeBps = resolveCreateMaxFeeBps(feeConfig);
+  if (maxFeeBps === null) {
+    showToast(
+      lang === 'TR'
+        ? 'Protokol ücreti okunamadı. Emir oluşturulamadı; lütfen sonra tekrar deneyin.'
+        : 'Protocol fee could not be read. Order creation blocked; please try again later.',
+      'error'
+    );
+    return;
+  }
+
   if (isContractLoading()) return;
 
   try {
@@ -332,7 +362,7 @@ export const buildCreateOrderAction = ({
         ? `Adım 2/2: ${createLabel} order oluşturuluyor...`
         : `Step 2/2: Creating ${createLabel.toLowerCase()} order...`
     );
-    await createFn(tokenAddress, cryptoAmountRaw, boundedMinFill, makerTier, orderRef, selectedPaymentRiskLevel);
+    await createFn(tokenAddress, cryptoAmountRaw, boundedMinFill, makerTier, orderRef, selectedPaymentRiskLevel, maxFeeBps);
 
     // [TR] Kur ve fiat zincire yazılmaz; pazar yerinde fiyat görünmesi için backend'e bildirilir.
     //      Başarısız olursa emir yine geçerlidir, yalnız fiyat gösterimi eksik kalır.

@@ -29,6 +29,7 @@ const makeDeps = (overrides = {}) => ({
   paymentRiskConfig: cfg,
   hasPayoutProfile: true,
   effectiveTier: 4,
+  feeConfig: { takerFeeBps: 15, makerFeeBps: 15 },
   ...overrides,
 });
 
