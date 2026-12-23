@@ -37,12 +37,11 @@ const USER_MIRROR_SUFFIX = 'user_chain_mirror';
 
 // [TR] User'daki zincir aynası alanları (User.js ile aynı varsayılanlar; payout_profile ASLA burada yok).
 const MIRROR_FIELDS = [
-  'reputation_cache', 'reputation_history', 'reputation_breakdown', 'is_banned', 'banned_until',
-  'last_ban_ends_at', 'consecutive_bans', 'max_allowed_tier', 'last_onchain_sync_at',
+  'reputation_cache', 'reputation_breakdown', 'is_banned', 'banned_until',
+  'last_ban_ends_at', 'consecutive_bans', 'last_onchain_sync_at',
 ];
 const mirrorDefaults = () => ({
   reputation_cache: { success_rate: 100, total_trades: 0, successful_trades: 0, failed_disputes: 0, effective_tier: 0, failure_score: 0 },
-  reputation_history: [],
   reputation_breakdown: {
     manual_release_count: 0, burn_count: 0, auto_release_count: 0, mutual_cancel_count: 0,
     disputed_resolved_count: 0, dispute_win_count: 0, dispute_loss_count: 0, partial_settlement_count: 0,
@@ -52,7 +51,6 @@ const mirrorDefaults = () => ({
   banned_until: null,
   last_ban_ends_at: null,
   consecutive_bans: 0,
-  max_allowed_tier: 4,
   last_onchain_sync_at: null,
 });
 

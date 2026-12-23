@@ -125,7 +125,6 @@ const SAFE_ORDER_TRADES_PROJECTION = [
   "cancel_proposal.proposed_by",
   "cancel_proposal.proposed_at",
   "cancel_proposal.approved_by",
-  "cancel_proposal.deadline",
   "cancel_proposal.maker_signed",
   "cancel_proposal.taker_signed",
   "evidence.ipfs_receipt_hash",

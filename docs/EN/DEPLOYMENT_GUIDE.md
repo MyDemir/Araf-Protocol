@@ -651,7 +651,7 @@ PII re-encryption after the HKDF change has no tool in the repository; see `PII_
 - Mongoose builds the indexes defined in the models on startup (`autoIndex` is not disabled); there is no `syncIndexes` call, so removing an index from a model does not drop it in the database.
 - Unique indexes: `Trade.onchain_escrow_id` (sparse), `Order.onchain_order_id`, `Order.refs.order_ref`, `User.wallet_address`, `TermsAcceptance(wallet_address, terms_version)`, `HistoricalStat.date`, `TerminalTradeStat.trade_key`, and `(tx_hash, log_index)` on `RevenueEvent`, `RewardClaim`, `RewardFunding` and the allocation events; `RewardEpoch(epoch, token)`.
 - TTL indexes: `Trade.timers.resolved_at` (365 days, only terminal statuses), `User.last_login` (2 years), `Feedback.created_at` (365 days). `TerminalTradeStat` has no TTL on purpose, so cumulative stats survive Trade expiry.
-- Sparse retention indexes on `Trade.evidence.receipt_delete_at` and `Trade.payout_snapshot.snapshot_delete_at` are scanned by the cleanup jobs (receipts 30 days, payout snapshots 30 days after lock once terminal).
+- Sparse retention indexes on `Trade.evidence.receipt_delete_at` and `Trade.payout_snapshot.snapshot_delete_at` are scanned by the cleanup jobs (receipts: 24h after `RESOLVED`/`CANCELED`, 30 days after `BURNED`; payout snapshots 30 days after lock once terminal).
 - Redis holds nonces, refresh families, the JWT blacklist, rate-limit counters, the DLQ and the worker checkpoints (`worker:last_block`, `worker:last_safe_block`). If the checkpoints are lost the worker restarts from `ARAF_DEPLOYMENT_BLOCK` / `WORKER_START_BLOCK`.
 
 ---

@@ -99,13 +99,6 @@ const userSchema = new mongoose.Schema(
       failure_score: { type: Number, default: 0, min: 0 },
     },
 
-    // [TR] Başarısızlıkların zaman içindeki audit izi.
-    // Örnek: [{ type: 'burned', score: 50, date: '...', tradeId: 123 }]
-    reputation_history: {
-      type: [mongoose.Schema.Types.Mixed],
-      default: [],
-    },
-
     // [TR] Contract V3 reputation sayaçlarının backend aynasıdır (source-of-truth kontrattır).
     // [EN] Mirror of contract V3 reputation counters (contract remains source-of-truth).
     reputation_breakdown: {
@@ -131,7 +124,6 @@ const userSchema = new mongoose.Schema(
 
     // [TR] Contract mirror alanları — display/debug amaçlıdır.
     consecutive_bans: { type: Number, default: 0, min: 0 },
-    max_allowed_tier: { type: Number, default: 4, min: 0, max: 4 },
     last_onchain_sync_at: { type: Date, default: null },
 
     // ── Kullanım koşulları kabulü ─────────────────────────────────────────────
@@ -190,7 +182,6 @@ userSchema.methods.toPublicProfile = function () {
     //      These semantic counters stay only on trade-scoped explainability/admin surfaces.
     is_banned: this.is_banned,
     consecutive_bans: this.consecutive_bans,
-    max_allowed_tier: this.max_allowed_tier,
     created_at: this.created_at,
   };
 };

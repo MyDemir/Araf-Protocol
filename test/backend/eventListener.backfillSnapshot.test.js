@@ -134,4 +134,19 @@ describe("backfill snapshot for PAID/CHALLENGED mirrors", () => {
     expect(report.categories.snapshot_missing_after_backfill).toBe(3);
     expect(report.driftCount).toBe(3);
   });
+
+  it("reconciliation reports null (not 0) and logs when the snapshot count fails", async () => {
+    const Trade = require("../../backend/scripts/models/Trade");
+    const chain = { select: () => chain, sort: () => chain, limit: () => chain, lean: async () => [] };
+    Trade.find = jest.fn(() => chain);
+    Trade.countDocuments = jest.fn(async (f) => {
+      if (f["payout_snapshot.is_complete"] === false) throw new Error("count boom");
+      return 2;
+    });
+    const report = await worker.runReconciliationReport();
+    expect(report.categories.snapshot_missing_after_backfill).toBeNull();
+    expect(report.success).toBe(true);
+    expect(report.driftCount).toBe(2);
+    expect(mockLogger.warn).toHaveBeenCalledWith(expect.stringContaining("count boom"));
+  });
 });

@@ -32,14 +32,12 @@ const blocked = function () {
 ].forEach((op) => runtimeSettingAuditSchema.pre(op, blocked));
 // [TR] B4-18: Model.bulkWrite query hook'larını atlar; yalnız insertOne içeren toplu yazıma izin verilir
 //      (append-only), update/delete/replace içeren her bulkWrite reddedilir.
-runtimeSettingAuditSchema.pre("bulkWrite", function (next, ops) {
+runtimeSettingAuditSchema.pre("bulkWrite", function (ops) {
   const list = Array.isArray(ops) ? ops : [];
-  if (list.some((op) => !op || !op.insertOne)) return next(new Error(IMMUTABLE_MSG));
-  return next();
+  if (list.some((op) => !op || !op.insertOne)) throw new Error(IMMUTABLE_MSG);
 });
-runtimeSettingAuditSchema.pre("save", function (next) {
-  if (!this.isNew) return next(new Error(IMMUTABLE_MSG));
-  return next();
+runtimeSettingAuditSchema.pre("save", function () {
+  if (!this.isNew) throw new Error(IMMUTABLE_MSG);
 });
 
 module.exports = mongoose.model("RuntimeSettingAudit", runtimeSettingAuditSchema);

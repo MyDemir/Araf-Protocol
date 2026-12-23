@@ -303,7 +303,8 @@ describe("orders/trades pagination + big on-chain id", () => {
     expect(roomReadLimiter).not.toHaveBeenCalled();
 
     for (const filePath of [tempPdfPathBad, tempPdfPathOk]) {
-      if (fs.existsSync(filePath)) fs.unlinkSync(filePath);
+      // Route dosyayı yanıttan sonra asenkron siler; existsSync+unlink bu yüzden ENOENT verebiliyordu.
+      fs.rmSync(filePath, { force: true });
     }
   });
 });

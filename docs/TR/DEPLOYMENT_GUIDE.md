@@ -651,7 +651,7 @@ HKDF değişikliği sonrası PII'ın yeniden şifrelenmesi için repoda bir ara�
 - Mongoose, modellerde tanımlı indeksleri açılışta kurar (`autoIndex` kapatılmamıştır); `syncIndexes` çağrısı yoktur, bu yüzden bir indeksi modelden silmek veritabanından düşürmez.
 - Unique indeksler: `Trade.onchain_escrow_id` (sparse), `Order.onchain_order_id`, `Order.refs.order_ref`, `User.wallet_address`, `TermsAcceptance(wallet_address, terms_version)`, `HistoricalStat.date`, `TerminalTradeStat.trade_key`, ve `RevenueEvent`, `RewardClaim`, `RewardFunding` ile allocation event'leri üzerinde `(tx_hash, log_index)`; `RewardEpoch(epoch, token)`.
 - TTL indeksleri: `Trade.timers.resolved_at` (365 gün, yalnız terminal durumlar), `User.last_login` (2 yıl), `Feedback.created_at` (365 gün). `TerminalTradeStat`'ta bilinçli olarak TTL yoktur; böylece kümülatif istatistikler Trade süresi dolunca geri gitmez.
-- `Trade.evidence.receipt_delete_at` ve `Trade.payout_snapshot.snapshot_delete_at` üzerindeki sparse retention indeksleri cleanup job'larınca taranır (dekont 30 gün, payout snapshot terminal olduktan sonra kilitten itibaren 30 gün).
+- `Trade.evidence.receipt_delete_at` ve `Trade.payout_snapshot.snapshot_delete_at` üzerindeki sparse retention indeksleri cleanup job'larınca taranır (dekont: `RESOLVED`/`CANCELED` sonrası 24 saat, `BURNED` sonrası 30 gün; payout snapshot terminal olduktan sonra kilitten itibaren 30 gün).
 - Redis nonce'ları, refresh ailelerini, JWT blacklist'ini, rate-limit sayaçlarını, DLQ'yu ve worker checkpoint'lerini (`worker:last_block`, `worker:last_safe_block`) tutar. Checkpoint'ler kaybolursa worker `ARAF_DEPLOYMENT_BLOCK` / `WORKER_START_BLOCK`'tan yeniden başlar.
 
 ---

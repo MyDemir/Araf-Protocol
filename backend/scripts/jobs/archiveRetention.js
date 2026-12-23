@@ -16,16 +16,10 @@
 
 const mongoose = require("mongoose");
 const logger = require("../utils/logger");
+const { REPUTATION_SNAPSHOT_FIELDS } = require("../utils/reputationSnapshotFields");
 
 const ARCHIVE_TRADES_COLLECTION_RE = /^archive_\d+_0x[0-9a-f]{40}_trades$/;
 const ARCHIVE_MAX_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
-
-const REPUTATION_FIELDS = [
-  "success_rate", "failed_disputes", "effective_tier", "consecutive_bans", "is_banned",
-  "banned_until", "manual_release_count", "burn_count", "auto_release_count",
-  "mutual_cancel_count", "disputed_resolved_count", "dispute_win_count", "dispute_loss_count",
-  "risk_points",
-];
 
 function buildSnapshotSet() {
   const set = {};
@@ -41,7 +35,7 @@ function buildSnapshotSet() {
     set[`${p}.bank_change_count_7d_at_lock`] = null;
     set[`${p}.bank_change_count_30d_at_lock`] = null;
     set[`${p}.last_bank_change_at_at_lock`] = null;
-    for (const f of REPUTATION_FIELDS) set[`${p}.reputation_context_at_lock.${f}`] = null;
+    for (const f of REPUTATION_SNAPSHOT_FIELDS) set[`${p}.reputation_context_at_lock.${f}`] = null;
   }
   set["payout_snapshot.captured_at"] = null;
   set["payout_snapshot.is_complete"] = true;

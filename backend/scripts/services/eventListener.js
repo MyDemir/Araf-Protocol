@@ -42,6 +42,7 @@ const {
   updateCachedReputationPolicy,
   updateCachedTokenConfig,
   refreshProtocolConfig,
+  getConfig: getProtocolConfig,
 } = require("./protocolConfig");
 const { assertProviderExpectedChainOrThrow } = require("./expectedChain");
 const { getSharedProvider, classifyRpcError } = require("./rpcProvider");
@@ -425,6 +426,23 @@ function _buildReputationContextAtLock(user) {
     partial_settlement_count: user?.reputation_breakdown?.partial_settlement_count ?? null,
     risk_points: user?.reputation_breakdown?.risk_points ?? null,
   };
+}
+
+/**
+ * [TR] Gösterim amaçlı fiat tutarı: base units / 10^decimals x kur, 2 ondalık (authority değil).
+ *      Token decimals bilinmiyorsa tahmin edilmez; null döner.
+ * [EN] Display-only fiat amount, 2 decimals. Returns null when token decimals are unknown (never guessed).
+ */
+function _computeFiatAmount(rawAmount, tokenAddress, exchangeRate) {
+  try {
+    const decimals = getProtocolConfig().tokenMap?.[String(tokenAddress).toLowerCase()]?.decimals;
+    if (!Number.isInteger(decimals) || decimals < 0) return null;
+    const fiat = Number(ethers.formatUnits(rawAmount, decimals)) * Number(exchangeRate);
+    return Number.isFinite(fiat) ? Number(fiat.toFixed(2)) : null;
+  } catch (err) {
+    logger.warn(`[Worker] fiat_amount hesaplanamadı: ${err.message}`);
+    return null;
+  }
 }
 
 /**
@@ -1917,6 +1935,8 @@ class EventWorker {
     if (marketMeta?.fiat_currency && Number(marketMeta?.exchange_rate) > 0) {
       setPayload["financials.fiat_currency"] = marketMeta.fiat_currency;
       setPayload["financials.exchange_rate"] = Number(marketMeta.exchange_rate);
+      const fiatAmount = _computeFiatAmount(tradeData.cryptoAmount, tradeData.tokenAddress, marketMeta.exchange_rate);
+      if (fiatAmount !== null) setPayload["financials.fiat_amount"] = fiatAmount;
     }
 
     _setIfDefined(setPayload, "timers.created_at_onchain", opts.createdAt);
@@ -2037,7 +2057,8 @@ class EventWorker {
           },
         },
       ],
-      { session }
+      // [TR] Mongoose 9 pipeline güncellemelerini yalnız bu seçenekle kabul eder.
+      { session, updatePipeline: true }
     );
   }
 
@@ -2166,8 +2187,11 @@ class EventWorker {
         "payout_snapshot.captured_at": null,
         "payout_snapshot.is_complete": false,
       })) || 0;
-    } catch {
-      snapshotMissingCount = 0;
+    } catch (err) {
+      // [TR] Sayılamadıysa 0 değil null: "sorun yok" ile "bilinmiyor" ayrılır.
+      // [EN] Unknown is null, not 0, so a failed count never reads as "no drift".
+      logger.warn(`[Worker] reconciliation snapshot sayımı başarısız: ${err.message}`);
+      snapshotMissingCount = null;
     }
 
     const categories = {
@@ -2763,7 +2787,8 @@ class EventWorker {
             },
           },
         },
-      ]
+      ],
+      { updatePipeline: true }
     );
 
     // [TR] B15: eşleşme yoksa ya event zaten uygulanmıştır (idempotent) ya da mirror yoktur; ikincisi throw eder.
