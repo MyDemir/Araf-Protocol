@@ -1843,7 +1843,7 @@ class EventWorker {
       },
       {
         upsert: true,
-        new: true,
+        returnDocument: 'after',
         session: opts.session,
         setDefaultsOnInsert: true,
       }
@@ -1973,7 +1973,7 @@ class EventWorker {
       { $set: setPayload, $setOnInsert: { status: nextStatus } },
       {
         upsert: true,
-        new: true,
+        returnDocument: 'after',
         includeResultMetadata: true,
         session: opts.session,
         setDefaultsOnInsert: true,
@@ -2528,7 +2528,7 @@ class EventWorker {
         "timers.resolved_at": null,
       },
       { $set: { status: terminalStatus, ...set } },
-      { new: true, session }
+      { returnDocument: 'after', session }
     );
 
     if (!trade) return null;
@@ -2930,7 +2930,7 @@ class EventWorker {
           "settlement_proposal.last_event_name": "SettlementProposed",
         },
       },
-      { new: true }
+      { returnDocument: 'after' }
     );
 
     if (!mirrored) {
@@ -3227,7 +3227,7 @@ class EventWorker {
         //      updatedExisting okunamaz ve epoch havuzu iki kez sayılırdı.
         // [EN] rawResult was removed in Mongoose 8; without includeResultMetadata the replay
         //      guard never fires and the epoch pool is double counted.
-        { upsert: true, new: false, includeResultMetadata: true, session }
+        { upsert: true, returnDocument: 'before', includeResultMetadata: true, session }
       );
       if (insertResult?.lastErrorObject?.updatedExisting) {
         await session.commitTransaction();

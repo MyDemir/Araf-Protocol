@@ -11,6 +11,7 @@ import AppShell from './app/shell/AppShell';
 import { switchToExpectedChain } from './app/switchNetwork';
 import { useSessionActions } from './app/providers/SessionProvider';
 import { useAppSessionData } from './app/useAppSessionData';
+import { makeEmptyPayoutDraft } from './app/useAppSessionData';
 import { useChainFallbackTrades, useChainFallbackRoomSync } from './app/useChainFallbackTrades';
 import { shouldUseChainFallback } from './app/chainFallback';
 import { shouldUseChainOrders } from './app/chainOrders';
@@ -259,6 +260,7 @@ function App() {
     payoutAttested,
     setPayoutAttested,
     treasuryChanges,
+    setPayoutRailDisabled,
     isRegisteringWallet,
     setIsRegisteringWallet,
     isLoggingIn,
@@ -946,6 +948,8 @@ function App() {
     setIsRegisteringWallet,
     setIsWalletRegistered,
     setHasPayoutProfile,
+    setPayoutRailDisabled,
+    clearPayoutProfileDraft: () => setPayoutProfileDraft(makeEmptyPayoutDraft()),
   }), [
     lang,
     isContractLoading,
@@ -962,6 +966,8 @@ function App() {
     setIsRegisteringWallet,
     setIsWalletRegistered,
     setHasPayoutProfile,
+    setPayoutRailDisabled,
+    setPayoutProfileDraft,
     labOr,
   ]);
 
@@ -1009,7 +1015,7 @@ function App() {
     handleAutoRelease,
     handleBurnExpired,
   } = tradeRoomActions;
-  const { handleUpdatePII, handleRegisterWallet } = profileActions;
+  const { handleUpdatePII, handleDeletePII, handleRegisterWallet } = profileActions;
   const envErrors = React.useMemo(() => [
     ...ENV_ERRORS,
     ...checkDeploymentAlignment({ frontendEscrowAddress: import.meta.env.VITE_ESCROW_ADDRESS, backendDeployment }),
@@ -1170,6 +1176,7 @@ function App() {
     handleOpenMakerModal,
     handleUpdatePII,
     payoutAttested,
+    handleDeletePII,
     handleLogoutAndDisconnect,
     activeEscrowCounts: effectiveActiveEscrowCounts,
     openProfilePage,

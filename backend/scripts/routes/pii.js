@@ -123,7 +123,8 @@ router.get("/my", requireAuth, requireSessionWalletMatch, piiProfileLimiter, asy
       .select("payout_profile")
       .lean();
 
-    if (!user || !user.payout_profile) {
+    // [TR] /auth/me ile aynı ölçüt: silinmiş/boş profil nesnesi kayıtlı profil sayılmaz.
+    if (!user?.payout_profile?.payout_details_enc) {
       return res.json({ pii: null });
     }
 

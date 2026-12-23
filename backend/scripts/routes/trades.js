@@ -590,7 +590,7 @@ router.post("/:id/chargeback-ack", requireAuth, requireSessionWalletMatch, coord
           "chargeback_ack.ip_hash": ipHash,
         },
       },
-      { new: true }
+      { returnDocument: 'after' }
     );
 
     if (!updatedTrade) {

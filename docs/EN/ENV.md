@@ -332,7 +332,7 @@ Values are fixed **at build time**; on Vercel a change requires a rebuild.
 | `VITE_SOCIAL_FARCASTER` | Social link: Farcaster | Optional (hidden if empty) | empty | empty | empty | F/.env, Vercel | `AppViews.jsx` |
 | `VITE_PUBLIC_URL` | Public https origin (no trailing `/`); source of all absolute meta URLs and `dist/.well-known/farcaster.json` | Optional (fc:*/farcaster.json skipped + build warning if empty) | empty | empty | `https://$FRONTEND_DOMAIN` (workflow) | F/.env, Vercel build | `frontend/build/miniappMeta.js` |
 | `VITE_BASE_APP_ID` | `base:app_id` meta tag value | Optional | project id | project id | optional (variable) | F/.env, Vercel build | `frontend/build/miniappMeta.js` |
-| `VITE_BASE_BUILDER_CODE` | Base Builder Code (ERC-8021): appended as an attribution suffix to the calldata of every contract write; if invalid (not printable ASCII or longer than 255) no suffix is added | Optional (empty: the in-code default `bc_8rl9wmjx`) | empty | empty | empty | F/.env, Vercel build | `frontend/src/app/builderCode.js` |
+| `VITE_BASE_BUILDER_CODE` | Base Builder Code (ERC-8021): appended as an attribution suffix to the calldata of every contract write; if invalid (not printable ASCII or longer than 255) no suffix is added | Optional (empty: the in-code default `bc_8rl9wmjx`) | empty | empty | empty | F/.env, Vercel build (workflow variable) | `frontend/src/app/builderCode.js` |
 | `FARCASTER_ACCOUNT_ASSOCIATION_HEADER` / `_PAYLOAD` / `_SIGNATURE` | Signed domain association for farcaster.json (public but bound to the domain); all three or none | Optional | empty | empty | optional (variables) | F/.env, Vercel build | `frontend/build/miniappMeta.js` |
 
 For a local Sepolia build, `npm run build:frontend:testnet` (`package.json`) sets `VITE_TARGET_CHAIN=base-sepolia`. `contracts/scripts/deploy.js` writes `VITE_ESCROW_ADDRESS`, `VITE_USDT_ADDRESS`, `VITE_USDC_ADDRESS` to `frontend/.env` itself only on the local network (`deploy.js`). It does not write them on a public network.
@@ -437,6 +437,7 @@ Full: `deploy-base-sepolia.yml` 'Deploy frontend to Vercel' step · runtime: `de
 | `VITE_PUBLIC_URL` | `https://$FRONTEND_DOMAIN` |
 | `VITE_BASE_APP_ID` | GitHub variable; omitted when empty |
 | `VITE_WALLETCONNECT_PROJECT_ID` | GitHub variable; omitted when empty (the workflow warns) |
+| `VITE_BASE_BUILDER_CODE` | GitHub variable; not supplied if empty |
 | `FARCASTER_ACCOUNT_ASSOCIATION_HEADER`, `_PAYLOAD`, `_SIGNATURE` | GitHub variable; passed only when all three are set |
 
 `VITE_REVENUE_VAULT_ADDRESS` / `VITE_REWARDS_ADDRESS`: passed when the resolved `REVENUE_VAULT` / `REWARDS` addresses are non-empty (same source as in 7.1); when vault/rewards are not bound to this escrow both are passed **empty** (to override a stale value in the project env).
@@ -517,6 +518,7 @@ Important: `MASTER_ENCRYPTION_KEY` must be generated once and NEVER CHANGED (exi
 | `EXPECTED_CHAIN_ID` | Optional; must be empty or `84532` (the workflow always writes 84532) | `84532` |
 | `VITE_RPC_URL` | Optional; frontend primary RPC (becomes PUBLIC, use a restricted/separate key) | `https://...` |
 | `VITE_WALLETCONNECT_PROJECT_ID` | Optional; WalletConnect/Reown project id (PUBLIC; a variable, not a secret). When empty the workflow warns and WalletConnect stays off | 32 hex |
+| `VITE_BASE_BUILDER_CODE` | Optional; Base Builder Code (PUBLIC; a variable, not a secret). When empty the frontend uses the in-code default | |
 | `VITE_BASE_APP_ID`, `FARCASTER_ACCOUNT_ASSOCIATION_HEADER/_PAYLOAD/_SIGNATURE` | Optional; see the Farcaster section | |
 | `ARAF_ESCROW_ADDRESS` | Written AFTER deploy (read by the runtime workflow, `escrow-registry-adopt.yml` and `rotate-escrow.yml`); if `GH_VARIABLES_TOKEN` exists, the full deploy writes it itself ONLY after the registry has switched to the new escrow (rotation, or the first-install registry write, succeeded). Must be EMPTY on a first install; if it is set and no registry exists the full deploy fails. During a rotation the `ACTIVE` registry must equal this variable exactly | `0x...` |
 | `ARAF_DEPLOYMENT_BLOCK` | Written AFTER deploy (same way); `rotate-escrow.yml` expects a positive integer | `12345678` |
