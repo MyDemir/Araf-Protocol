@@ -4,6 +4,9 @@ import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import PIIDisplay, { buildContactHref } from '../../frontend/src/components/PIIDisplay';
 
+vi.mock('../../frontend/src/hooks/useArafContract', async (orig) => (await import('./helpers/payoutVerified')).mockChainAccess(orig));
+vi.mock('../../frontend/src/app/payoutAttestation', async (orig) => (await import('./helpers/payoutVerified')).mockVerified(orig));
+
 // F2-20: usePII artik authenticatedFetch ister; sahte sarmalayici global.fetch mock'una devreder (cagri sayisi/URL iddialari ayni).
 const authFetch = (...args) => global.fetch(...args);
 

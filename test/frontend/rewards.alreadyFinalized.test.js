@@ -13,7 +13,8 @@ vi.mock('wagmi', () => ({
   useAccount: () => ({ chainId: 8453 }),
 }));
 
-vi.mock('../../frontend/src/app/chainPolicy', () => ({
+vi.mock('../../frontend/src/app/chainPolicy', async (importOriginal) => ({
+  ...(await importOriginal()),
   getSupportedChainsMap: () => ({ 8453: { name: 'Base' } }),
 }));
 

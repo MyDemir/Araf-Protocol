@@ -941,7 +941,7 @@ export const buildAppViews = (ctx) => {
               </>
             ) : showTakerPii ? (
               <div className="mb-4">
-                <PIIDisplay key={activeTrade?.id} tradeId={activeTrade?.id} lang={lang} authenticatedFetch={authenticatedFetch} />
+                <PIIDisplay key={activeTrade?.id} tradeId={activeTrade?.id} onchainId={activeTrade?.onchainId} lang={lang} authenticatedFetch={authenticatedFetch} />
               </div>
             ) : settlementCard;
 
@@ -1126,6 +1126,7 @@ export const buildAppViews = (ctx) => {
         paymentRiskConfig={ctx.paymentRiskConfig}
         setPayoutProfileDraft={ctx.setPayoutProfileDraft}
         handleUpdatePII={ctx.handleUpdatePII}
+        payoutAttested={lp ? null : ctx.payoutAttested}
         userReputation={lp ? lp.userReputation : userReputation}
         reputationPolicy={lp ? lp.reputationPolicy : ctx.reputationPolicy}
         sybilStatus={lp ? lp.sybilStatus : sybilStatus}

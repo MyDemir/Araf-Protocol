@@ -18,10 +18,11 @@
 
 import { useCallback, useEffect, useMemo } from 'react';
 import { usePublicClient, useWalletClient, useChainId, useAccount } from 'wagmi';
+import { getExpectedChain } from '../app/switchNetwork';
 import { parseAbi, getAddress, decodeEventLog } from 'viem';
 import { resolveClientErrorLogUrl } from '../app/apiConfig';
 import { setMakerChallengeWindowMs } from '../app/contexts/trade-room/tradeTimeline';
-import { getSupportedChainsMap, isConfiguredTestToken, isFaucetChainId, isMintTokenEnabled } from '../app/chainPolicy';
+import { getSupportedChainsMap, isConfiguredTestToken, isFaucetChainId, isMintTokenEnabled, isSupportedChainId } from '../app/chainPolicy';
 import { ARAF_CONTRACT_ERROR_ABI, decorateContractError, RECEIPT_UNCERTAIN_NAMES, describeContractErrorName, extractContractErrorName } from '../app/contractErrors';
 import { diagnoseWriteError, applyDiagnosis, stripAddresses, isUserRejection } from '../app/walletRpcDiagnosis';
 import { addKnownTradeIds } from '../app/knownTrades';
@@ -323,6 +324,30 @@ export function rememberFilledTradeId({ wallet, chainId, tradeId, escrowAddress 
 const requireEscrowConfigured = () => {
   if (!_isValidAddress) throw new Error('VITE_ESCROW_ADDRESS tanımlı değil.');
 };
+
+// [TR] Alıcının ödeme beyanı doğrulaması için salt okunur erişim. Okumalar uygulamanın beklediği zincire sabitlenir;
+//      hata yutulmaz (çağıran "doğrulanamadı" gösterir).
+// [EN] Read-only access for verifying the seller's payout statement, pinned to the expected chain; errors propagate.
+export function usePayoutChainAccess() {
+  const account = useAccount();
+  const expectedChainId = isSupportedChainId(account?.chainId) ? account.chainId : getExpectedChain().chainId;
+  const publicClient = usePublicClient({ chainId: expectedChainId });
+  return useMemo(() => ({
+    expectedChainId,
+    getChainMaker: async (onchainId) => {
+      requireEscrowConfigured();
+      const trade = await publicClient.readContract({
+        address: getAddress(ESCROW_ADDRESS),
+        abi: ArafEscrowABI,
+        functionName: 'getTrade',
+        args: [BigInt(onchainId)],
+      });
+      if (!trade?.maker || BigInt(trade.maker) === 0n) throw new Error('trade not found on chain');
+      return trade.maker;
+    },
+    verifyMessage: (args) => publicClient.verifyMessage(args),
+  }), [expectedChainId, publicClient]);
+}
 
 export function useArafContract() {
   const publicClient = usePublicClient();

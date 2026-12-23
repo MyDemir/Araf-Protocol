@@ -256,6 +256,9 @@ function App() {
     hasPayoutProfile,
     payoutRailDisabled,
     setHasPayoutProfile,
+    payoutAttested,
+    setPayoutAttested,
+    treasuryChanges,
     isRegisteringWallet,
     setIsRegisteringWallet,
     isLoggingIn,
@@ -934,6 +937,9 @@ function App() {
     requireSignedSessionForActiveWallet,
     authenticatedFetch: effectiveAuthenticatedFetch,
     canonicalizePayoutProfileDraft,
+    address,
+    signMessageAsync,
+    setPayoutAttested,
     registerWallet: labOr('register_wallet', registerWallet),
     showToast,
     setIsContractLoading,
@@ -948,6 +954,9 @@ function App() {
     payoutProfileDraft,
     requireSignedSessionForActiveWallet,
     effectiveAuthenticatedFetch,
+    address,
+    signMessageAsync,
+    setPayoutAttested,
     registerWallet,
     showToast,
     setIsRegisteringWallet,
@@ -1030,8 +1039,9 @@ function App() {
     activeTrade,
     ordersFeedError,
     deploymentChainId,
+    treasuryChanges,
     lang,
-  }), [deploymentChainId, envErrors, ordersFeedError, isPaused, isConnected, isAuthenticated, authChecked, chainId, isSupportedChain, supportedChains, isWalletRegistered, isRegisteringWallet, handleRegisterWallet, isSwitchingChain, handleSwitchChain, sybilStatus, walletAgeRemainingDays, activeTrade, lang]);
+  }), [treasuryChanges, deploymentChainId, envErrors, ordersFeedError, isPaused, isConnected, isAuthenticated, authChecked, chainId, isSupportedChain, supportedChains, isWalletRegistered, isRegisteringWallet, handleRegisterWallet, isSwitchingChain, handleSwitchChain, sybilStatus, walletAgeRemainingDays, activeTrade, lang]);
 
   // [TR] decayReputation sonrası itibar/ban/tier yeniden okunur (F9).
   const decayReputationAndRefresh = React.useCallback(async (...args) => {
@@ -1159,6 +1169,7 @@ function App() {
     isSupportedChainId,
     handleOpenMakerModal,
     handleUpdatePII,
+    payoutAttested,
     handleLogoutAndDisconnect,
     activeEscrowCounts: effectiveActiveEscrowCounts,
     openProfilePage,

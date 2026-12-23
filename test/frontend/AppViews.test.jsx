@@ -5,6 +5,9 @@ import userEvent from '@testing-library/user-event';
 import { buildAppViews } from '../../frontend/src/app/AppViews';
 import { resolveNewTxGate } from '../../frontend/src/app/txGate';
 
+const chainAccess = vi.hoisted(() => ({ expectedChainId: 8453, getChainMaker: vi.fn(async () => '0x1'), verifyMessage: vi.fn(async () => true) }));
+vi.mock('../../frontend/src/hooks/useArafContract', async (orig) => ({ ...(await orig()), usePayoutChainAccess: () => chainAccess }));
+
 afterEach(() => { cleanup(); vi.unstubAllEnvs(); });
 
 const baseCtx = {
@@ -724,6 +727,16 @@ describe('item 6: SELL fill button and the order owner ban (K6)', () => {
 describe('item 9: trade room fee is unknown, not 0', () => {
   const trade = { id: 'trade-1', onchainId: 1, max: 100, fiat: 'TRY', crypto: 'USDT', rate: 10, maker: '0xmaker', makerFull: '0x' + '1'.repeat(40) };
   const roomCtx = (over) => ({ ...baseCtx, currentView: 'tradeRoom', resolvedTradeState: 'PAID', tradeState: 'PAID', userRole: 'maker', activeTrade: trade, ...over });
+
+  it('passes the on-chain trade id to the payment details so the maker is read from the chain', async () => {
+    chainAccess.getChainMaker.mockClear();
+    const authenticatedFetch = vi.fn()
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ piiToken: 't' }) })
+      .mockResolvedValue({ ok: true, json: async () => ({ payoutProfile: { fields: {} }, attestation: null }) });
+    render(<div>{buildAppViews(roomCtx({ userRole: 'taker', activeTrade: { ...trade, id: 'db-1', onchainId: '42' }, authenticatedFetch })).renderTradeRoom()}</div>);
+    await userEvent.setup().click(screen.getByRole('button', { name: /Reveal secure payment details/i }));
+    await vi.waitFor(() => expect(chainAccess.getChainMaker).toHaveBeenCalledWith('42'));
+  });
 
   it('shows "Fee unknown" when neither the trade snapshot nor the contract fee is readable', () => {
     render(<div>{buildAppViews(roomCtx({ takerFeeBps: null })).renderTradeRoom()}</div>);

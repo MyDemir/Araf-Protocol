@@ -22,6 +22,8 @@ import { Lock, LockOpen, MessageCircle, ShieldCheck, TriangleAlert } from 'lucid
 import { useEffect, useState } from 'react';
 import { usePII } from '../hooks/usePII';
 import { getPiiCopy } from '../app/copy';
+import { usePayoutChainAccess } from '../hooks/useArafContract';
+import { verifyPayoutAttestation } from '../app/payoutAttestation';
 import { getCatalogRail, isLegacyRail, useRailCatalogState } from '../app/railCatalog';
 
 // [TR] F19.2 — İletişim değeri karşı tarafça girilir; doğrulanmadan href'e konmaz.
@@ -76,13 +78,27 @@ export const buildContactHref = (channel, value) => {
   return null;
 };
 
+const verificationMessage = (reason, isTR) => {
+  if (reason === 'unsigned') {
+    return isTR
+      ? 'Satıcı ödeme bilgisini imzalamamış. Ödeme yapmayın; satıcıdan profilini yeniden kaydetmesini isteyin.'
+      : 'The seller has not signed the payout info. Do not pay; ask the seller to save their profile again.';
+  }
+  if (reason === 'unavailable') return isTR ? 'Doğrulanamadı, tekrar deneyin' : 'Could not verify, please try again';
+  return isTR
+    ? "Ödeme bilgisi satıcının imzasıyla uyuşmuyor. Ödeme yapmayın."
+    : "The payout info does not match the seller's signature. Do not pay.";
+};
+
 /**
  * @param {string}   tradeId             Backend trade ID (Trade koleksiyonunun MongoDB _id'si)
+ * @param {string|number} onchainId      Zincirdeki trade id'si; satıcı adresi buradan okunur
  * @param {string}   lang                'TR' veya 'EN'
  * @param {Function} authenticatedFetch  App.jsx'ten gelen JWT yönetimli fetch (YÜKS-06)
  */
-export default function PIIDisplay({ tradeId, lang = 'tr', authenticatedFetch }) {
+export default function PIIDisplay({ tradeId, onchainId, lang = 'tr', authenticatedFetch }) {
   const normalizedLang = (lang || 'tr').toLowerCase();
+  const isTR = normalizedLang === 'tr';
   const t = getPiiCopy(normalizedLang);
 
   const { pii, loading, error, fetchPII, clearPII } = usePII(tradeId, authenticatedFetch);
@@ -94,6 +110,32 @@ export default function PIIDisplay({ tradeId, lang = 'tr', authenticatedFetch })
   const revealed = tradeId != null && revealedTradeId === tradeId;
   // [TR] copied: 'idle' | 'success' | 'error'
   const [copyState, setCopyState] = useState({ status: 'idle', field: null });
+
+  // [TR] Satıcı beyanı doğrulanmadan ad/IBAN çizilmez. Sonuç, hangi yanıt ve deneme için üretildiyse yalnız ona
+  //      uygulanır: yeni yanıt eski "doğrulandı" sonucuyla bir kare bile görünmez.
+  // [EN] Nothing is rendered before verification; a result only applies to the response and attempt it was made for.
+  const { expectedChainId, getChainMaker, verifyMessage } = usePayoutChainAccess();
+  const [attempt, setAttempt] = useState(0);
+  const [verification, setVerification] = useState(null);
+  useEffect(() => {
+    if (!pii?.payoutProfile) return undefined;
+    let cancelled = false;
+    const done = (result) => { if (!cancelled) setVerification({ pii, attempt, onchainId, ...result }); };
+    (async () => {
+      const chainMaker = await getChainMaker(onchainId);
+      return verifyPayoutAttestation({
+        attestation: pii.attestation,
+        chainMaker,
+        expectedChainId,
+        displayed: pii.payoutProfile,
+        verifyMessage,
+      });
+    })().then(done, () => done({ ok: false, reason: 'unavailable' }));
+    return () => { cancelled = true; };
+  }, [pii, attempt, onchainId, expectedChainId, getChainMaker, verifyMessage]);
+  const check = verification && verification.pii === pii && verification.attempt === attempt && verification.onchainId === onchainId
+    ? verification
+    : null;
 
   // [TR] A→B→A geçişinde eski "açık" durum geri gelmesin; tradeId her değiştiğinde kilitle.
   useEffect(() => {
@@ -272,8 +314,44 @@ export default function PIIDisplay({ tradeId, lang = 'tr', authenticatedFetch })
         <ShieldCheck className="w-3.5 h-3.5" strokeWidth={1.8} aria-hidden="true" />{t.sectionTitle}
       </p>
 
-      {pii ? (
+      {pii?.payoutProfile && !check?.ok ? (
+        <div className="py-2 space-y-3">
+          {!check ? (
+            <div className="text-center py-2">
+              <div className="w-6 h-6 border-2 border-blue-400 border-t-transparent rounded-full animate-spin mx-auto mb-2" />
+              <p className="text-textSecondary text-sm">{isTR ? 'Satıcı imzası doğrulanıyor…' : "Verifying the seller's signature…"}</p>
+            </div>
+          ) : (
+            <div role="alert" className="p-3 bg-danger/10 border border-danger/40 rounded-lg">
+              <p className="text-danger text-sm font-semibold leading-relaxed flex items-start gap-1.5">
+                <TriangleAlert className="w-4 h-4 mt-0.5 shrink-0" strokeWidth={1.8} aria-hidden="true" />
+                {verificationMessage(check.reason, isTR)}
+              </p>
+            </div>
+          )}
+          <div className="flex justify-center gap-2">
+            {check?.reason === 'unavailable' && (
+              <button
+                onClick={() => setAttempt((n) => n + 1)}
+                className="px-4 bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold py-2 rounded-lg transition"
+              >
+                {isTR ? 'Yeniden dene' : 'Retry'}
+              </button>
+            )}
+            <button
+              onClick={handleHide}
+              className="px-4 bg-elevated hover:bg-surface text-textSecondary text-xs py-2 rounded-lg transition border border-borderStrong"
+            >
+              {t.hideBtn}
+            </button>
+          </div>
+        </div>
+      ) : pii ? (
         <>
+          <p className="text-success text-xs font-semibold mb-3 flex items-center gap-1.5" data-testid="pii-attested">
+            <ShieldCheck className="w-3.5 h-3.5" strokeWidth={1.8} aria-hidden="true" />
+            {isTR ? 'Satıcı imzasıyla doğrulandı' : "Verified with the seller's signature"}
+          </p>
           <p className="text-textMuted text-xs font-semibold mb-1">{getFieldLabel('account_holder_name')}</p>
           <p className="font-bold text-textPrimary text-lg mb-3 leading-snug">{pii?.payoutProfile?.fields?.account_holder_name || '—'}</p>
 

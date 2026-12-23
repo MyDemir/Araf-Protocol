@@ -14,6 +14,9 @@ import { getRailLabel, railLabel } from '../../frontend/src/app/railLabels';
 import { getSupportedFiat, resetRailCatalogState, setRailCatalogState } from '../../frontend/src/app/railCatalog';
 import { enabledRailsFixture, paymentRailCatalogFixture, supportedFiatFixture } from './fixtures/paymentRailCatalog.fixture';
 
+vi.mock('../../frontend/src/hooks/useArafContract', async (orig) => (await import('./helpers/payoutVerified')).mockChainAccess(orig));
+vi.mock('../../frontend/src/app/payoutAttestation', async (orig) => (await import('./helpers/payoutVerified')).mockVerified(orig));
+
 const loadCatalog = (over = {}) => act(() => {
   setRailCatalogState({ paymentRailCatalog: paymentRailCatalogFixture, supportedFiat: supportedFiatFixture, enabledPaymentRails: enabledRailsFixture, ...over });
 });

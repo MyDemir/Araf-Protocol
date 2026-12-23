@@ -5,6 +5,16 @@ import {
   buildProfileActions,
   buildTradeRoomActions,
 } from '../../frontend/src/app/actions/contractLifecycleActions';
+import fixture from './fixtures/payoutAttestation.fixture.json';
+
+// [TR] Kayıt akışı: önce imzalanacak metin alınır, imzalanır, sonra PUT yanıtı döner.
+const signedSave = (putResponse) => ({
+  address: fixture.wallet,
+  signMessageAsync: vi.fn().mockResolvedValue('0xsig'),
+  authenticatedFetch: vi.fn()
+    .mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ message: fixture.message }) })
+    .mockResolvedValue(putResponse),
+});
 
 const baseTrade = { id: 'db-trade', onchainId: '9' };
 
@@ -135,7 +145,9 @@ describe('contract lifecycle action builders', () => {
       isWalletRegistered: false,
       payoutProfileDraft: { rail: 'TR_IBAN' },
       requireSignedSessionForActiveWallet: vi.fn(() => true),
-      authenticatedFetch: vi.fn().mockResolvedValue({ ok: true, status: 200, json: vi.fn().mockResolvedValue({}) }),
+      address: fixture.wallet,
+      signMessageAsync: vi.fn().mockResolvedValue('0xsig'),
+      authenticatedFetch: vi.fn().mockResolvedValue({ ok: true, status: 200, json: vi.fn().mockResolvedValue({ message: fixture.message }) }),
       canonicalizePayoutProfileDraft: vi.fn(() => ({ rail: 'TR_IBAN', fields: {} })),
       registerWallet: vi.fn().mockResolvedValue(undefined),
       showToast: vi.fn(),
@@ -262,7 +274,7 @@ describe('contract lifecycle action builders', () => {
     const deps = {
       lang: 'EN', isContractLoading: false, isRegisteringWallet: false, isWalletRegistered: false, payoutProfileDraft: {},
       requireSignedSessionForActiveWallet: vi.fn(() => true),
-      authenticatedFetch: vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => ({}) }),
+      ...signedSave({ ok: true, status: 200, json: async () => ({}) }),
       canonicalizePayoutProfileDraft: vi.fn(() => ({})),
       registerWallet: vi.fn(), showToast: vi.fn(), setIsContractLoading: vi.fn(), setIsRegisteringWallet: vi.fn(), setIsWalletRegistered: vi.fn(),
       setHasPayoutProfile,
@@ -275,7 +287,7 @@ describe('contract lifecycle action builders', () => {
     const make = (res) => ({
       lang: 'EN', isContractLoading: false, isRegisteringWallet: false, isWalletRegistered: false, payoutProfileDraft: {},
       requireSignedSessionForActiveWallet: vi.fn(() => true),
-      authenticatedFetch: vi.fn().mockResolvedValue(res),
+      ...signedSave(res),
       canonicalizePayoutProfileDraft: vi.fn(() => ({})),
       registerWallet: vi.fn(), showToast: vi.fn(), setIsContractLoading: vi.fn(), setIsRegisteringWallet: vi.fn(), setIsWalletRegistered: vi.fn(),
     });

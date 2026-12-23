@@ -2,6 +2,7 @@ import { enforceTxGate } from '../txGate';
 import { keccak256, stringToHex } from 'viem';
 import { assertOrderMatchesChain, assertTradeMatchesChain, buildDisplayedTrade, ChainGuardError } from '../chainGuards';
 import { buildApiUrl } from '../apiConfig';
+import { parseAttestationMessage } from '../payoutAttestation';
 import { resolveValidatedFillAmountRaw } from '../fillAmountPolicy';
 import { hashLocalReceipt } from '../localReceiptHash';
 import { normalizeOrderSide, removeOrderByOnchainId, resolveOrderActionFns } from '../orderUiModel';
@@ -1010,6 +1011,9 @@ export const buildProfileActions = ({
   requireSignedSessionForActiveWallet,
   authenticatedFetch,
   canonicalizePayoutProfileDraft,
+  address = null,
+  signMessageAsync,
+  setPayoutAttested = null,
   registerWallet,
   showToast,
   setIsContractLoading,
@@ -1023,9 +1027,35 @@ export const buildProfileActions = ({
     if (!requireSignedSessionForActiveWallet()) return;
     try {
       setIsContractLoading(true);
+      const payoutProfile = canonicalizePayoutProfileDraft(payoutProfileDraft);
+      // [TR] İmzalanacak metni sunucu kurar (normalizasyon burada kopyalanmaz); satıcı cüzdanıyla imzalar.
+      // [EN] The server builds the statement so its normalization is not duplicated here.
+      const messageRes = await authenticatedFetch(buildApiUrl('auth/profile/attestation-message'), {
+        method: 'POST',
+        body: JSON.stringify({ payoutProfile }),
+      });
+      const messageBody = await messageRes.json().catch(() => ({}));
+      if (messageBody?.code === 'SESSION_WALLET_MISMATCH') return;
+      if (!messageRes.ok) {
+        throw new Error(messageBody?.error || (lang === 'TR' ? 'Güncelleme başarısız oldu.' : 'Update failed.'));
+      }
+      const { message } = messageBody;
+      // [TR] Körlemesine imza yok: yalnız kendi cüzdanımıza ait beyan biçimindeki metin imzalatılır.
+      // [EN] No blind signing: only a payout statement for the connected wallet reaches the wallet.
+      if (!address || parseAttestationMessage(message)?.wallet !== String(address).toLowerCase()) {
+        throw new Error(lang === 'TR' ? 'Sunucudan gelen imza metni beklenen biçimde değil; imzalanmadı.' : 'The statement from the server is not in the expected form; nothing was signed.');
+      }
+      let signature;
+      try {
+        signature = await signMessageAsync({ message });
+      } catch (signErr) {
+        if (!isUserRejectedError(signErr)) throw signErr;
+        showToast(lang === 'TR' ? 'İmza reddedildi; ödeme profili kaydedilmedi.' : 'Signature rejected; payout profile was not saved.', 'error');
+        return;
+      }
       const res = await authenticatedFetch(buildApiUrl('auth/profile'), {
         method: 'PUT',
-        body: JSON.stringify({ payoutProfile: canonicalizePayoutProfileDraft(payoutProfileDraft) }),
+        body: JSON.stringify({ payoutProfile, payout_attestation: { message, signature } }),
       });
       // [TR] Durum önce kontrol edilir, gövde güvenli okunur (JSON olmayan/boş yanıt akışı kırmaz).
       const readBody = async () => {
@@ -1048,6 +1078,7 @@ export const buildProfileActions = ({
       }
       // [TR] Kayıt başarılı: kayıtlı profil artık var (emir oluşturma/doldurma kapısı açılır).
       if (typeof setHasPayoutProfile === 'function') setHasPayoutProfile(true);
+      if (typeof setPayoutAttested === 'function') setPayoutAttested(true);
       showToast(lang === 'TR' ? 'Ödeme profili güncellendi.' : 'Payout profile updated.', 'success');
     } catch (err) {
       console.error('PII update error:', err);
