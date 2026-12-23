@@ -800,7 +800,8 @@ router.put("/profile", requireAuth, requireSessionWalletMatch, authLimiter, asyn
  * DELETE /api/auth/profile
  * Kayıtlı ödeme profilini (PUT /profile'ın yazdığı PII ve contact) boşaltır.
  *
- * Terminal olmayan trade ya da açık satış emri varken 409 (takerlar IBAN'a ihtiyaç duyar).
+ * Terminal olmayan trade ya da açık emir (alış/satış) varken 409: emir dolunca oluşan trade'in
+ * payout snapshot'ı iki tarafın da profilini ister.
  * Risk sayaçları PII değildir; silinmez, silme bir banka profili değişimi olarak sayılır.
  */
 router.delete("/profile", requireAuth, requireSessionWalletMatch, authLimiter, asyncHandler(async (req, res, next) => {
@@ -814,7 +815,7 @@ router.delete("/profile", requireAuth, requireSessionWalletMatch, authLimiter, a
     const readProfileVersion = Number.isInteger(user?.profileVersion) ? user.profileVersion : 0;
     const readDetailsEnc = user?.payout_profile?.payout_details_enc ?? null;
 
-    const [activeTradeExists, openSellOrderExists] = await Promise.all([
+    const [activeTradeExists, openOrderExists] = await Promise.all([
       Trade.exists({
         ...escrowScopeFilter(),
         status: { $in: NON_TERMINAL_TRADE_STATUSES },
@@ -826,14 +827,13 @@ router.delete("/profile", requireAuth, requireSessionWalletMatch, authLimiter, a
       Order.exists({
         ...escrowScopeFilter(),
         owner_address: req.wallet,
-        side: "SELL_CRYPTO",
         status: { $in: OPEN_ORDER_STATUSES },
       }),
     ]);
 
-    if (activeTradeExists || openSellOrderExists) {
+    if (activeTradeExists || openOrderExists) {
       return res.status(409).json({
-        error: "Açık işlem ya da satış emri varken ödeme profili silinemez.",
+        error: "Açık işlem ya da emir varken ödeme profili silinemez.",
         code: "PROFILE_LOCKED_OPEN_ACTIVITY",
       });
     }

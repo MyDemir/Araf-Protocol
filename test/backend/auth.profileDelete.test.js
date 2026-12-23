@@ -87,13 +87,13 @@ describe("DELETE /profile", () => {
     expect(options).toEqual({ runValidators: true });
   });
 
-  test("terminal trade, kapalı emir ve açık alış emri engellemez", async () => {
+  test("terminal trade ve kapalı emir engellemez", async () => {
     seed({
       trades: ["RESOLVED", "CANCELED", "BURNED"].map((status) => ({ status, maker_address: WALLET })),
       orders: [
         { owner_address: WALLET, side: "SELL_CRYPTO", status: "FILLED" },
         { owner_address: WALLET, side: "SELL_CRYPTO", status: "CANCELED" },
-        { owner_address: WALLET, side: "BUY_CRYPTO", status: "OPEN" },
+        { owner_address: WALLET, side: "BUY_CRYPTO", status: "CANCELED" },
       ],
     });
     expect((await del()).status).toBe(200);
@@ -110,8 +110,9 @@ describe("DELETE /profile", () => {
     }
   );
 
-  test.each(["OPEN", "PARTIALLY_FILLED"])("açık satış emri (%s) -> 409", async (status) => {
-    seed({ orders: [{ owner_address: WALLET, side: "SELL_CRYPTO", status }] });
+  test.each(["SELL_CRYPTO", "BUY_CRYPTO"].flatMap((side) => [[side, "OPEN"], [side, "PARTIALLY_FILLED"]]))(
+    "açık %s emri (%s) -> 409", async (side, status) => {
+    seed({ orders: [{ owner_address: WALLET, side, status }] });
     const res = await del();
     expect(res.status).toBe(409);
     expect(res.body.code).toBe("PROFILE_LOCKED_OPEN_ACTIVITY");
