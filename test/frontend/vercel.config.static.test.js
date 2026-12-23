@@ -10,6 +10,12 @@ describe('frontend vercel.json schema guards', () => {
     expect(cfg.git).toEqual({ deploymentEnabled: false });
   });
 
+  // Root Directory boşken Vercel Git deploy'u depo kökündeki vercel.json'u okur; dosyada yalnız bu anahtar olmalı.
+  it('root vercel.json only disables git auto deploy', () => {
+    const root = JSON.parse(fs.readFileSync(path.resolve(process.cwd(), '../vercel.json'), 'utf8'));
+    expect(root).toStrictEqual({ git: { deploymentEnabled: false } });
+  });
+
   it('every headers entry has string source and headers array', () => {
     expect(Array.isArray(cfg.headers)).toBe(true);
     for (const h of cfg.headers) {

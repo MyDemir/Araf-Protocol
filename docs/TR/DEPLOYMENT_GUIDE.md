@@ -850,7 +850,7 @@ vercel --prod
 
 ```
 
-> Asıl yol workflow'dur. Asıl kapatma Vercel panelinde: Settings → Git → Disconnect. `frontend/vercel.json`'daki `git.deploymentEnabled=false` yalnız Root Directory `frontend` ise etkilidir. Merge sonrası Vercel deployments kaydında yeni bir Git deploy'u olmadığını kontrol edin. Workflow yolunda `VITE_*` Vercel proje env'ine girilmez; bu elle yolda `.env.production` (ya da `--build-env`) ile verin. Proje env'ine yalnız runtime değeri (`ORIGIN_SHARED_SECRET`) girilir.
+> Asıl yol workflow'dur. Kök `vercel.json` ve `frontend/vercel.json` `git.deploymentEnabled=false` içerir. Asıl ve kesin kapatma yine panelden Settings → Git → Disconnect. Merge sonrası Vercel deployments kaydında yeni bir Git deploy'u olmadığını kontrol edin. Workflow yolunda `VITE_*` Vercel proje env'ine girilmez; bu elle yolda `.env.production` (ya da `--build-env`) ile verin. Proje env'ine yalnız runtime değeri (`ORIGIN_SHARED_SECRET`) girilir.
 
 **Gerçek istemci IP'si (rate limit):** `frontend/vercel.json` içinde `/api/(.*)` için bir `routes` girdisi (`dest` → Fly) vardır; `request.headers` transform'u `x-araf-origin-secret` başlığını `$ORIGIN_SHARED_SECRET` değerine `set` eder ve değeri istek anında Vercel proje env'inden okur (sır repoda yoktur). Aynı rastgele değeri iki yere de girin:
 

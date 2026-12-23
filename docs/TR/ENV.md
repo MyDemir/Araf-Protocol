@@ -438,7 +438,7 @@ Tam: `deploy-base-sepolia.yml` 'Deploy frontend to Vercel' adımı · runtime: `
 
 `VITE_REVENUE_VAULT_ADDRESS` / `VITE_REWARDS_ADDRESS`: çözülen `REVENUE_VAULT` / `REWARDS` adresleri doluysa verilir (kaynak 7.1'deki gibi); vault/rewards bu escrow'a bağlı değilse ikisi de **boş** değerle verilir (proje env'indeki eski değer ezilsin diye).
 
-**Frontend'in tek deploy yolu workflow'dur** (`deploy_frontend=true`). Asıl kapatma Vercel panelinde: Settings → Git → Disconnect. `frontend/vercel.json`'daki `git.deploymentEnabled=false` yalnız Root Directory `frontend` ise etkilidir. Merge sonrası Vercel deployments kaydında yeni bir Git deploy'u olmadığını kontrol edin. `VITE_*` değerleri Vercel proje env'ine girilmez (build-env'den gelir); proje env'inde `ORIGIN_SHARED_SECRET` gibi runtime değerleri kalır.
+**Frontend'in tek deploy yolu workflow'dur** (`deploy_frontend=true`). Kök `vercel.json` ve `frontend/vercel.json` `git.deploymentEnabled=false` içerir. Asıl ve kesin kapatma yine panelden Settings → Git → Disconnect. Merge sonrası Vercel deployments kaydında yeni bir Git deploy'u olmadığını kontrol edin. `VITE_*` değerleri Vercel proje env'ine girilmez (build-env'den gelir); proje env'inde `ORIGIN_SHARED_SECRET` gibi runtime değerleri kalır.
 
 `VITE_API_URL` bilerek verilmez (production'da mutlak URL reddedilir; `/api` `vercel.json` rewrite'ından gider). Vercel deploy'undan hemen önce workflow, runner üzerindeki `frontend/vercel.json` kopyasında `/api/(.*)` rewrite hedefini `https://${FLY_APP_NAME}.fly.dev/api/$1` olarak yeniden yazar (`FLY_APP_NAME` `^[a-z0-9-]+$` doğrulanır; repo dosyası değişmez). Vercel CLI sürümü sabit (`vercel@62.7.0`).
 

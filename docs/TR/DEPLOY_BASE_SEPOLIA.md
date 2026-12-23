@@ -90,7 +90,7 @@ Bilgisayar ya da yerel CLI gerekmez; her şey tarayıcıdan yapılır.
 
 Frontend **yalnız workflow** ile çıkar (`deploy_frontend=true`; tam ya da runtime deploy).
 
-- Asıl kapatma Vercel panelinde: Settings → Git → Disconnect. `frontend/vercel.json`'daki `git.deploymentEnabled=false` yalnız Root Directory `frontend` ise etkilidir. Merge sonrası Vercel deployments kaydında yeni bir Git deploy'u olmadığını kontrol edin.
+- Kök `vercel.json` ve `frontend/vercel.json` `git.deploymentEnabled=false` içerir. Asıl ve kesin kapatma yine panelden Settings → Git → Disconnect. Merge sonrası Vercel deployments kaydında yeni bir Git deploy'u olmadığını kontrol edin.
 - `VITE_*` değerleri workflow build-env'inden gelir ([ENV.md 7.2](./ENV.md#72-vercel-build-env-workflowun-verdikleri-vercel-deploy---prod---build-env-)); Vercel proje env'ine girmeyin.
 - Vercel proje env'inde runtime değerleri kalır: `ORIGIN_SHARED_SECRET`.
 - **`ORIGIN_SHARED_SECRET` elle iki yere girilir** (workflow yazmaz): `fly secrets set ORIGIN_SHARED_SECRET="<değer>" -a <FLY_APP_NAME>` ve Vercel → Settings → Environment Variables (Production), sonra frontend'i yeniden deploy edin. Ayrıntı: [ENV.md 3.1](./ENV.md#31-sunucu--ağ).

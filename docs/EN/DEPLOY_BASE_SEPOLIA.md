@@ -92,7 +92,7 @@ No computer or local CLI needed; everything is done from the browser.
 
 The frontend ships **only through the workflow** (`deploy_frontend=true`; full or runtime deploy).
 
-- The real switch-off is in the Vercel dashboard: Settings → Git → Disconnect. `git.deploymentEnabled=false` in `frontend/vercel.json` only takes effect when the Root Directory is `frontend`. After a merge, check that the Vercel deployments log shows no new Git deploy.
+- The root `vercel.json` and `frontend/vercel.json` contain `git.deploymentEnabled=false`. The real and definitive switch-off is still in the Vercel dashboard: Settings → Git → Disconnect. After a merge, check that the Vercel deployments log shows no new Git deploy.
 - `VITE_*` values come from the workflow build-env ([ENV.md 7.2](./ENV.md#72-vercel-build-env-what-the-workflow-supplies-vercel-deploy---prod---build-env-)); do not enter them in the Vercel project env.
 - Runtime values stay in the Vercel project env: `ORIGIN_SHARED_SECRET`.
 - **`ORIGIN_SHARED_SECRET` is entered by hand in two places** (the workflow does not write it): `fly secrets set ORIGIN_SHARED_SECRET="<value>" -a <FLY_APP_NAME>` and Vercel → Settings → Environment Variables (Production), then redeploy the frontend. Details: [ENV.md 3.1](./ENV.md#31-server--network).

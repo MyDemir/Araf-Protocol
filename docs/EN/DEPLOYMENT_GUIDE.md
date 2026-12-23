@@ -850,7 +850,7 @@ vercel --prod
 
 ```
 
-> The workflow is the primary path. The real switch-off is in the Vercel dashboard: Settings → Git → Disconnect. `git.deploymentEnabled=false` in `frontend/vercel.json` only takes effect when the Root Directory is `frontend`. After a merge, check that the Vercel deployments log shows no new Git deploy. On the workflow path `VITE_*` is not entered in the Vercel project env; on this manual path pass them with `.env.production` (or `--build-env`). Only the runtime value (`ORIGIN_SHARED_SECRET`) goes into the project env.
+> The workflow is the primary path. The root `vercel.json` and `frontend/vercel.json` contain `git.deploymentEnabled=false`. The real and definitive switch-off is still in the Vercel dashboard: Settings → Git → Disconnect. After a merge, check that the Vercel deployments log shows no new Git deploy. On the workflow path `VITE_*` is not entered in the Vercel project env; on this manual path pass them with `.env.production` (or `--build-env`). Only the runtime value (`ORIGIN_SHARED_SECRET`) goes into the project env.
 
 **Real client IP (rate limit):** `frontend/vercel.json` has a `routes` entry for `/api/(.*)` (`dest` → Fly) whose `request.headers` transform sets `x-araf-origin-secret` to `$ORIGIN_SHARED_SECRET`, read from the Vercel project env at request time (the secret is never in the repo). Enter the same random value in both places:
 
