@@ -45,6 +45,7 @@ async function main() {
   await vault.setRewards(await rewards.getAddress());
   await vault.setSupportedToken(tokenAddress, true);
   await escrow.setTreasury(await vault.getAddress());
+  await escrow.unpause();
   await escrow.setTokenConfig(tokenAddress, true, true, true, D, [u(150), u(1500), u(7500), u(30000)]);
   await escrow.setCooldownConfig(0, 0);
   await escrow.setReputationTierThresholds([0, 1, 1, 1, 1], [100, 100, 100, 100, 100]);
@@ -69,7 +70,7 @@ async function main() {
   };
   const sellTrade = async (label, amount, tier, m = maker, t = taker, measured = true) => {
     const run = measured ? measure : async (_n, p) => (await p).wait();
-    const created = parse(await run(`createSellOrder_t${tier}`, escrow.connect(m).createSellOrder(tokenAddress, amount, amount, tier, ref(`${label}-o`), 1)), "OrderCreated");
+    const created = parse(await run(`createSellOrder_t${tier}`, escrow.connect(m).createSellOrder(tokenAddress, amount, amount, tier, ref(`${label}-o`), 1, 2000)), "OrderCreated");
     const filled = parse(await run(`fillSellOrder_t${tier}`, escrow.connect(t).fillSellOrder(created.orderId, amount, ref(`${label}-c`))), "OrderFilled");
     return filled.tradeId;
   };
@@ -93,13 +94,13 @@ async function main() {
 
   // Buy order path
   for (let i = 0; i < 3; i++) {
-    const created = parse(await measure("createBuyOrder_t2", escrow.connect(taker).createBuyOrder(tokenAddress, u(100), u(100), 2, ref(`buy-${i}`), 1)), "OrderCreated");
+    const created = parse(await measure("createBuyOrder_t2", escrow.connect(taker).createBuyOrder(tokenAddress, u(100), u(100), 2, ref(`buy-${i}`), 1, 2000)), "OrderCreated");
     await measure("fillBuyOrder_t2", escrow.connect(maker).fillBuyOrder(created.orderId, u(100), ref(`buy-${i}-c`)));
   }
 
   // Partial fill: 1 order, 4 fills
   {
-    const created = parse(await (await escrow.connect(maker).createSellOrder(tokenAddress, u(400), u(100), 2, ref("partial-o"), 1)).wait(), "OrderCreated");
+    const created = parse(await (await escrow.connect(maker).createSellOrder(tokenAddress, u(400), u(100), 2, ref("partial-o"), 1, 2000)).wait(), "OrderCreated");
     for (let i = 0; i < 4; i++) await measure("fillSellOrder_t2_partial", escrow.connect(taker).fillSellOrder(created.orderId, u(100), ref(`partial-${i}`)));
   }
 

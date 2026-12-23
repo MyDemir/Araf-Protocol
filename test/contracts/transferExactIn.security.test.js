@@ -2,6 +2,7 @@ const { expect } = require("chai");
 const { ethers } = require("hardhat");
 const { loadFixture, time } = require("@nomicfoundation/hardhat-network-helpers");
 const { getEscrowFactory } = require("../../contracts/scripts/deploy");
+const { launchEscrow } = require("./helpers/launch");
 
 describe("ArafEscrow exact in-transfer security", function () {
   const USDT_DECIMALS = 6;
@@ -36,6 +37,7 @@ describe("ArafEscrow exact in-transfer security", function () {
 
     const { factory: Escrow } = await getEscrowFactory();
     const escrow = await Escrow.deploy(treasury.address);
+    await launchEscrow(escrow, { owner, finalTreasury: treasury.address });
 
     const MockERC20 = await ethers.getContractFactory("MockERC20");
     const exactToken = await MockERC20.deploy("Mock USDT", "USDT", USDT_DECIMALS);
@@ -78,7 +80,7 @@ describe("ArafEscrow exact in-transfer security", function () {
         TRADE_AMOUNT,
         MIN_FILL,
         0,
-        makeRef("fee-create-sell"), 1
+        makeRef("fee-create-sell"), 1, 2000
       )
     ).to.be.revertedWithCustomError(escrow, "InvalidTransferAmount");
   });
@@ -91,7 +93,7 @@ describe("ArafEscrow exact in-transfer security", function () {
       TRADE_AMOUNT,
       MIN_FILL,
       0,
-      makeRef("fee-buy-order"), 1
+      makeRef("fee-buy-order"), 1, 2000
     );
     const createBuyArgs = await firstEventArgs(await createBuyTx.wait(), escrow.interface, "OrderCreated");
 
@@ -108,7 +110,7 @@ describe("ArafEscrow exact in-transfer security", function () {
       TRADE_AMOUNT,
       MIN_FILL,
       0,
-      makeRef("exact-sell-order"), 1
+      makeRef("exact-sell-order"), 1, 2000
     );
     const createSellArgs = await firstEventArgs(await createSellTx.wait(), escrow.interface, "OrderCreated");
 
@@ -135,7 +137,7 @@ describe("ArafEscrow exact in-transfer security", function () {
       TRADE_AMOUNT,
       MIN_FILL,
       0,
-      makeRef("warmup-order"), 1
+      makeRef("warmup-order"), 1, 2000
     );
     const warmupOrderArgs = await firstEventArgs(await warmupOrderTx.wait(), escrow.interface, "OrderCreated");
     const warmupFillTx = await escrow.connect(taker).fillSellOrder(
@@ -154,7 +156,7 @@ describe("ArafEscrow exact in-transfer security", function () {
         TRADE_AMOUNT,
         MIN_FILL,
         1,
-        makeRef("fee-create-buy-tier1"), 1
+        makeRef("fee-create-buy-tier1"), 1, 2000
       )
     ).to.be.revertedWithCustomError(escrow, "InvalidTransferAmount");
   });

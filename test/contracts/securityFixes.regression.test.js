@@ -23,6 +23,7 @@ async function base() {
     await escrow.getAddress(), finalTreasury.address, owner.address
   );
   await escrow.setTreasury(await vault.getAddress());
+  await escrow.unpause(); // [TR] açılış şartı: hazine bağlı vault [EN] launch gate: treasury is the wired vault
   await escrow.setTokenConfig(await token.getAddress(), true, true, true, 6, [U(1500), U(15000), U(75000), U(300000)]);
   await escrow.setCooldownConfig(0, 0);
   for (const w of [maker, taker, helper, other, helper2]) {
@@ -47,7 +48,7 @@ async function eventArg(tx, contract, name, key) {
 
 async function sellTrade(c, amount, tier = 0, maker = c.maker, taker = c.taker) {
   const oid = await eventArg(
-    await c.escrow.connect(maker).createSellOrder(await c.token.getAddress(), amount, amount, tier, R(), 0),
+    await c.escrow.connect(maker).createSellOrder(await c.token.getAddress(), amount, amount, tier, R(), 0, 2000),
     c.escrow, "OrderCreated", "orderId"
   );
   return eventArg(await c.escrow.connect(taker).fillSellOrder(oid, amount, R()), c.escrow, "OrderFilled", "tradeId");
@@ -55,14 +56,14 @@ async function sellTrade(c, amount, tier = 0, maker = c.maker, taker = c.taker) 
 
 async function createSell(c, who, amount, tier) {
   return eventArg(
-    await c.escrow.connect(who).createSellOrder(await c.token.getAddress(), amount, amount, tier, R(), 0),
+    await c.escrow.connect(who).createSellOrder(await c.token.getAddress(), amount, amount, tier, R(), 0, 2000),
     c.escrow, "OrderCreated", "orderId"
   );
 }
 
 async function createBuy(c, who, amount, tier) {
   return eventArg(
-    await c.escrow.connect(who).createBuyOrder(await c.token.getAddress(), amount, amount, tier, R(), 0),
+    await c.escrow.connect(who).createBuyOrder(await c.token.getAddress(), amount, amount, tier, R(), 0, 2000),
     c.escrow, "OrderCreated", "orderId"
   );
 }

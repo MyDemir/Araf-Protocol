@@ -709,6 +709,8 @@ function App() {
     hasPayoutProfile,
     openProfilePage,
     effectiveTier: Number((labMaker ? labMaker.reputation : userReputation)?.effectiveTier ?? 0),
+    // [TR] Modalda gösterilen ücret config'iyle aynı kaynak: imzadaki _maxFeeBps = gösterilen ücret.
+    feeConfig: labMaker ? labMaker.feeConfig : protocolFeeConfig,
   });
 
   // [TR] Lab "Emir oluşturma": formu senaryo değerleriyle doldurup modalı açar (kontrat çağrısı yapılmaz).

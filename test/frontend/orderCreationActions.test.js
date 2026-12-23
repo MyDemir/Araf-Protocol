@@ -44,6 +44,7 @@ const makeDeps = (overrides = {}) => {
     paymentRiskConfig: { TR: { TR_IBAN: { riskLevel: 'MEDIUM', enabled: true } } },
     hasPayoutProfile: true,
     effectiveTier: 4,
+    feeConfig: { takerFeeBps: 15, makerFeeBps: 15 },
     ...overrides,
   };
 };

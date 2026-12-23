@@ -317,6 +317,13 @@ contract ArafEscrow is IArafEscrowErrors, ReentrancyGuard, Ownable, Pausable {
     uint256 public tradeCounter;
     uint256 public orderCounter;
     address public treasury;
+    // [TR] BLG-FL-0001: hazine adresi işlem doğduğu anda (_spawnTrade) sabitlenir. İşlemin tüm protokol geliri
+    //      (ücret, ceza, decay, burnExpired) ve intent/onArafRevenue çağrıları bu adrese gider; sonraki setTreasury
+    //      yalnız yeni işlemleri etkiler. Owner açık işlemin hazinesini değiştiremez.
+    // [EN] BLG-FL-0001: the treasury is pinned per trade at birth (_spawnTrade). All protocol revenue of the trade
+    //      (fee, penalty, decay, burnExpired) and the intent/onArafRevenue calls go to this address; a later
+    //      setTreasury only affects trades born afterwards. The owner cannot change an open trade's treasury.
+    mapping(uint256 => address) public tradeTreasury;
 
     // [TR] Struct mapping'leri internal: aynı veri getTrade/getOrder/getReputation/getSettlementProposal/
     //      getTokenConfig ile okunur. Otomatik public getter'lar EIP-170 (24KB) sınırını aşan kopya bytecode üretir.
@@ -525,6 +532,12 @@ contract ArafEscrow is IArafEscrowErrors, ReentrancyGuard, Ownable, Pausable {
         // [EN] Policy values stay transparent via events instead of runtime getters (EIP-170 budget); initial values are emitted too.
         emit ReputationPolicyUpdated(90 days, 8, 60, 10, 60, 90, 20, 30 days, 100);
         emit ReputationTierThresholdsUpdated(rs.tierMinSuccessfulTrades, rs.tierMaxRiskPoints);
+
+        // [TR] Açılış şartı: escrow durdurulmuş doğar. İlk hazine (EOA olabilir) burada denetlenmez; unpause
+        //      yalnız hazine bu escrow'a bağlı vault iken mümkündür, yani hiçbir işlem denetlenmemiş hazineye sabitlenemez.
+        // [EN] Launch gate: the escrow is born paused. The initial treasury (may be an EOA) is not checked here;
+        //      unpause requires the treasury to be a vault wired to this escrow, so no trade can pin an unchecked treasury.
+        _pause();
     }
 
     // ═══════════════════════════════════════════════════
@@ -561,7 +574,8 @@ contract ArafEscrow is IArafEscrowErrors, ReentrancyGuard, Ownable, Pausable {
         uint256 _minFillAmount,
         uint8   _tier,
         bytes32 _orderRef,
-        PaymentRiskLevel _paymentRiskLevel
+        PaymentRiskLevel _paymentRiskLevel,
+        uint16  _maxFeeBps
     ) external nonReentrant whenNotPaused returns (uint256 orderId) {
         if (!_isTokenAllowedForSellOrder(_token)) revert TokenDirectionNotAllowed();
         // [TR] Sell order sahibi child trade'lerde maker olur: yalnız aktif ban kontrol edilir.
@@ -569,7 +583,7 @@ contract ArafEscrow is IArafEscrowErrors, ReentrancyGuard, Ownable, Pausable {
         _enforceNotBanned(msg.sender, true);
 
         uint256 makerBondTotal = (_totalAmount * _getMakerBondBps(msg.sender, _tier)) / BPS_DENOMINATOR;
-        orderId = _createOrder(OrderSide.SELL_CRYPTO, _token, _totalAmount, _minFillAmount, _tier, _orderRef, _paymentRiskLevel, makerBondTotal, 0);
+        orderId = _createOrder(OrderSide.SELL_CRYPTO, _token, _totalAmount, _minFillAmount, _tier, _orderRef, _paymentRiskLevel, makerBondTotal, 0, _maxFeeBps);
 
         _safeTransferExactIn(IERC20(_token), msg.sender, _totalAmount + makerBondTotal);
     }
@@ -631,7 +645,8 @@ contract ArafEscrow is IArafEscrowErrors, ReentrancyGuard, Ownable, Pausable {
         uint256 _minFillAmount,
         uint8   _tier,
         bytes32 _orderRef,
-        PaymentRiskLevel _paymentRiskLevel
+        PaymentRiskLevel _paymentRiskLevel,
+        uint16  _maxFeeBps
     ) external nonReentrant whenNotPaused returns (uint256 orderId) {
         if (!_isTokenAllowedForBuyOrder(_token)) revert TokenDirectionNotAllowed();
         // [TR] Buy order sahibi child trade'de taker olacağı için create'te ban, kayıt, DUST ve
@@ -645,7 +660,7 @@ contract ArafEscrow is IArafEscrowErrors, ReentrancyGuard, Ownable, Pausable {
         _enforceTakerDustAndCooldown(msg.sender, _tier);
 
         uint256 takerBondTotal = (_totalAmount * _getTakerBondBps(msg.sender, _tier)) / BPS_DENOMINATOR;
-        orderId = _createOrder(OrderSide.BUY_CRYPTO, _token, _totalAmount, _minFillAmount, _tier, _orderRef, _paymentRiskLevel, 0, takerBondTotal);
+        orderId = _createOrder(OrderSide.BUY_CRYPTO, _token, _totalAmount, _minFillAmount, _tier, _orderRef, _paymentRiskLevel, 0, takerBondTotal, _maxFeeBps);
 
         _safeTransferExactIn(IERC20(_token), msg.sender, takerBondTotal);
     }
@@ -708,7 +723,8 @@ contract ArafEscrow is IArafEscrowErrors, ReentrancyGuard, Ownable, Pausable {
         bytes32 _orderRef,
         PaymentRiskLevel _paymentRiskLevel,
         uint256 _makerBondReserve,
-        uint256 _takerBondReserve
+        uint256 _takerBondReserve,
+        uint16  _maxFeeBps
     ) internal returns (uint256 orderId) {
         if (_totalAmount == 0) revert ZeroAmount();
         if (_minFillAmount == 0 || _minFillAmount > _totalAmount) revert InvalidMinFill();
@@ -718,6 +734,12 @@ contract ArafEscrow is IArafEscrowErrors, ReentrancyGuard, Ownable, Pausable {
 
         uint256 tierMax = _getTierMaxAmount(_token, _tier);
         if (tierMax > 0 && _totalAmount > tierMax) revert AmountExceedsTierLimit();
+
+        // [TR] Kullanıcının imzaladığı ücret üst sınırı: owner emir zincire girmeden hemen önce
+        //      setFeeConfig ile ücreti yükseltirse snapshot alınmaz, işlem revert eder.
+        // [EN] User-signed fee ceiling: if the owner raises fees via setFeeConfig right before the
+        //      order lands, no snapshot is taken and the tx reverts.
+        if (takerFeeBps > _maxFeeBps || makerFeeBps > _maxFeeBps) revert FeeAboveMax();
 
         orderId = ++orderCounter;
         Order storage o = orders[orderId];
@@ -839,6 +861,7 @@ contract ArafEscrow is IArafEscrowErrors, ReentrancyGuard, Ownable, Pausable {
         t.paymentRiskLevelSnapshot = o.paymentRiskLevel;
         t.state                    = TradeState.LOCKED;
         t.lockedAt                 = uint64(block.timestamp);
+        tradeTreasury[tradeId]     = treasury;
 
         emit OrderFilled(_orderId, tradeId, msg.sender, _fillAmount, o.remainingAmount, o.paymentRiskLevel, _childListingRef);
     }
@@ -1363,7 +1386,7 @@ contract ArafEscrow is IArafEscrowErrors, ReentrancyGuard, Ownable, Pausable {
             t.tokenAddress,
             t.maker,
             t.taker,
-            treasury,
+            tradeTreasury[_tradeId],
             _tradeId,
             _toMaker,
             _toTaker,
@@ -1782,19 +1805,32 @@ contract ArafEscrow is IArafEscrowErrors, ReentrancyGuard, Ownable, Pausable {
      * @dev    [TR] K1-02: yeni hazine bu escrow'a bağlı bir ArafRevenueVault olmalı: `escrow()` getter'ı
      *         address(this) döndürmeli. EOA, kodsuz adres, getter'ı olmayan/revert eden ya da başka escrow'a
      *         bağlı kontrat TreasuryEscrowMismatch ile reddedilir. Low-level staticcall kullanılır ki kodsuz
-     *         adres ve bozuk dönüş de custom error ile reddedilsin. Constructor yolu değişmedi.
+     *         adres ve bozuk dönüş de custom error ile reddedilsin. Constructor ilk hazineyi denetlemez ama escrow paused doğar; unpause aynı kontrolü ister.
      *         [EN] K1-02: the new treasury must be an ArafRevenueVault wired to this escrow (`escrow()` returns
      *         address(this)). EOAs, code-less addresses, contracts without/reverting the getter or wired to another
-     *         escrow revert with TreasuryEscrowMismatch. The constructor path is unchanged.
+     *         escrow revert with TreasuryEscrowMismatch. The constructor does not check the initial treasury but the escrow is born paused; unpause requires the same check.
+     *         [TR] BLG-FL-0001: yalnız bundan sonra doğan işlemleri etkiler; açık işlemler tradeTreasury'deki
+     *         sabit hazineyi kullanır. [EN] BLG-FL-0001: only affects trades born afterwards; open trades keep
+     *         their pinned tradeTreasury.
      */
     function setTreasury(address _treasury) external onlyOwner {
         if (_treasury == address(0)) revert ZeroAddress();
+        _requireWiredTreasury(_treasury);
+        treasury = _treasury;
+        emit TreasuryUpdated(_treasury);
+    }
+
+    /**
+     * @dev    [TR] Hazine bu escrow'a bağlı mı: `escrow()` staticcall'u address(this) döndürmeli; değilse
+     *         TreasuryEscrowMismatch. setTreasury ve unpause ortak kullanır.
+     *         [EN] Treasury wiring check: `escrow()` staticcall must return address(this); otherwise
+     *         TreasuryEscrowMismatch. Shared by setTreasury and unpause.
+     */
+    function _requireWiredTreasury(address _treasury) internal view {
         (bool ok, bytes memory ret) = _treasury.staticcall(abi.encodeWithSignature("escrow()"));
         if (!ok || ret.length < 32 || abi.decode(ret, (bytes32)) != bytes32(uint256(uint160(address(this))))) {
             revert TreasuryEscrowMismatch(_treasury);
         }
-        treasury = _treasury;
-        emit TreasuryUpdated(_treasury);
     }
 
     /**
@@ -1947,8 +1983,14 @@ contract ArafEscrow is IArafEscrowErrors, ReentrancyGuard, Ownable, Pausable {
      *         Bu, yeni create/lock akışlarının tekrar açılmasını sağlar.
      * @notice Removes the paused state.
      *         This re-opens new create/lock flows.
+     * @dev    [TR] Açılış şartı: her unpause'da mevcut hazine bu escrow'a bağlı vault olmalı (setTreasury ile aynı
+     *         kontrol); değilse TreasuryEscrowMismatch. [EN] Launch gate: on every unpause the current treasury must be
+     *         a vault wired to this escrow (same check as setTreasury); otherwise TreasuryEscrowMismatch.
      */
-    function unpause() external onlyOwner { _unpause(); }
+    function unpause() external onlyOwner {
+        _requireWiredTreasury(treasury);
+        _unpause();
+    }
 
     // ═══════════════════════════════════════════════════
     //  İÇ YARDIMCILAR — V3 EXTENSIONS

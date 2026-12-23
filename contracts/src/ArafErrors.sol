@@ -67,6 +67,9 @@ interface IArafEscrowErrors {
     error TokenDirectionNotAllowed();
     error FeeBpsExceedsUint16(uint256 value);
     error FeeBpsExceedsEconomicLimit(uint256 value);
+    // [TR] Güncel taker/maker ücreti kullanıcının create'te verdiği _maxFeeBps'i aşıyor.
+    // [EN] Current taker/maker fee exceeds the user-supplied _maxFeeBps at create.
+    error FeeAboveMax();
     error InvalidTransferAmount();
     error InvalidDecimals();
     error CooldownTooHigh();

@@ -2,6 +2,7 @@ const { expect } = require("chai");
 const { ethers } = require("hardhat");
 const { loadFixture, time } = require("@nomicfoundation/hardhat-network-helpers");
 const { getEscrowFactory } = require("../../contracts/scripts/deploy");
+const { launchEscrow } = require("./helpers/launch");
 
 describe("ArafEscrow V3 reputation authority", () => {
   const USDT_DECIMALS = 6;
@@ -41,6 +42,7 @@ describe("ArafEscrow V3 reputation authority", () => {
     const mockUSDT = await MockERC20.deploy("Mock USDT", "USDT", USDT_DECIMALS);
     const { factory: Escrow } = await getEscrowFactory();
     const escrow = await Escrow.deploy(treasury.address);
+    await launchEscrow(escrow, { owner, finalTreasury: treasury.address });
 
     const token = await mockUSDT.getAddress();
     await escrow.connect(owner).setTokenConfig(token, true, true, true, USDT_DECIMALS, TIER_MAX_AMOUNTS_BASE_UNIT);
@@ -56,7 +58,7 @@ describe("ArafEscrow V3 reputation authority", () => {
   }
 
   async function openLockedTrade({ escrow, maker, taker, token, refLabel }) {
-    const orderTx = await escrow.connect(maker).createSellOrder(token, TRADE_AMOUNT, MIN_FILL, 0, makeRef(`${refLabel}-order`), 1);
+    const orderTx = await escrow.connect(maker).createSellOrder(token, TRADE_AMOUNT, MIN_FILL, 0, makeRef(`${refLabel}-order`), 1, 2000);
     const orderArgs = await firstEventArgs(await orderTx.wait(), escrow.interface, "OrderCreated");
     const fillTx = await escrow.connect(taker).fillSellOrder(orderArgs.orderId, TRADE_AMOUNT, makeRef(`${refLabel}-child`));
     const fillArgs = await firstEventArgs(await fillTx.wait(), escrow.interface, "OrderFilled");
@@ -69,7 +71,7 @@ describe("ArafEscrow V3 reputation authority", () => {
 
     // [TR] Trade-1 manual release path
     // [EN] Trade-1 manual release path
-    const order1 = await escrow.connect(maker).createSellOrder(token, TRADE_AMOUNT, MIN_FILL, 0, makeRef("m1"), 1);
+    const order1 = await escrow.connect(maker).createSellOrder(token, TRADE_AMOUNT, MIN_FILL, 0, makeRef("m1"), 1, 2000);
     const order1Args = await firstEventArgs(await order1.wait(), escrow.interface, "OrderCreated");
     const fill1 = await escrow.connect(taker).fillSellOrder(order1Args.orderId, TRADE_AMOUNT, makeRef("m1-child"));
     const fill1Args = await firstEventArgs(await fill1.wait(), escrow.interface, "OrderFilled");
@@ -79,7 +81,7 @@ describe("ArafEscrow V3 reputation authority", () => {
 
     // [TR] Trade-2 auto release path
     // [EN] Trade-2 auto release path
-    const order2 = await escrow.connect(maker).createSellOrder(token, TRADE_AMOUNT, MIN_FILL, 0, makeRef("a1"), 1);
+    const order2 = await escrow.connect(maker).createSellOrder(token, TRADE_AMOUNT, MIN_FILL, 0, makeRef("a1"), 1, 2000);
     const order2Args = await firstEventArgs(await order2.wait(), escrow.interface, "OrderCreated");
     const fill2 = await escrow.connect(taker).fillSellOrder(order2Args.orderId, TRADE_AMOUNT, makeRef("a1-child"));
     const fill2Args = await firstEventArgs(await fill2.wait(), escrow.interface, "OrderFilled");
@@ -112,7 +114,7 @@ describe("ArafEscrow V3 reputation authority", () => {
       .connect(owner)
       .setReputationTierThresholds([0, 1, 1, 1, 1], [100, 100, 100, 100, 100]);
 
-    const warmupOrder = await escrow.connect(maker).createSellOrder(token, TRADE_AMOUNT, MIN_FILL, 0, makeRef("event-order-warmup"), 1);
+    const warmupOrder = await escrow.connect(maker).createSellOrder(token, TRADE_AMOUNT, MIN_FILL, 0, makeRef("event-order-warmup"), 1, 2000);
     const warmupOrderArgs = await firstEventArgs(await warmupOrder.wait(), escrow.interface, "OrderCreated");
     const warmupFill = await escrow.connect(taker).fillSellOrder(warmupOrderArgs.orderId, TRADE_AMOUNT, makeRef("event-order-warmup-child"));
     const warmupFillArgs = await firstEventArgs(await warmupFill.wait(), escrow.interface, "OrderFilled");
@@ -120,7 +122,7 @@ describe("ArafEscrow V3 reputation authority", () => {
     await escrow.connect(maker).releaseFunds(warmupFillArgs.tradeId);
     await time.increase(15 * 24 * 3600 + 1);
 
-    const order = await escrow.connect(maker).createSellOrder(token, TRADE_AMOUNT, MIN_FILL, 1, makeRef("event-order"), 1);
+    const order = await escrow.connect(maker).createSellOrder(token, TRADE_AMOUNT, MIN_FILL, 1, makeRef("event-order"), 1, 2000);
     const orderArgs = await firstEventArgs(await order.wait(), escrow.interface, "OrderCreated");
     const fill = await escrow.connect(taker).fillSellOrder(orderArgs.orderId, TRADE_AMOUNT, makeRef("event-order-child"));
     const fillArgs = await firstEventArgs(await fill.wait(), escrow.interface, "OrderFilled");
@@ -151,7 +153,7 @@ describe("ArafEscrow V3 reputation authority", () => {
     const token = await mockUSDT.getAddress();
 
     // mutual cancel
-    const o1 = await escrow.connect(maker).createSellOrder(token, TRADE_AMOUNT, MIN_FILL, 0, makeRef("c1"), 1);
+    const o1 = await escrow.connect(maker).createSellOrder(token, TRADE_AMOUNT, MIN_FILL, 0, makeRef("c1"), 1, 2000);
     const o1Args = await firstEventArgs(await o1.wait(), escrow.interface, "OrderCreated");
     const f1 = await escrow.connect(taker).fillSellOrder(o1Args.orderId, TRADE_AMOUNT, makeRef("c1-child"));
     const f1Args = await firstEventArgs(await f1.wait(), escrow.interface, "OrderFilled");
@@ -161,7 +163,7 @@ describe("ArafEscrow V3 reputation authority", () => {
     await time.increase(4 * 3600 + 1);
 
     // dispute resolution (maker challenge-loss path)
-    const o2 = await escrow.connect(maker).createSellOrder(token, TRADE_AMOUNT, MIN_FILL, 0, makeRef("d1"), 1);
+    const o2 = await escrow.connect(maker).createSellOrder(token, TRADE_AMOUNT, MIN_FILL, 0, makeRef("d1"), 1, 2000);
     const o2Args = await firstEventArgs(await o2.wait(), escrow.interface, "OrderCreated");
     const f2 = await escrow.connect(taker).fillSellOrder(o2Args.orderId, TRADE_AMOUNT, makeRef("d1-child"));
     const f2Args = await firstEventArgs(await f2.wait(), escrow.interface, "OrderFilled");
@@ -174,7 +176,7 @@ describe("ArafEscrow V3 reputation authority", () => {
     await time.increase(4 * 3600 + 1);
 
     // burn path
-    const o3 = await escrow.connect(maker).createSellOrder(token, TRADE_AMOUNT, MIN_FILL, 0, makeRef("b1"), 1);
+    const o3 = await escrow.connect(maker).createSellOrder(token, TRADE_AMOUNT, MIN_FILL, 0, makeRef("b1"), 1, 2000);
     const o3Args = await firstEventArgs(await o3.wait(), escrow.interface, "OrderCreated");
     const f3 = await escrow.connect(taker).fillSellOrder(o3Args.orderId, TRADE_AMOUNT, makeRef("b1-child"));
     const f3Args = await firstEventArgs(await f3.wait(), escrow.interface, "OrderFilled");
@@ -453,7 +455,7 @@ describe("ArafEscrow V3 reputation authority", () => {
 
     await mockUSDT.mint(taker.address, TRADE_AMOUNT);
     await expect(
-      escrow.connect(taker).createSellOrder(token, TRADE_AMOUNT, MIN_FILL, 0, makeRef("banned-maker"), 1)
+      escrow.connect(taker).createSellOrder(token, TRADE_AMOUNT, MIN_FILL, 0, makeRef("banned-maker"), 1, 2000)
     ).to.be.revertedWithCustomError(escrow, "MakerBanActive");
   });
 
@@ -461,7 +463,7 @@ describe("ArafEscrow V3 reputation authority", () => {
     const { escrow, maker, taker, mockUSDT } = await loadFixture(deployFixture);
     const token = await mockUSDT.getAddress();
 
-    const order = await escrow.connect(maker).createSellOrder(token, TRADE_AMOUNT, MIN_FILL, 0, makeRef("double-count"), 1);
+    const order = await escrow.connect(maker).createSellOrder(token, TRADE_AMOUNT, MIN_FILL, 0, makeRef("double-count"), 1, 2000);
     const orderArgs = await firstEventArgs(await order.wait(), escrow.interface, "OrderCreated");
     const fill = await escrow.connect(taker).fillSellOrder(orderArgs.orderId, TRADE_AMOUNT, makeRef("double-count-child"));
     const fillArgs = await firstEventArgs(await fill.wait(), escrow.interface, "OrderFilled");
@@ -481,7 +483,7 @@ describe("ArafEscrow V3 reputation authority", () => {
   it("emits complete V3 ReputationUpdated payload for authority mirrors", async () => {
     const { escrow, maker, taker, mockUSDT } = await loadFixture(deployFixture);
     const token = await mockUSDT.getAddress();
-    const order = await escrow.connect(maker).createSellOrder(token, TRADE_AMOUNT, MIN_FILL, 0, makeRef("event-shape"), 1);
+    const order = await escrow.connect(maker).createSellOrder(token, TRADE_AMOUNT, MIN_FILL, 0, makeRef("event-shape"), 1, 2000);
     const orderArgs = await firstEventArgs(await order.wait(), escrow.interface, "OrderCreated");
     const fill = await escrow.connect(taker).fillSellOrder(orderArgs.orderId, TRADE_AMOUNT, makeRef("event-shape-child"));
     const fillArgs = await firstEventArgs(await fill.wait(), escrow.interface, "OrderFilled");
@@ -558,7 +560,7 @@ describe("ArafEscrow V3 reputation authority", () => {
       [100, 80, 50, 30, 15]
     );
 
-    const order = await escrow.connect(maker).createSellOrder(token, TRADE_AMOUNT, MIN_FILL, 0, makeRef("zero-reward-tier"), 1);
+    const order = await escrow.connect(maker).createSellOrder(token, TRADE_AMOUNT, MIN_FILL, 0, makeRef("zero-reward-tier"), 1, 2000);
     const orderArgs = await firstEventArgs(await order.wait(), escrow.interface, "OrderCreated");
     const fill = await escrow.connect(taker).fillSellOrder(orderArgs.orderId, TRADE_AMOUNT, makeRef("zero-reward-tier-child"));
     const fillArgs = await firstEventArgs(await fill.wait(), escrow.interface, "OrderFilled");

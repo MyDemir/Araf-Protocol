@@ -160,14 +160,15 @@ The contract is the single authoritative V3 state machine surface. The following
 | Read surface | `getOrder`, `getTrade`, `getReputation`, `getTokenConfig`, `getSettlementProposal`, `getRewardableTrade`, `getFeeConfig`, `getCooldownConfig`, `getCurrentAmounts`, `antiSybilCheck`, `getCooldownRemaining`, `getFirstSuccessfulTradeAt`, `cleanPeriod`, `maxAllowedTier`, `walletRegisteredAt`, `treasury`, `tradeCounter`, `orderCounter` | Verification, observability, and runtime read surface |
 
 ### 3.1 Parent-order write surface
-- `createSellOrder(token, totalAmount, minFillAmount, tier, orderRef, paymentRiskLevel)` — the seller locks inventory + the full maker bond reserve upfront. Only an active ban is checked for the owner (`MakerBanActive`).
-- `createBuyOrder(...)` — the buyer locks only its own full taker bond reserve; since the owner becomes taker in child trades, create-time checks are an active ban (`TakerBanActive`), registration (`WalletTooYoung` if `registerWallet` was never called), dust (`InsufficientNativeBalance`) and tier cooldown (`TierCooldownActive`), in this order. **The 2-day wallet-age check is not applied at create**; it is enforced at `fillBuyOrder` time through `_enforceTakerEntry` (§6).
+- `createSellOrder(token, totalAmount, minFillAmount, tier, orderRef, paymentRiskLevel, maxFeeBps)` — the seller locks inventory + the full maker bond reserve upfront. Only an active ban is checked for the owner (`MakerBanActive`).
+- `createBuyOrder(..., maxFeeBps)` — the buyer locks only its own full taker bond reserve; since the owner becomes taker in child trades, create-time checks are an active ban (`TakerBanActive`), registration (`WalletTooYoung` if `registerWallet` was never called), dust (`InsufficientNativeBalance`) and tier cooldown (`TierCooldownActive`), in this order. **The 2-day wallet-age check is not applied at create**; it is enforced at `fillBuyOrder` time through `_enforceTakerEntry` (§6).
+- On both creates the last parameter `maxFeeBps` (uint16) is the user-signed fee ceiling: before snapshotting, `_createOrder` reverts with `FeeAboveMax()` if the current `takerFeeBps` or `makerFeeBps` exceeds it. So if the owner raises fees via `setFeeConfig` right before the order lands, the order is not created. The fill signature is unchanged: child-trade fees are copied only from the order's create-time snapshot.
 - `fillSellOrder(orderId, fillAmount, childListingRef)` / `fillBuyOrder(...)` — exact fill; the child trade is born `LOCKED` in the same tx. The final fill sweeps the whole remaining reserve (no rounding drift).
 - `cancelSellOrder` / `cancelBuyOrder` — order owner only, only `OPEN`/`PARTIALLY_FILLED`; unfilled inventory (sell) and unused bond reserve are refunded.
 - Order validation: `totalAmount > 0`, `0 < minFillAmount ≤ totalAmount`, `tier ≤ 4`, `orderRef ≠ 0`, tier ≤ the owner's effective tier (`TierNotAllowed`), amount ≤ the token's tier cap (`AmountExceedsTierLimit`; Tier 4 is unlimited). A disabled token direction reverts with `TokenDirectionNotAllowed`. Fee-on-transfer inflows revert with `InvalidTransferAmount`.
 - Fill validation: `childListingRef ≠ 0`, no self-trade (`SelfTradeForbidden`), `fillAmount ≤ remaining`, `fillAmount ≥ minFillAmount` (except the final remainder).
 - At fill time both the filler and the order owner must still qualify for the order tier (`TierNotAllowed`, Tier 0 exempt); the maker-role party is re-checked for an active ban (`MakerBanActive`) and the taker-role party passes the entry gate (ban/age/dust/cooldown). An owner penalized after create can no longer have their open order filled.
-- `pause` only stops the `create*` and `fill*` calls of this surface (`whenNotPaused`); order cancellation and every trade path below ignore pause.
+- `pause` only stops the `create*` and `fill*` calls of this surface (`whenNotPaused`); order cancellation and every trade path below ignore pause. The escrow is born paused, so no order can be created or filled until the owner unpauses it with the wired vault as treasury (§3.4).
 
 ### 3.2 Child-trade lifecycle write surface
 - `reportPayment(tradeId, ipfsHash)` — taker only, `LOCKED` only, only before `lockedAt + PAYMENT_WINDOW`; the receipt hash is not stored, its canonical record is the `PaymentReported` event.
@@ -194,18 +195,18 @@ The contract is the single authoritative V3 state machine surface. The following
 - `decayReputation(wallet)` — permissionless clean-slate (see §8.3).
 
 ### 3.4 Governance / mutable admin surface
-- `setTreasury` (zero address rejected with `ZeroAddress`; the new treasury must be a vault wired to this escrow: its `escrow()` getter must return `address(this)`, otherwise EOAs, code-less addresses, contracts without the getter or wired to another escrow revert with `TreasuryEscrowMismatch`. The initial treasury set in the constructor is not subject to this check.)
+- `setTreasury` (zero address rejected with `ZeroAddress`; the new treasury must be a vault wired to this escrow: its `escrow()` getter must return `address(this)`, otherwise EOAs, code-less addresses, contracts without the getter or wired to another escrow revert with `TreasuryEscrowMismatch`. The initial treasury set in the constructor is not subject to this check, but the escrow is born paused and `unpause` runs the same check.)
 - `setFeeConfig` (≤ 2000 bps per side)
 - `setCooldownConfig` (≤ 30 days per tier)
 - `setTokenConfig` (zero token rejected with `ZeroAddress`; decimals 1–18 and equal to the token's `decimals()`, otherwise `InvalidDecimals`; all four tier caps > 0, otherwise `ZeroAmount`). Emits `TokenConfigUpdated(token, supported, allowSellOrders, allowBuyOrders)` together with `TokenLimitsUpdated(token, decimals, tierMaxAmountsBaseUnit[4])`. The constructor also rejects a zero treasury with `ZeroAddress`.
 - `setReputationPolicy`, `setReputationTierThresholds` (bounds in §8.4)
-- `pause` / `unpause`
+- `pause` / `unpause` (the escrow is born paused: the constructor calls `_pause()`. `unpause` only succeeds while the current treasury is a vault wired to this escrow, the same check as `setTreasury`, otherwise `TreasuryEscrowMismatch(treasury)`; this holds on every unpause, not only the first. `pause` is unchanged.)
 
 Owner powers per contract (none has a timelock; detailed runbook: [GOVERNANCE_READINESS.md](./GOVERNANCE_READINESS.md)):
 
 | Contract | Owner functions | Code bound |
 |---|---|---|
-| `ArafEscrow` | `setTreasury`, `setFeeConfig`, `setCooldownConfig`, `setTokenConfig`, `setReputationPolicy`, `setReputationTierThresholds`, `pause`/`unpause` | Treasury must be a vault wired to this escrow (`TreasuryEscrowMismatch`); fee ≤ 2000 bps; cooldown ≤ 30 days; decimals must match the token; policy bounds §8.4; pause only stops create/fill |
+| `ArafEscrow` | `setTreasury`, `setFeeConfig`, `setCooldownConfig`, `setTokenConfig`, `setReputationPolicy`, `setReputationTierThresholds`, `pause`/`unpause` | Treasury must be a vault wired to this escrow (`TreasuryEscrowMismatch`); fee ≤ 2000 bps; cooldown ≤ 30 days; decimals must match the token; policy bounds §8.4; pause only stops create/fill; born paused, `unpause` only with the wired vault as treasury |
 | `ArafRevenueVault` | `setRewardBps`, `setFinalTreasury`, `setRewards` (one-shot), `setSupportedToken`, `setProductPool`, `withdrawTreasuryShare`, `withdrawTreasuryShareToFinal`, `pause`/`unpause` | `rewardBps` 4000–7000; withdrawals only from the treasury reserve; pause only stops sponsor funding |
 | `ArafRewards` | `allocateEpochRewards`, `pause`/`unpause` | Source is the vault only; recording, finalize, claim and sweep are not pausable and no recipient can be chosen |
 

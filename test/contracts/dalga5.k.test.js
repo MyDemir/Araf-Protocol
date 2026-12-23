@@ -23,6 +23,7 @@ async function base() {
     await escrow.getAddress(), finalTreasury.address, owner.address
   );
   await escrow.setTreasury(await vault.getAddress());
+  await escrow.unpause(); // [TR] açılış şartı: hazine bağlı vault [EN] launch gate: treasury is the wired vault
   await escrow.setTokenConfig(await token.getAddress(), true, true, true, 6, [U(1500), U(15000), U(75000), U(300000)]);
   await escrow.setCooldownConfig(0, 0);
   for (const w of [maker, taker, helper, other, helper2]) {
@@ -54,7 +55,7 @@ async function eventArg(tx, contract, name, key) {
 
 async function sellTrade(c, amount, tier = 0, maker = c.maker, taker = c.taker) {
   const oid = await eventArg(
-    await c.escrow.connect(maker).createSellOrder(await c.token.getAddress(), amount, amount, tier, R(), 0),
+    await c.escrow.connect(maker).createSellOrder(await c.token.getAddress(), amount, amount, tier, R(), 0, 2000),
     c.escrow, "OrderCreated", "orderId"
   );
   return eventArg(await c.escrow.connect(taker).fillSellOrder(oid, amount, R()), c.escrow, "OrderFilled", "tradeId");
@@ -306,6 +307,8 @@ describe("Dalga 5 K paketi / Wave 5 contract package", function () {
 // [EN] K1-06 CEI on the other revenue-producing terminal paths. expirePaymentWindow makes no treasury call after
 //      K1-03 (no hook), so it is not applicable here.
 describe("Dalga 5 K1-06 CEI: every revenue-producing terminal path", function () {
+  // [TR] BLG-FL-0001: hazine işlem doğarken sabitlenir; probe işlem açılmadan önce bağlanır.
+  // [EN] BLG-FL-0001: the treasury is pinned at trade birth, so the probe is wired before the trade opens.
   async function withProbe(c, wallet) {
     const probe = await (await ethers.getContractFactory("MockRevenueProbe")).deploy(await c.escrow.getAddress());
     await c.escrow.setTreasury(await probe.getAddress());
@@ -331,42 +334,42 @@ describe("Dalga 5 K1-06 CEI: every revenue-producing terminal path", function ()
 
   it("autoRelease (tier 0, taker fee floor): hook sees AUTO_RELEASE and the taker's first success", async function () {
     const c = await loadFixture(base);
+    const probe = await withProbe(c, c.taker.address);
     const tid = await sellTrade(c, U(100));
     await c.escrow.connect(c.taker).reportPayment(tid, "Qm");
     await time.increase(48 * H);
     await c.escrow.connect(c.taker).pingMaker(tid);
     await time.increase(24 * H);
     expect(await c.escrow.getFirstSuccessfulTradeAt(c.taker.address)).to.equal(0n);
-    const probe = await withProbe(c, c.taker.address);
     await expectCei(c, probe, c.escrow.connect(c.taker).autoRelease(tid), Outcome.AUTO_RELEASE, true);
   });
 
   it("acceptSettlement: hook sees PARTIAL_SETTLEMENT and the maker's first success", async function () {
     const c = await loadFixture(base);
+    const probe = await withProbe(c, c.maker.address);
     const tid = await sellTrade(c, U(100));
     await toChallenged(c, tid);
     await c.escrow.connect(c.maker).proposeSettlement(tid, 5000, (await time.latest()) + 3600);
     const pid = (await c.escrow.getSettlementProposal(tid)).id;
-    const probe = await withProbe(c, c.maker.address);
     await expectCei(c, probe, c.escrow.connect(c.taker).acceptSettlement(tid, pid), Outcome.PARTIAL_SETTLEMENT, true);
   });
 
   it("mutual cancel (PAID, bonded tier so fees > 0): hook sees MUTUAL_CANCEL", async function () {
     const c = await loadFixture(base);
     await liftAll(c);
+    const probe = await withProbe(c);
     const tid = await sellTrade(c, U(1000), 1);
     await c.escrow.connect(c.taker).reportPayment(tid, "Qm");
     await c.escrow.connect(c.maker).proposeOrApproveCancel(tid);
-    const probe = await withProbe(c);
     await expectCei(c, probe, c.escrow.connect(c.taker).proposeOrApproveCancel(tid), 3n, false);
   });
 
   it("burnExpired: hook sees BURNED", async function () {
     const c = await loadFixture(base);
+    const probe = await withProbe(c);
     const tid = await sellTrade(c, U(100));
     await toChallenged(c, tid);
     await time.increase(240 * H);
-    const probe = await withProbe(c);
     await expectCei(c, probe, c.escrow.connect(c.other).burnExpired(tid), 6n, false);
   });
 });

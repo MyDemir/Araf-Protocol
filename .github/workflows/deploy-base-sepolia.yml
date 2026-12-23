@@ -599,8 +599,10 @@ jobs:
             fi
             if [ "${REWARDS_SOURCE:-}" = "manifest" ]; then
               echo ""
-              echo "Manual (escrow owner / multisig, NOT done by this workflow): run REWARDS_OP=verify, then switch the escrow treasury to the vault with REWARDS_OP=switch-treasury (docs/EN/DEPLOYMENT_GUIDE.md)."
+              echo "Manual (escrow owner / multisig, NOT done by this workflow), in this order: 1) REWARDS_OP=verify, 2) REWARDS_OP=switch-treasury, 3) confirm escrow.treasury() == vault, 4) escrow.unpause() from the multisig (docs/EN/DEPLOYMENT_GUIDE.md). The escrow is deployed PAUSED, so even if the frontend is already live no fill can happen until step 4."
             fi
+            echo ""
+            echo "**Escrow PAUSED doğar; unpause için önce hazineyi vault'a bağlayın** (escrow.unpause() reverts with TreasuryEscrowMismatch until escrow.treasury() is the vault wired to this escrow)."
             echo ""
             echo "Next (GITHUB_TOKEN cannot write repo variables; run locally, see docs/EN/DEPLOY_BASE_SEPOLIA.md):"
             echo '```'

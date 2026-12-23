@@ -14,6 +14,7 @@
  *   - Public chain'de mock token kurulumunu yasaklama
  *   - Token desteğini zincir üstünde doğrulama
  *   - Ownership devrini ancak kurulum doğrulanınca yapma
+ *   - Escrow kontrat gereği PAUSED doğar; betik paused()==true doğrular (unpause yalnız hazine bağlı vault iken)
  *   - Deployment manifest'i üretme
  *
  * Kullanım örnekleri:
@@ -342,6 +343,23 @@ async function maybeVerifyAfterDeploy({ manifest, deployTx, libraryDeployTxs, is
   }
 }
 
+// [TR] Açılış şartı (kontrat): ArafEscrow constructor'da PAUSED doğar; unpause() yalnız escrow.treasury() bu
+//      escrow'a bağlı vault iken geçer (aksi halde TreasuryEscrowMismatch). Geçici TREASURY_ADDRESS'e hiçbir işlem
+//      sabitlenemez. Betik pause çağırmaz (doğuştan paused escrow'da pause() EnforcedPause ile revert eder);
+//      yalnız paused()==true olduğunu geri okur. Local ve public modda aynıdır.
+//      Sıra: verify → switch-treasury → escrow.treasury()==vault → escrow.unpause() (owner).
+// [EN] Launch gate (contract): ArafEscrow is born paused; unpause() only passes while escrow.treasury() is a vault
+//      wired to this escrow (otherwise TreasuryEscrowMismatch). The script never calls pause() (it would revert
+//      with EnforcedPause); it only reads back paused()==true, in local and public mode alike.
+async function assertEscrowBornPaused(escrow, blockNumber = null) {
+  const paused = await retryRead(() => escrow.paused(...blockOverrides(blockNumber)), { label: "paused" });
+  if (paused !== true) {
+    throw new Error("❌ Escrow paused doğmadı: paused() true dönmedi (beklenen: kontrat gereği paused doğar).");
+  }
+  console.log("⏸️ Escrow PAUSED doğdu (kontrat gereği). Unpause yalnız hazine bağlı vault iken mümkün: verify → switch-treasury → escrow.treasury()==vault → escrow.unpause() (owner).");
+  return true;
+}
+
 async function main() {
   const [deployer] = await ethers.getSigners();
   const feeData = await ethers.provider.getFeeData();
@@ -465,6 +483,8 @@ async function main() {
   console.log(`✅ Owner (pre-transfer): ${ownerAfterDeploy}`);
   console.log(`✅ Treasury           : ${treasuryAfterDeploy}`);
 
+  const escrowPaused = await assertEscrowBornPaused(escrow, lastWriteBlock);
+
   if (finalOwnerAddress !== ownerAfterDeploy) {
     console.log(`\n🔒 Ownership devrediliyor -> ${finalOwnerAddress}`);
     const transferTx = await escrow.transferOwnership(finalOwnerAddress);
@@ -525,6 +545,7 @@ async function main() {
       tier0TradeCooldown: cooldownConfig.currentTier0TradeCooldown.toString(),
       tier1TradeCooldown: cooldownConfig.currentTier1TradeCooldown.toString(),
     },
+    escrowPaused,
   };
   writeJson(manifestPath, manifest);
 
@@ -537,8 +558,10 @@ async function main() {
   console.log(`USDC          : ${usdcAddress}`);
   console.log(`Treasury      : ${treasuryAddress}`);
   console.log(`Final Owner   : ${finalOwnerAddress}`);
+  console.log(`Paused        : ${escrowPaused}`);
   console.log(`Manifest      : ${manifestPath}`);
   console.log("--------------------------------------------------");
+  console.log("⚠️ Escrow PAUSED (kontrat gereği). Unpause yalnız hazine bağlı vault iken geçer. Sıra: verify → switch-treasury → escrow.treasury()==vault doğrula → escrow.unpause() (owner/multisig).");
   return { manifest, manifestPath };
 }
 
@@ -563,4 +586,5 @@ module.exports = {
   resolveFinalOwnerAddress,
   getTokenConfigSnapshot,
   setAndVerifyTokenConfig,
+  assertEscrowBornPaused,
 };

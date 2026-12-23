@@ -2,6 +2,7 @@ const { expect } = require("chai");
 const { ethers } = require("hardhat");
 const { time, setBalance, loadFixture } = require("@nomicfoundation/hardhat-network-helpers");
 const { deployEscrowWithLibraries } = require("../../contracts/scripts/deploy");
+const { launchEscrow } = require("./helpers/launch");
 
 // [TR] Alış emri AÇILIRKEN cüzdan yaşı aranmaz; ban/DUST/cooldown açılışta sürer; yaş fillBuyOrder'da aranır.
 // [EN] Wallet age is NOT checked when OPENING a buy order; ban/DUST/cooldown still apply at create;
@@ -23,6 +24,7 @@ async function fixture() {
   const [owner, treasury, maker, taker, helper, other, helper2] = await ethers.getSigners();
   const token = await (await ethers.getContractFactory("MockERC20")).deploy("USDT", "USDT", 6);
   const { escrow } = await deployEscrowWithLibraries(treasury.address);
+  await launchEscrow(escrow, { owner, finalTreasury: treasury.address });
   await escrow.setTokenConfig(await token.getAddress(), true, true, true, 6, [U(1500), U(15000), U(75000), U(300000)]);
   for (const w of [maker, taker, helper, other, helper2]) {
     await token.mint(w.address, U(100000));
@@ -43,7 +45,7 @@ async function fixture() {
 }
 
 async function createBuy(c, w, tier = 0) {
-  return c.escrow.connect(w).createBuyOrder(await c.token.getAddress(), U(100), U(100), tier, R(), 0);
+  return c.escrow.connect(w).createBuyOrder(await c.token.getAddress(), U(100), U(100), tier, R(), 0, 2000);
 }
 
 describe("createBuyOrder wallet-age relaxation", function () {
@@ -72,7 +74,7 @@ describe("createBuyOrder wallet-age relaxation", function () {
     await c.escrow.setCooldownConfig(0, 0);
     for (const t of [c.taker, c.helper, c.other, c.helper2, c.taker]) {
       const oid = await eventArg(
-        await c.escrow.connect(c.maker).createSellOrder(await c.token.getAddress(), U(30), U(30), 0, R(), 0),
+        await c.escrow.connect(c.maker).createSellOrder(await c.token.getAddress(), U(30), U(30), 0, R(), 0, 2000),
         c.escrow, "OrderCreated", "orderId");
       const tid = await eventArg(await c.escrow.connect(t).fillSellOrder(oid, U(30), R()), c.escrow, "OrderFilled", "tradeId");
       await c.escrow.connect(c.maker).proposeOrApproveCancel(tid);
@@ -87,14 +89,14 @@ describe("createBuyOrder wallet-age relaxation", function () {
     // [TR] Gas peşin düşüldüğü için tam DUST_LIMIT bakiye, çağrı anında DUST altına iner.
     // [EN] Gas is prepaid, so a balance of exactly DUST_LIMIT drops below it at call time.
     await setBalance(c.fresh.address, ethers.parseEther("0.001"));
-    await expect(c.escrow.connect(c.fresh).createBuyOrder(await c.token.getAddress(), U(100), U(100), 0, R(), 0, { gasLimit: 500000, maxFeePerGas: 100000, maxPriorityFeePerGas: 0 }))
+    await expect(c.escrow.connect(c.fresh).createBuyOrder(await c.token.getAddress(), U(100), U(100), 0, R(), 0, 2000, { gasLimit: 500000, maxFeePerGas: 100000, maxPriorityFeePerGas: 0 }))
       .to.be.revertedWithCustomError(c.escrow, "InsufficientNativeBalance");
   });
 
   it("(e) tier cooldown is still applied at createBuyOrder", async function () {
     const c = await loadFixture(fixture);
     const oid = await eventArg(
-      await c.escrow.connect(c.maker).createSellOrder(await c.token.getAddress(), U(100), U(100), 0, R(), 0),
+      await c.escrow.connect(c.maker).createSellOrder(await c.token.getAddress(), U(100), U(100), 0, R(), 0, 2000),
       c.escrow, "OrderCreated", "orderId");
     await c.escrow.connect(c.taker).fillSellOrder(oid, U(100), R());
     await expect(createBuy(c, c.taker)).to.be.revertedWithCustomError(c.escrow, "TierCooldownActive");
@@ -103,7 +105,7 @@ describe("createBuyOrder wallet-age relaxation", function () {
   it("(f) fillSellOrder taker entry still enforces wallet age", async function () {
     const c = await loadFixture(fixture);
     const oid = await eventArg(
-      await c.escrow.connect(c.maker).createSellOrder(await c.token.getAddress(), U(100), U(100), 0, R(), 0),
+      await c.escrow.connect(c.maker).createSellOrder(await c.token.getAddress(), U(100), U(100), 0, R(), 0, 2000),
       c.escrow, "OrderCreated", "orderId");
     await expect(c.escrow.connect(c.fresh).fillSellOrder(oid, U(100), R()))
       .to.be.revertedWithCustomError(c.escrow, "WalletTooYoung");

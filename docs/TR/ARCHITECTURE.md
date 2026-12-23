@@ -157,14 +157,15 @@ Kontrat, V3’ün tek authoritative state machine yüzeyidir. Aşağıdaki fonks
 | Read surface | `getOrder`, `getTrade`, `getReputation`, `getTokenConfig`, `getSettlementProposal`, `getRewardableTrade`, `getFeeConfig`, `getCooldownConfig`, `getCurrentAmounts`, `antiSybilCheck`, `getCooldownRemaining`, `getFirstSuccessfulTradeAt`, `cleanPeriod`, `maxAllowedTier`, `walletRegisteredAt`, `treasury`, `tradeCounter`, `orderCounter` | Doğrulama, görünürlük ve runtime read yüzeyi |
 
 ### 3.1 Parent-order write surface
-- `createSellOrder(token, totalAmount, minFillAmount, tier, orderRef, paymentRiskLevel)` — satıcı envanteri + toplam maker bond rezervini peşin kilitler. Order sahibi için yalnız aktif ban kontrol edilir (`MakerBanActive`).
-- `createBuyOrder(...)` — alıcı yalnız kendi toplam taker bond rezervini kilitler; sahibi child trade'de taker olacağı için create anında ban (`TakerBanActive`), kayıt (`registerWallet` yapılmamışsa `WalletTooYoung`), dust (`InsufficientNativeBalance`) ve tier cooldown (`TierCooldownActive`) kontrollerinden geçer (bu sırayla). **2 günlük cüzdan yaşı kontrolü create'te yoktur**; `fillBuyOrder` anında `_enforceTakerEntry` ile uygulanır (§6).
+- `createSellOrder(token, totalAmount, minFillAmount, tier, orderRef, paymentRiskLevel, maxFeeBps)` — satıcı envanteri + toplam maker bond rezervini peşin kilitler. Order sahibi için yalnız aktif ban kontrol edilir (`MakerBanActive`).
+- `createBuyOrder(..., maxFeeBps)` — alıcı yalnız kendi toplam taker bond rezervini kilitler; sahibi child trade'de taker olacağı için create anında ban (`TakerBanActive`), kayıt (`registerWallet` yapılmamışsa `WalletTooYoung`), dust (`InsufficientNativeBalance`) ve tier cooldown (`TierCooldownActive`) kontrollerinden geçer (bu sırayla). **2 günlük cüzdan yaşı kontrolü create'te yoktur**; `fillBuyOrder` anında `_enforceTakerEntry` ile uygulanır (§6).
+- Her iki create'te son parametre `maxFeeBps` (uint16), kullanıcının imzaladığı ücret üst sınırıdır: `_createOrder` snapshot'tan önce güncel `takerFeeBps` ya da `makerFeeBps` bu sınırı aşıyorsa `FeeAboveMax()` ile revert eder. Böylece owner `setFeeConfig` ile ücreti emir zincire girmeden hemen önce yükseltirse emir açılmaz. Fill imzası değişmez: child trade ücretleri yalnız emrin create anındaki snapshot'ından kopyalanır.
 - `fillSellOrder(orderId, fillAmount, childListingRef)` / `fillBuyOrder(...)` — exact fill; child trade aynı tx'te `LOCKED` doğar. Son fill kalan rezervin tamamını süpürür (yuvarlama birikmez).
 - `cancelSellOrder` / `cancelBuyOrder` — yalnız order sahibi, yalnız `OPEN`/`PARTIALLY_FILLED`; doldurulmamış envanter (sell) ve kullanılmamış bond rezervi iade edilir.
 - Order doğrulaması: `totalAmount > 0`, `0 < minFillAmount ≤ totalAmount`, `tier ≤ 4`, `orderRef ≠ 0`, tier ≤ sahibinin efektif tier'ı (`TierNotAllowed`), tutar ≤ token'ın tier tavanı (`AmountExceedsTierLimit`; Tier 4 sınırsız). Token yönü kapalıysa `TokenDirectionNotAllowed`. Fee-on-transfer token girişleri `InvalidTransferAmount` ile reddedilir.
 - Fill doğrulaması: `childListingRef ≠ 0`, self-trade yasak (`SelfTradeForbidden`), `fillAmount ≤ remaining`, `fillAmount ≥ minFillAmount` (son kalan kısım hariç).
 - Fill anında hem filler'ın hem order sahibinin efektif tier'ı order tier'ına yetmeli (`TierNotAllowed`, Tier 0 hariç); maker rolündeki taraf için aktif ban `MakerBanActive` ile, taker rolündeki için giriş kapısı (ban/yaş/dust/cooldown) ile yeniden kontrol edilir. Create sonrası ceza alan sahibin açık order'ı böylece doldurulamaz.
-- `pause` yalnız bu yüzeydeki `create*` ve `fill*` çağrılarını durdurur (`whenNotPaused`); order iptali ve aşağıdaki tüm trade yolları pause'dan etkilenmez.
+- `pause` yalnız bu yüzeydeki `create*` ve `fill*` çağrılarını durdurur (`whenNotPaused`); order iptali ve aşağıdaki tüm trade yolları pause'dan etkilenmez. Escrow paused doğduğu için owner hazine bağlı vault iken unpause edene kadar emir açılamaz ve doldurulamaz (§3.4).
 
 ### 3.2 Child-trade lifecycle write surface
 - `reportPayment(tradeId, ipfsHash)` — yalnız taker, yalnız `LOCKED`, yalnız `lockedAt + PAYMENT_WINDOW` öncesi; dekont hash'i storage'a yazılmaz, kanonik kaydı `PaymentReported` event'idir.
@@ -191,18 +192,18 @@ Kontrat, V3’ün tek authoritative state machine yüzeyidir. Aşağıdaki fonks
 - `decayReputation(wallet)` — permissionless clean-slate (bkz. §8.3).
 
 ### 3.4 Governance / mutable admin surface
-- `setTreasury` (sıfır adres yasak: `ZeroAddress`; yeni hazine bu escrow'a bağlı vault olmalı: `escrow()` getter'ı `address(this)` döndürmeli, aksi hâlde EOA, kodsuz adres, getter'ı olmayan ya da başka escrow'a bağlı kontrat `TreasuryEscrowMismatch` ile reddedilir. Constructor'daki ilk hazine bu kontrole tabi değildir.)
+- `setTreasury` (sıfır adres yasak: `ZeroAddress`; yeni hazine bu escrow'a bağlı vault olmalı: `escrow()` getter'ı `address(this)` döndürmeli, aksi hâlde EOA, kodsuz adres, getter'ı olmayan ya da başka escrow'a bağlı kontrat `TreasuryEscrowMismatch` ile reddedilir. Constructor'daki ilk hazine bu kontrole tabi değildir, ama escrow paused doğar ve `unpause` aynı kontrolü yapar.)
 - `setFeeConfig` (taraf başına ≤ 2000 bps)
 - `setCooldownConfig` (her tier için ≤ 30 gün)
 - `setTokenConfig` (token sıfır adres olamaz: `ZeroAddress`; decimals 1–18 ve token'ın `decimals()` değerine eşit, aksi `InvalidDecimals`; dört tier tavanı > 0, aksi `ZeroAmount`). `TokenConfigUpdated(token, supported, allowSellOrders, allowBuyOrders)` ile birlikte `TokenLimitsUpdated(token, decimals, tierMaxAmountsBaseUnit[4])` yayar. Constructor da sıfır hazineyi `ZeroAddress` ile reddeder.
 - `setReputationPolicy`, `setReputationTierThresholds` (sınırlar §8.4)
-- `pause` / `unpause`
+- `pause` / `unpause` (escrow paused doğar: constructor `_pause()` çağırır. `unpause` yalnız mevcut hazine bu escrow'a bağlı vault iken geçer, `setTreasury` ile aynı kontrol, değilse `TreasuryEscrowMismatch(treasury)`; yalnız ilk açılışta değil her unpause'da. `pause` değişmedi.)
 
 Kontrata göre owner yetkileri (hiçbirinde zaman kilidi yoktur; ayrıntılı runbook: [GOVERNANCE_READINESS.md](./GOVERNANCE_READINESS.md)):
 
 | Kontrat | Owner fonksiyonları | Kod sınırı |
 |---|---|---|
-| `ArafEscrow` | `setTreasury`, `setFeeConfig`, `setCooldownConfig`, `setTokenConfig`, `setReputationPolicy`, `setReputationTierThresholds`, `pause`/`unpause` | Hazine yalnız bu escrow'a bağlı vault (`TreasuryEscrowMismatch`); fee ≤ 2000 bps; cooldown ≤ 30 gün; decimals token'la eşleşmeli; politika sınırları §8.4; pause yalnız create/fill |
+| `ArafEscrow` | `setTreasury`, `setFeeConfig`, `setCooldownConfig`, `setTokenConfig`, `setReputationPolicy`, `setReputationTierThresholds`, `pause`/`unpause` | Hazine yalnız bu escrow'a bağlı vault (`TreasuryEscrowMismatch`); fee ≤ 2000 bps; cooldown ≤ 30 gün; decimals token'la eşleşmeli; politika sınırları §8.4; pause yalnız create/fill; paused doğar, `unpause` yalnız hazine bağlı vault iken |
 | `ArafRevenueVault` | `setRewardBps`, `setFinalTreasury`, `setRewards` (tek seferlik), `setSupportedToken`, `setProductPool`, `withdrawTreasuryShare`, `withdrawTreasuryShareToFinal`, `pause`/`unpause` | `rewardBps` 4000–7000; çekim yalnız treasury rezervinden; pause yalnız sponsor fonlamasını durdurur |
 | `ArafRewards` | `allocateEpochRewards`, `pause`/`unpause` | Kaynak yalnız vault; kayıt, finalize, claim ve sweep pause edilemez ve alıcı seçilemez |
 

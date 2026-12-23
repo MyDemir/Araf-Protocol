@@ -278,6 +278,7 @@ The `deploy-base-sepolia`, `deploy-runtime-base-sepolia`, `escrow-registry-adopt
 ### Testnet Checklist
 
 - [ ] `https://sepolia.basescan.org/address/<ESCROW_ADDRESS>` — contract and libraries verified ✅
+- [ ] Escrow born paused (contract; `unpause()` only with the wired vault as treasury); verify → switch-treasury → `escrow.treasury() == vault` → `escrow.unpause()` (multisig) done in that order ([section 7](#7-contract-deploy-order))
 - [ ] `https://araf-protocol-backend.fly.dev/health` → liveness only (`{"status":"ok", ...}`)
 - [ ] `https://araf-protocol-backend.fly.dev/ready` → readiness gate (`200` ready / `503` not ready); the body shows `escrowRegistry.mode` = `enforce` and `escrowRegistry.ok` = `true`
 - [ ] `https://araf-protocol.vercel.app` — site opens
@@ -364,6 +365,8 @@ NODE_ENV=production npx hardhat run scripts/deploy.js --network base
 # Verify the libraries and the linked escrow (see the migration / free-plan notes in Appendix Step 2)
 npm --prefix contracts run verify:base
 ```
+
+> ⚠️ The escrow is **born paused** (the constructor pauses it). `escrow.unpause()` only succeeds while `escrow.treasury()` is a vault wired to this escrow; otherwise it reverts with `TreasuryEscrowMismatch(treasury)`. Order: verify → switch-treasury → confirm `escrow.treasury() == vault` → `escrow.unpause()` from the multisig. See [section 7](#7-contract-deploy-order) for the reason and the full order.
 
 > Note: In `contracts/hardhat.config.js`, `BASE_RPC_URL` is required for `base` and `BASE_SEPOLIA_RPC_URL` is required for `base-sepolia`; no public RPC default fallback is configured.
 
@@ -606,8 +609,29 @@ Security/notes: the workflow uses only the `MONGODB_URI`, `BASE_SEPOLIA_RPC_URL`
 2. Tokens: public chains read `BASE_*_USDT/USDC_ADDRESS`; local deploys two `MockERC20` (6 decimals) unless `USE_EXTERNAL_TOKEN_ADDRESSES=true`.
 3. `ArafReputationLib` → `ArafSettlementLib` (independent of each other) → `ArafEscrow` linked to both (`constructor(treasury)`).
 4. `setTokenConfig` for USDT and USDC (supported, sell/buy allowed, 6 decimals, default tier limits), each re-read with `getTokenConfig` and compared; mismatch aborts.
-5. `transferOwnership(FINAL_OWNER_ADDRESS)` after the configuration is verified.
-6. Manifest `contracts/deployments/<network>.json` (escrow, `libraries`, `libraryDeployTxHashes`, tokens, fee/cooldown snapshot). Local only: `frontend/.env` is updated.
+5. **`paused()` is read back and must be `true`** (local, public and custom alike). The escrow is born paused by the contract itself (the constructor calls `_pause()`), so the script sends no pause transaction (a `pause()` on a paused escrow would revert with `EnforcedPause`). There is no env switch to start it unpaused.
+6. `transferOwnership(FINAL_OWNER_ADDRESS)` after the configuration is verified.
+7. Manifest `contracts/deployments/<network>.json` (escrow, `libraries`, `libraryDeployTxHashes`, tokens, fee/cooldown snapshot, `escrowPaused`, always `true`). Local only: `frontend/.env` is updated.
+
+**Why the escrow starts paused:** the treasury is pinned per trade when the trade is spawned (`_spawnTrade` → `tradeTreasury`). The escrow is deployed with the temporary `TREASURY_ADDRESS`; the revenue vault is only connected later with `switch-treasury`. Any fill that happens in between keeps the temporary address as its treasury for its whole life: its fee revenue goes there permanently and skips the vault and the rewards share. The contract enforces the gate: the escrow is born paused and `unpause()` runs the same check as `setTreasury` (`treasury.escrow() == address(this)`, else `TreasuryEscrowMismatch(treasury)`), on every unpause, not only the first. So no order/trade can be opened while the treasury is the temporary address. The owner's powers do not grow: `pause()` is unchanged and `unpause()` is still `onlyOwner`.
+
+**Launch order (owner = `FINAL_OWNER_ADDRESS` multisig):**
+1. `deploy.js` → escrow deployed **paused**, ownership handed to the multisig.
+2. `deployRewards.js` → vault + rewards.
+3. `REWARDS_OP=verify` (`npm run verify:rewards`) → all checks `OK`.
+4. `REWARDS_OP=switch-treasury` (`npm run switch:rewards:treasury`, `CONFIRM_TREASURY_SWITCH=true`, `EXPECTED_CURRENT_TREASURY_ADDRESS=<temporary treasury>`). The script does **not** unpause; if the escrow is still paused it prints `WARNING: escrow paused; switch doğrulandıktan sonra unpause edin`.
+5. Confirm `escrow.treasury() == vault` (the switch script reads it back; check it again on BaseScan or with `EXPECT_ESCROW_TREASURY_ADDRESS=<vault> npm run verify:rewards`).
+6. **`escrow.unpause()` from the multisig** (a separate, deliberate owner transaction; there is no script op for it). Before step 4 it reverts with `TreasuryEscrowMismatch(<temporary treasury>)`. Check `paused() == false`.
+
+Deploying the frontend before step 6 is safe: while the escrow is paused, `createSellOrder`/`fillSellOrder`/`createBuyOrder`/`fillBuyOrder` revert (`whenNotPaused`), so no trade can pin the temporary treasury.
+
+**Local (hardhat node) launch:** the escrow is born paused locally too, so the local frontend cannot open orders until the same steps are done. Run from `contracts/` against `npx hardhat node`, with node account #0 as deployer and owner (the rewards ops use the default signer and `setTreasury`/`unpause` are `onlyOwner`):
+1. `TREASURY_ADDRESS=<account #1> FINAL_OWNER_ADDRESS=<account #0> npx hardhat run scripts/deploy.js --network localhost` → escrow (paused), mock USDT/USDC, `deployments/localhost.json`, `frontend/.env`.
+2. `ARAF_ESCROW_ADDRESS=<escrow> BASE_SEPOLIA_USDT_ADDRESS=<mock USDT> BASE_SEPOLIA_USDC_ADDRESS=<mock USDC> npx hardhat run scripts/deployRewards.js --network localhost` → vault + rewards wired to the same escrow and tokens (`deployments/localhost-rewards.json`; `FINAL_TREASURY_ADDRESS` defaults to the deployer).
+3. `REWARDS_OP=switch-treasury CONFIRM_TREASURY_SWITCH=true EXPECTED_CURRENT_TREASURY_ADDRESS=<account #1> npx hardhat run scripts/rewardsOps.js --network localhost` → `escrow.treasury() == vault`, escrow still paused (warning printed).
+4. `npx hardhat console --network localhost`, then `await (await ethers.getContractAt("ArafEscrow", "<escrow>")).unpause()` → `paused() == false`.
+
+The same chain (deploy.js → deployRewards.js → switch-treasury → `unpause()`, with `unpause()` reverting `TreasuryEscrowMismatch` before the switch) runs in local mode in `test/contracts/rewards.deploy.e2e.test.js`.
 
 **Rewards (`contracts/scripts/deployRewards.js`)** — run after the escrow exists (public chains require `ARAF_ESCROW_ADDRESS`; local deploys a linked escrow if it is empty):
 0. Safety lock (no tx sent): stops without `CONFIRM_REDEPLOY_REWARDS=YES` if this network's `<network>-rewards.json` exists, `EXISTING_REVENUE_VAULT_ADDRESS` already has `rewards()` set, `EXISTING_REWARDS_ADDRESS` has code, or `escrow.treasury()` is a vault already wired to rewards.
@@ -617,7 +641,7 @@ Security/notes: the workflow uses only the `MONGODB_URI`, `BASE_SEPOLIA_RPC_URL`
 4. Right after the vault and rewards are deployed a `status: "pending"` manifest is written (addresses survive a failed wiring and the lock sees them; the error output says "deployer still owner"). Vault and rewards ownership is transferred to `FINAL_OWNER_ADDRESS` (if different; Ownable is single-step, a wrong address cannot be undone) and the wiring is verified on chain. Writes `deployments/<network>-rewards.json` with `status: "complete"` (`owner` = constructor arg, `finalOwner` = post-handoff owner) and exports ABIs to `contracts/abi/`. Overwriting changed critical addresses needs `CONFIRM_OVERWRITE_REWARDS_MANIFEST=yes`.
 5. The npm shortcuts target `base-sepolia` (`deploy:rewards:base-sepolia`); for Base Mainnet run `npx hardhat run scripts/deployRewards.js --network base`.
 
-**Rewards operations (`contracts/scripts/rewardsOps.js`)** — `configure:rewards` (idempotent wiring only), `verify:rewards` (read-only go-live checks), `switch:rewards:treasury` (`escrow.setTreasury(vault)`; needs `CONFIRM_TREASURY_SWITCH=true` and `EXPECTED_CURRENT_TREASURY_ADDRESS`; the signer must be the escrow owner). The treasury switch is deliberately separate from deployment and from `configure`.
+**Rewards operations (`contracts/scripts/rewardsOps.js`)** — `configure:rewards` (idempotent wiring only), `verify:rewards` (read-only go-live checks), `switch:rewards:treasury` (`escrow.setTreasury(vault)`; needs `CONFIRM_TREASURY_SWITCH=true` and `EXPECTED_CURRENT_TREASURY_ADDRESS`; the signer must be the escrow owner). The treasury switch is deliberately separate from deployment and from `configure`. It never unpauses the escrow; `escrow.unpause()` is the multisig's separate step after `escrow.treasury() == vault` is confirmed (see the launch order above).
 
 **GitHub Actions:** `deploy-base-sepolia.yml` runs this script right after the escrow when `deploy_rewards=true`; it is off by default, a redeploy needs `confirm_redeploy_rewards=YES`, and `escrow.setTreasury(vault)` is NOT done by the workflow (separate multisig owner op). Comparison of the two deploy workflows: [DEPLOY_BASE_SEPOLIA.md](./DEPLOY_BASE_SEPOLIA.md); secret/variable list: [ENV.md 8](./ENV.md#8-github-secrets-and-variables-base-sepolia).
 
@@ -744,8 +768,11 @@ Take note from the output (and from `contracts/deployments/base-sepolia.json`):
 ✅ ArafEscrow deploy edildi: 0x...
 ✅ USDT token config doğrulandı (supported=true, ...)
 ✅ USDC token config doğrulandı (supported=true, ...)
+⏸️ Escrow PAUSED doğdu (kontrat gereği). ...
 ✅ Ownership devredildi: 0x<final_owner>
 ```
+
+The escrow is born paused and stays paused until the multisig calls `escrow.unpause()`; that call only succeeds after the treasury switch (`escrow.treasury() == vault`), otherwise it reverts with `TreasuryEscrowMismatch` (section 7, launch order).
 
 ### Step 2 — Verify Contracts (BaseScan)
 

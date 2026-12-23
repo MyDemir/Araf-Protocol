@@ -1,5 +1,6 @@
 // [TR] Rewards operasyonları tek dosyada: configure (yalnız wiring), verify (salt okunur hazırlık kontrolü),
-//      switch-treasury (escrow treasury → vault; yalnız CONFIRM_TREASURY_SWITCH=true ile).
+//      switch-treasury (escrow treasury → vault; yalnız CONFIRM_TREASURY_SWITCH=true ile; escrow'u açmaz,
+//      unpause owner'ın ayrı adımıdır).
 //      İşlem REWARDS_OP ile ya da npm script adından seçilir:
 //        npm run configure:rewards | verify:rewards | switch:rewards:treasury
 // [EN] Rewards ops in one file: configure (wiring only), verify (read-only readiness), switch-treasury
@@ -102,6 +103,12 @@ async function switchTreasury(env = process.env) {
   // [EN] Read-back: after setTreasury, escrow.treasury() must equal the vault.
   const after = ethers.getAddress(await escrow.treasury());
   if (after !== ethers.getAddress(vaultAddr)) throw new Error(`treasury read-back mismatch. expected=${vaultAddr} got=${after}`);
+  console.log(`OK   escrow.treasury() == vault (${after})`);
+  // [TR] Escrow bilinçli olarak burada AÇILMAZ: unpause owner'ın (multisig) ayrı adımıdır (DEPLOYMENT_GUIDE).
+  // [EN] The escrow is deliberately NOT unpaused here: unpause is the owner's (multisig) separate step.
+  if (await escrow.paused()) {
+    console.warn('WARNING: escrow paused; switch doğrulandıktan sonra unpause edin (owner/multisig: escrow.unpause()).');
+  }
 }
 
 const OPS = { configure, verify, 'switch-treasury': switchTreasury };

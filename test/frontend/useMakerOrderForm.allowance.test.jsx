@@ -33,6 +33,7 @@ const run = async (extra) => {
     paymentRiskConfig: { TR: { TR_IBAN: { riskLevel: 'MEDIUM', enabled: true } } },
     hasPayoutProfile: true,
     effectiveTier: 1,
+    feeConfig: { takerFeeBps: 15, makerFeeBps: 15 },
     ...extra,
   };
   const H = () => { latest = useMakerOrderForm(deps); return null; };

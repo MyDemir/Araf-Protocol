@@ -194,6 +194,8 @@ Default `false`: rewards is a go-live decision (see `REWARDS_ROLLOUT.md`) and `v
 
 **Manual steps** (NOT done by the workflow): the escrow is owned by `FINAL_OWNER_ADDRESS` (multisig), so only the owner can call `escrow.setTreasury(vault)`. Run `REWARDS_OP=verify`, then `CONFIRM_TREASURY_SWITCH=true EXPECTED_CURRENT_TREASURY_ADDRESS=<treasury> REWARDS_OP=switch-treasury` (see `DEPLOYMENT_GUIDE.md` §7). `setTreasury` only accepts a contract whose `escrow()` getter returns this escrow (otherwise `TreasuryEscrowMismatch`); the owner cannot switch back to an EOA or an arbitrary address, but can still assign a contract of its own that returns this escrow (K8, documented owner power).
 
+The escrow is **born paused** by the contract (the workflow sends no pause tx). `escrow.unpause()` only succeeds while `escrow.treasury()` is a vault wired to this escrow; otherwise it reverts with `TreasuryEscrowMismatch(treasury)`. Opening order: verify → switch-treasury → confirm `escrow.treasury() == vault` → `escrow.unpause()` from the multisig. Until then create/fill revert (`whenNotPaused`).
+
 
 ## Farcaster / Base mini app
 

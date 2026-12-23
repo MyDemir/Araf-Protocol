@@ -6,7 +6,7 @@ ArafRevenueVault, rewards connected, warm wallets, median of repeated runs). Val
 `npm --prefix contracts run gas:baseline` ile ölçüldü (üretim bağlantısı: escrow treasury = RevenueVault,
 rewards bağlı, ısınmış cüzdanlar, tekrarların medyanı). Değerler `gasUsed`'dır.
 
-> Güncel değerler / Current values: "Re-verification (2026-10-22)" bölümü / section (aşağıda / below).
+> Güncel değerler / Current values: "Launch gate (2026-12-23)" bölümündeki tablo / table (en altta / at the bottom).
 
 ## Storage packing (2026-09)
 
@@ -256,3 +256,97 @@ Wave 5 package). All 26 rows match the "After" columns above exactly (latest val
 
 `gas:baseline` `071817b` üzerinde yeniden çalıştırıldı (Dalga 5'ten beri `contracts/src` değişmedi); 26 satırın
 tamamı yukarıdaki son "After" değerleriyle birebir aynı, bytecode boyutları Dalga 5 tablosuyla aynıdır.
+
+## Treasury pinned per trade (2026-12-23) / Hazine işlem açılışında sabitlenir
+
+BLG-FL-0001 (`efb15d0`): every fill now writes the treasury address to a new storage slot (`tradeTreasury[tradeId]`),
+so each fill costs ≈+24k gas. Measured with `npm --prefix contracts run gas:baseline`.
+
+BLG-FL-0001: her fill hazine adresini yeni bir storage slotuna (`tradeTreasury[tradeId]`) yazar; fill başına
+≈+24k gas. Aynı komutla ölçüldü.
+
+| Operation | Before | After | Δ gas | Δ % |
+|---|---:|---:|---:|---:|
+| `fillSellOrder_t0` | 203,809 | 228,100 | +24,291 | +11.9% |
+| `fillSellOrder_t2` | 273,398 | 297,907 | +24,509 | +9.0% |
+| `fillBuyOrder_t2` | 276,635 | 301,166 | +24,531 | +8.9% |
+| `fillSellOrder_t2_partial` | 280,419 | 304,928 | +24,509 | +8.7% |
+
+The other 22 measured operations move by 0 to +177 gas (largest: `autoRelease` 277,513 → 277,690); the tables above
+are not restated for them. / Diğer 22 işlem 0 ile +177 gas arasında oynar (en büyüğü `autoRelease`); onlar için
+yukarıdaki tablolar yeniden yazılmadı.
+
+## User fee ceiling on create (2026-12-23) / Create'te kullanıcı ücret tavanı
+
+`createSellOrder` / `createBuyOrder` take a new last parameter `uint16 _maxFeeBps`; `_createOrder` reverts with
+`FeeAboveMax()` if the current `takerFeeBps` or `makerFeeBps` exceeds it. Both fee slots are now read on every create
+(tier 0 sell previously skipped the `makerFeeBps` read), plus one extra calldata word. Measured with
+`npm --prefix contracts run gas:baseline`.
+
+`createSellOrder` / `createBuyOrder` yeni son parametre `uint16 _maxFeeBps` alır; güncel `takerFeeBps` ya da
+`makerFeeBps` bunu aşarsa `_createOrder` `FeeAboveMax()` ile revert eder. Her create iki ücret slotunu da okur
+(tier 0 satış önceden `makerFeeBps` okumuyordu) ve bir calldata kelimesi eklenir. Aynı komutla ölçüldü.
+
+| Operation | Before | After | Δ gas | Δ % |
+|---|---:|---:|---:|---:|
+| `createSellOrder_t0` | 255,380 | 257,460 | +2,080 | +0.8% |
+| `createSellOrder_t2` | 277,932 | 278,012 | +80 | +0.0% |
+| `createBuyOrder_t2` | 262,923 | 263,850 | +927 | +0.4% |
+
+The other 23 measured operations move by -22 to +22 gas (dispatch order); fill/settlement paths are unchanged.
+/ Diğer 23 işlem -22 ile +22 gas arasında oynar; fill/kapanış yolları değişmez.
+
+| Bytecode (deployed) | Before | After | Δ | EIP-170 headroom |
+|---|---:|---:|---:|---:|
+| `ArafEscrow` | 22,888 | 23,017 | +129 | 1,559 |
+
+## Launch gate: born paused, wired-vault unpause (2026-12-23) / Açılış şartı: paused doğum, bağlı vault ile unpause
+
+The constructor now ends with `_pause()` and `unpause()` runs the same wiring check as `setTreasury`
+(`_requireWiredTreasury`: `treasury.escrow() == address(this)`, else `TreasuryEscrowMismatch`). No trade path changes;
+only the constructor, `unpause()` and `setTreasury()` (shared internal helper) are touched.
+/ Constructor `_pause()` ile biter; `unpause()` `setTreasury` ile aynı bağlantı kontrolünü yapar. İşlem yolları değişmez.
+
+| Bytecode (deployed) | Before | After | Δ | EIP-170 headroom |
+|---|---:|---:|---:|---:|
+| `ArafEscrow` | 23,017 | 23,056 | +39 | 1,520 |
+
+Measured from `contracts/artifacts/src/ArafEscrow.sol/ArafEscrow.json` (`deployedBytecode`) after `hardhat compile`,
+before = commit `733227e`.
+
+Gas re-measured with `npm --prefix contracts run gas:baseline` on the current code (the script now calls
+`escrow.unpause()` after `setTreasury(vault)`). These are the current values for all 26 operations. Against the latest
+values in the two 2026-12-23 sections above, the listed rows match exactly except `fillBuyOrder_t2`
+(301,166 -> 301,188, +22; dispatch order, within the fee-ceiling change's stated range).
+/ Betik artık `setTreasury(vault)` sonrası `escrow.unpause()` çağırıyor; aynı komutla yeniden ölçüldü. Aşağıdakiler
+26 işlemin güncel değerleridir. Yukarıdaki iki 2026-12-23 bölümünde listelenen satırlar birebir aynı; yalnız
+`fillBuyOrder_t2` +22 (dispatch sırası).
+
+| Operation | Current |
+|---|---:|
+| `createSellOrder_t0` | 257,460 |
+| `fillSellOrder_t0` | 228,100 |
+| `reportPayment_t0` | 37,866 |
+| `releaseFunds_t0` | 196,205 |
+| `createSellOrder_t2` | 278,012 |
+| `fillSellOrder_t2` | 297,907 |
+| `reportPayment_t2` | 37,866 |
+| `releaseFunds_t2` | 224,231 |
+| `createBuyOrder_t2` | 263,850 |
+| `fillBuyOrder_t2` | 301,188 |
+| `fillSellOrder_t2_partial` | 304,928 |
+| `pingTakerForChallenge` | 53,937 |
+| `challengeTrade` | 36,453 |
+| `proposeSettlement` | 147,010 |
+| `acceptSettlement` | 279,202 |
+| `pingMaker` | 53,976 |
+| `autoRelease` | 277,690 |
+| `proposeOrApproveCancel_first` | 36,030 |
+| `proposeOrApproveCancel_final` | 219,224 |
+| `expirePaymentWindow` | 183,037 |
+| `burnExpired` | 231,885 |
+| `recordTradeOutcome_single` | 143,043 |
+| `recordTradeOutcomes_batch10` | 574,036 |
+| `recordTradeOutcomes_perTrade` | 57,404 |
+| `finalizeEpochToken` | 54,483 |
+| `claim` | 120,223 |

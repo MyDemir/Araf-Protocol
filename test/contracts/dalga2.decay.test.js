@@ -31,6 +31,7 @@ async function base() {
     await escrow.getAddress(), fin.address, owner.address
   );
   await escrow.setTreasury(await vault.getAddress());
+  await escrow.unpause(); // [TR] açılış şartı: hazine bağlı vault [EN] launch gate: treasury is the wired vault
   await escrow.setTokenConfig(await token.getAddress(), true, true, true, 6, [U(1500), U(15000), U(75000), U(300000)]);
   await escrow.setCooldownConfig(0, 0);
   for (const w of [wallet, h1, h2, h3, h4]) {
@@ -44,7 +45,7 @@ async function base() {
 
 async function sell(c, amount, maker, taker) {
   const oid = await eventArg(
-    await c.escrow.connect(maker).createSellOrder(await c.token.getAddress(), amount, amount, 0, R(), 0),
+    await c.escrow.connect(maker).createSellOrder(await c.token.getAddress(), amount, amount, 0, R(), 0, 2000),
     c.escrow, "OrderCreated", "orderId"
   );
   return eventArg(await c.escrow.connect(taker).fillSellOrder(oid, amount, R()), c.escrow, "OrderFilled", "tradeId");

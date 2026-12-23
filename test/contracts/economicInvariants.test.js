@@ -2,6 +2,7 @@ const { expect } = require("chai");
 const { ethers } = require("hardhat");
 const { loadFixture, time } = require("@nomicfoundation/hardhat-network-helpers");
 const { deployEscrowWithLibraries } = require("../../contracts/scripts/deploy");
+const { launchEscrow } = require("./helpers/launch");
 
 // [TR] Ekonomik değişmezler: parçalı fill envanter/bond korunumu ve mikro işlemlerin reputation'ı şişirememesi.
 // [EN] Economic invariants: partial-fill inventory/bond conservation and micro trades not inflating reputation.
@@ -27,6 +28,7 @@ describe("ArafEscrow economic invariants", function () {
     const MockERC20 = await ethers.getContractFactory("MockERC20");
     const token = await MockERC20.deploy("Mock USDT", "USDT", D);
     const escrow = (await deployEscrowWithLibraries(treasury.address)).escrow;
+    await launchEscrow(escrow, { owner, finalTreasury: treasury.address });
     const tokenAddress = await token.getAddress();
     await escrow.connect(owner).setTokenConfig(tokenAddress, true, true, true, D, TIER_MAX);
     // [TR] Testleri hızlandırmak için bekleme süreleri kapatılır. [EN] Cooldowns off to keep tests fast.
@@ -42,7 +44,7 @@ describe("ArafEscrow economic invariants", function () {
 
   async function cleanTrade({ escrow, tokenAddress, maker, taker, amount, label }) {
     const created = await eventArgs(
-      await escrow.connect(maker).createSellOrder(tokenAddress, amount, amount, 0, ref(`${label}-o`), 1),
+      await escrow.connect(maker).createSellOrder(tokenAddress, amount, amount, 0, ref(`${label}-o`), 1, 2000),
       escrow.interface, "OrderCreated"
     );
     const filled = await eventArgs(
@@ -84,7 +86,7 @@ describe("ArafEscrow economic invariants", function () {
       const escrowAddress = await escrow.getAddress();
       const balanceBefore = await token.balanceOf(escrowAddress);
       const created = await eventArgs(
-        await escrow.connect(maker).createSellOrder(tokenAddress, total, 1, 1, ref(`sell-${n}`), 1),
+        await escrow.connect(maker).createSellOrder(tokenAddress, total, 1, 1, ref(`sell-${n}`), 1, 2000),
         escrow.interface, "OrderCreated"
       );
       const initial = await escrow.getOrder(created.orderId);
@@ -121,7 +123,7 @@ describe("ArafEscrow economic invariants", function () {
       const escrowAddress = await escrow.getAddress();
       const balanceBefore = await token.balanceOf(escrowAddress);
       const created = await eventArgs(
-        await escrow.connect(taker).createBuyOrder(tokenAddress, total, 1, 1, ref(`buy-${n}`), 1),
+        await escrow.connect(taker).createBuyOrder(tokenAddress, total, 1, 1, ref(`buy-${n}`), 1, 2000),
         escrow.interface, "OrderCreated"
       );
       const initial = await escrow.getOrder(created.orderId);

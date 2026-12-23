@@ -31,10 +31,10 @@ import { BUILDER_SUFFIX_PARAMS } from '../app/builderCode';
 
 const ArafEscrowABI = parseAbi([
   'function registerWallet()',
-  'function createSellOrder(address _token, uint256 _totalAmount, uint256 _minFillAmount, uint8 _tier, bytes32 _orderRef, uint8 _paymentRiskLevel) returns (uint256 orderId)',
+  'function createSellOrder(address _token, uint256 _totalAmount, uint256 _minFillAmount, uint8 _tier, bytes32 _orderRef, uint8 _paymentRiskLevel, uint16 _maxFeeBps) returns (uint256 orderId)',
   'function fillSellOrder(uint256 _orderId, uint256 _fillAmount, bytes32 _childListingRef) returns (uint256 tradeId)',
   'function cancelSellOrder(uint256 _orderId)',
-  'function createBuyOrder(address _token, uint256 _totalAmount, uint256 _minFillAmount, uint8 _tier, bytes32 _orderRef, uint8 _paymentRiskLevel) returns (uint256 orderId)',
+  'function createBuyOrder(address _token, uint256 _totalAmount, uint256 _minFillAmount, uint8 _tier, bytes32 _orderRef, uint8 _paymentRiskLevel, uint16 _maxFeeBps) returns (uint256 orderId)',
   'function fillBuyOrder(uint256 _orderId, uint256 _fillAmount, bytes32 _childListingRef) returns (uint256 tradeId)',
   'function cancelBuyOrder(uint256 _orderId)',
   'function reportPayment(uint256 _tradeId, string _ipfsHash)',
@@ -158,6 +158,17 @@ function normalizePaymentRiskLevelInput(rawLevel) {
   if (typeof rawLevel === 'number' && Number.isInteger(rawLevel) && rawLevel >= 0 && rawLevel <= 3) return rawLevel;
   const normalized = String(rawLevel || 'MEDIUM').toUpperCase();
   return PAYMENT_RISK_LEVEL_TO_ENUM[normalized] ?? PAYMENT_RISK_LEVEL_TO_ENUM.MEDIUM;
+}
+
+// [TR] create* _maxFeeBps (uint16): varsayılan yok; eksik/geçersizse imza istenmez (fail-closed).
+// [EN] create* _maxFeeBps (uint16): no default; missing/invalid never reaches the wallet (fail-closed).
+export function normalizeMaxFeeBpsInput(rawMaxFeeBps) {
+  const value = Number(rawMaxFeeBps);
+  if (rawMaxFeeBps === null || rawMaxFeeBps === undefined || rawMaxFeeBps === ''
+    || !Number.isInteger(value) || value < 0 || value > 65535) {
+    throw new Error('Geçersiz ücret üst sınırı (_maxFeeBps). / Invalid fee ceiling (_maxFeeBps).');
+  }
+  return value;
 }
 
 export function normalizeTradeIdOrThrow(tradeId) {
@@ -505,8 +516,8 @@ export function useArafContract({ expectedChainId = null } = {}) {
     writeContract("registerWallet"), [writeContract]);
 
   const createSellOrder = useCallback(
-    (token, totalAmount, minFillAmount, tier, orderRef, paymentRiskLevel = "MEDIUM") =>
-      writeContract("createSellOrder", [token, totalAmount, minFillAmount, tier, orderRef, normalizePaymentRiskLevelInput(paymentRiskLevel)]),
+    (token, totalAmount, minFillAmount, tier, orderRef, paymentRiskLevel = "MEDIUM", maxFeeBps) =>
+      writeContract("createSellOrder", [token, totalAmount, minFillAmount, tier, orderRef, normalizePaymentRiskLevelInput(paymentRiskLevel), normalizeMaxFeeBpsInput(maxFeeBps)]),
     [writeContract]
   );
 
@@ -530,8 +541,8 @@ export function useArafContract({ expectedChainId = null } = {}) {
   );
 
   const createBuyOrder = useCallback(
-    (token, totalAmount, minFillAmount, tier, orderRef, paymentRiskLevel = "MEDIUM") =>
-      writeContract("createBuyOrder", [token, totalAmount, minFillAmount, tier, orderRef, normalizePaymentRiskLevelInput(paymentRiskLevel)]),
+    (token, totalAmount, minFillAmount, tier, orderRef, paymentRiskLevel = "MEDIUM", maxFeeBps) =>
+      writeContract("createBuyOrder", [token, totalAmount, minFillAmount, tier, orderRef, normalizePaymentRiskLevelInput(paymentRiskLevel), normalizeMaxFeeBpsInput(maxFeeBps)]),
     [writeContract]
   );
 

@@ -2,6 +2,7 @@ const { expect } = require("chai");
 const { ethers } = require("hardhat");
 const { loadFixture, time } = require("@nomicfoundation/hardhat-network-helpers");
 const { getEscrowFactory } = require("../../contracts/scripts/deploy");
+const { launchEscrow } = require("./helpers/launch");
 
 describe("ArafEscrow rewardable trade view", function () {
   const USDT_DECIMALS = 6;
@@ -51,6 +52,7 @@ describe("ArafEscrow rewardable trade view", function () {
 
     const { factory: Escrow } = await getEscrowFactory();
     const escrow = await Escrow.deploy(treasury.address);
+    await launchEscrow(escrow, { owner, finalTreasury: treasury.address });
 
     const tokenAddress = await token.getAddress();
     await escrow.connect(owner).setTokenConfig(
@@ -79,15 +81,15 @@ describe("ArafEscrow rewardable trade view", function () {
           TRADE_AMOUNT,
           MIN_FILL,
           tier,
-          makeRef(`${label}-order`), 1
+          makeRef(`${label}-order`), 1, 2000
         )
-      : await escrow.connect(maker)["createSellOrder(address,uint256,uint256,uint8,bytes32,uint8)"](
+      : await escrow.connect(maker)["createSellOrder(address,uint256,uint256,uint8,bytes32,uint8,uint16)"](
           await token.getAddress(),
           TRADE_AMOUNT,
           MIN_FILL,
           tier,
           makeRef(`${label}-order`),
-          paymentRisk
+          paymentRisk, 2000
         );
 
     const created = await firstEventArgs(await createTx.wait(), escrow.interface, "OrderCreated");
@@ -323,7 +325,7 @@ describe("ArafEscrow rewardable trade view", function () {
     // [TR] Tier 0 taker bekleme süresi. [EN] Tier 0 taker cooldown.
     await time.increase(2 * 24 * 3600);
     const created = await firstEventArgs(
-      await (await escrow.connect(maker).createSellOrder(daiAddress, amount, ethers.parseUnits("50", 18), 0, makeRef("norm-18-order"), 1)).wait(),
+      await (await escrow.connect(maker).createSellOrder(daiAddress, amount, ethers.parseUnits("50", 18), 0, makeRef("norm-18-order"), 1, 2000)).wait(),
       escrow.interface,
       "OrderCreated"
     );

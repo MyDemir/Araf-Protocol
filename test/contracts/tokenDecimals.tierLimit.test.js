@@ -2,6 +2,7 @@ const { expect } = require("chai");
 const { ethers } = require("hardhat");
 const { loadFixture, time } = require("@nomicfoundation/hardhat-network-helpers");
 const { getEscrowFactory } = require("../../contracts/scripts/deploy");
+const { launchEscrow } = require("./helpers/launch");
 
 describe("ArafEscrow token decimals and token-specific tier limits", function () {
   const DECIMALS_6 = 6;
@@ -30,6 +31,7 @@ describe("ArafEscrow token decimals and token-specific tier limits", function ()
     const [owner, treasury, maker, taker] = await ethers.getSigners();
     const { factory: Escrow } = await getEscrowFactory();
     const escrow = await Escrow.deploy(treasury.address);
+    await launchEscrow(escrow, { owner, finalTreasury: treasury.address });
 
     const MockERC20 = await ethers.getContractFactory("MockERC20");
     const token6 = await MockERC20.deploy("Token6", "TK6", DECIMALS_6);
@@ -98,7 +100,7 @@ describe("ArafEscrow token decimals and token-specific tier limits", function ()
         TIER_LIMITS_6[0],
         TIER_LIMITS_6[0],
         0,
-        makeRef("tier6-ok"), 1
+        makeRef("tier6-ok"), 1, 2000
       )
     ).to.not.be.reverted;
   });
@@ -112,7 +114,7 @@ describe("ArafEscrow token decimals and token-specific tier limits", function ()
         TIER_LIMITS_18[0],
         TIER_LIMITS_18[0],
         0,
-        makeRef("tier18-ok"), 1
+        makeRef("tier18-ok"), 1, 2000
       )
     ).to.not.be.reverted;
   });
@@ -126,7 +128,7 @@ describe("ArafEscrow token decimals and token-specific tier limits", function ()
         TIER_LIMITS_18[0] + 1n,
         TIER_LIMITS_18[0],
         0,
-        makeRef("tier18-over"), 1
+        makeRef("tier18-over"), 1, 2000
       )
     ).to.be.revertedWithCustomError(escrow, "AmountExceedsTierLimit");
   });

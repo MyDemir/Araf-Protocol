@@ -2,6 +2,7 @@ const { expect } = require("chai");
 const { ethers } = require("hardhat");
 const { loadFixture, time } = require("@nomicfoundation/hardhat-network-helpers");
 const { getEscrowFactory } = require("../../contracts/scripts/deploy");
+const { launchEscrow } = require("./helpers/launch");
 
 describe("ArafEscrow protocol revenue classification", function () {
   const USDT_DECIMALS = 6;
@@ -54,12 +55,16 @@ describe("ArafEscrow protocol revenue classification", function () {
   }
 
   async function deployFixture() {
-    const [owner, treasury, maker, taker] = await ethers.getSigners();
+    const [owner, finalTreasury, maker, taker] = await ethers.getSigners();
     const MockERC20 = await ethers.getContractFactory("MockERC20");
     const token = await MockERC20.deploy("Mock USDT", "USDT", USDT_DECIMALS);
 
     const { factory: Escrow } = await getEscrowFactory();
-    const escrow = await Escrow.deploy(treasury.address);
+    const escrow = await Escrow.deploy(finalTreasury.address);
+    // [TR] Açılış şartı: hazine bağlı vault olmalı; hazine adresi ve bakiyesi vault'ta ölçülür (vault geliri tutar).
+    // [EN] Launch gate: treasury must be the wired vault; treasury address and balance are measured at the vault.
+    const vault = await launchEscrow(escrow, { owner, finalTreasury: finalTreasury.address });
+    const treasury = { address: await vault.getAddress() };
 
     const tokenAddress = await token.getAddress();
     await escrow.connect(owner).setTokenConfig(
@@ -85,11 +90,12 @@ describe("ArafEscrow protocol revenue classification", function () {
     const [owner, maker, taker] = await ethers.getSigners();
     const MockERC20 = await ethers.getContractFactory("MockERC20");
     const token = await MockERC20.deploy("Mock USDT", "USDT", USDT_DECIMALS);
-    const Receiver = await ethers.getContractFactory("MockRevenueReceiver");
-    const receiver = await Receiver.deploy();
 
     const { factory: Escrow } = await getEscrowFactory();
-    const escrow = await Escrow.deploy(await receiver.getAddress());
+    const escrow = await Escrow.deploy(owner.address);
+    // [TR] Açılış şartı: kodsuz/escrow()'suz alıcı unpause edemez; hook'u gerçek bağlı vault alır.
+    // [EN] Launch gate: a receiver without escrow() cannot be unpaused; the real wired vault receives the hook.
+    const receiver = await launchEscrow(escrow, { owner });
 
     const tokenAddress = await token.getAddress();
     await escrow.connect(owner).setTokenConfig(
@@ -114,11 +120,16 @@ describe("ArafEscrow protocol revenue classification", function () {
     const [owner, maker, taker] = await ethers.getSigners();
     const MockERC20 = await ethers.getContractFactory("MockERC20");
     const token = await MockERC20.deploy("Mock USDT", "USDT", USDT_DECIMALS);
-    const Reverter = await ethers.getContractFactory("MockRevenueReceiverReverter");
-    const reverter = await Reverter.deploy();
 
     const { factory: Escrow } = await getEscrowFactory();
-    const escrow = await Escrow.deploy(await reverter.getAddress());
+    const escrow = await Escrow.deploy(owner.address);
+    // [TR] Açılış şartı: hazine escrow() ile bağlı olmalı. MockFakeTreasury bağlıdır ve seçilen tradeId için
+    //      onArafRevenue'yu revert eder; hook hatası yolu böyle sınanır.
+    // [EN] Launch gate: treasury must be wired via escrow(). MockFakeTreasury is wired and reverts onArafRevenue
+    //      for the chosen tradeId, exercising the hook-failure path.
+    const reverter = await (await ethers.getContractFactory("MockFakeTreasury")).deploy(await escrow.getAddress());
+    await escrow.connect(owner).setTreasury(await reverter.getAddress());
+    await escrow.connect(owner).unpause();
 
     const tokenAddress = await token.getAddress();
     await escrow.connect(owner).setTokenConfig(
@@ -136,7 +147,7 @@ describe("ArafEscrow protocol revenue classification", function () {
       await escrow.connect(wallet).registerWallet();
     }
     await time.increase(7 * 24 * 3600 + 1);
-    return { escrow, token, maker, taker };
+    return { escrow, token, reverter, maker, taker };
   }
 
   async function openLockedTrade({ escrow, maker, taker, token, label = "open", tier = 0 }) {
@@ -145,7 +156,7 @@ describe("ArafEscrow protocol revenue classification", function () {
       TRADE_AMOUNT,
       MIN_FILL,
       tier,
-      makeRef(`${label}-order`), 1
+      makeRef(`${label}-order`), 1, 2000
     );
     const created = await firstEventArgs(await createTx.wait(), escrow.interface, "OrderCreated");
 
@@ -254,18 +265,22 @@ describe("ArafEscrow protocol revenue classification", function () {
     const tradeId = await openLockedTrade({ escrow, maker, taker, token, label: "hook-called", tier: 0 });
     await escrow.connect(taker).reportPayment(tradeId, "Qm-hook");
 
-    await escrow.connect(maker).releaseFunds(tradeId);
+    const receipt = await (await escrow.connect(maker).releaseFunds(tradeId)).wait();
 
-    expect(await receiver.lastToken()).to.equal(await token.getAddress());
-    expect(await receiver.lastAmount()).to.be.gt(0n);
-    expect(await receiver.lastKind()).to.equal(REVENUE_KIND.MANUAL_RELEASE_FEE);
-    expect(await receiver.lastTradeId()).to.equal(tradeId);
-    expect(await receiver.callCount()).to.equal(1n);
+    // [TR] Hook çağrısı vault'un EscrowRevenueReceived event'iyle doğrulanır (tek çağrı = tek event).
+    // [EN] The hook call is verified via the vault's EscrowRevenueReceived event (one call = one event).
+    const hookEvents = await eventsByName(receipt, receiver.interface, "EscrowRevenueReceived");
+    expect(hookEvents.length).to.equal(1);
+    expect(hookEvents[0].token).to.equal(await token.getAddress());
+    expect(hookEvents[0].amount).to.be.gt(0n);
+    expect(hookEvents[0].kind).to.equal(REVENUE_KIND.MANUAL_RELEASE_FEE);
+    expect(hookEvents[0].tradeId).to.equal(tradeId);
   });
 
   it("test_revenue_hook_failure_reverts", async function () {
-    const { escrow, token, maker, taker } = await loadFixture(deployWithRevertingRevenueTreasuryFixture);
+    const { escrow, token, reverter, maker, taker } = await loadFixture(deployWithRevertingRevenueTreasuryFixture);
     const tradeId = await openLockedTrade({ escrow, maker, taker, token, label: "hook-reverts", tier: 0 });
+    await reverter.setBlockedTradeId(tradeId);
     await escrow.connect(taker).reportPayment(tradeId, "Qm-revert");
 
     await expect(escrow.connect(maker).releaseFunds(tradeId))
