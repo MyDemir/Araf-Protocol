@@ -36,6 +36,7 @@ const { decryptField, decryptPayoutProfile } = require("../services/encryption")
 const { issuePIIToken } = require("../services/siwe");
 const { verifyIdentityNormalization } = require("../services/identityNormalizationGuard");
 const { isTradeActiveOnChain } = require("../services/onchainTradeState");
+const { buildPayoutAttestationMessage, buildPayoutPayload } = require("../services/payoutAttestation");
 const logger = require("../utils/logger");
 
 // [TR] PII erişimine yalnız aktif child trade durumlarında izin verilir.
@@ -347,6 +348,27 @@ router.get(
         fields: details,
       };
 
+      // [TR] Satıcı beyanı snapshot'tan döner; imzasız (eski) kayıtta null. Kararı alıcının arayüzü verir:
+      //      imzayı zincirdeki maker adresiyle doğrular.
+      // [EN] Null for unsigned legacy snapshots; the buyer's UI verifies against the on-chain maker.
+      const signed = trade.payout_snapshot.maker.attestation;
+      const attestation = signed?.signature_enc && signed?.chain_id
+        ? {
+          message: buildPayoutAttestationMessage({
+            wallet: trade.maker_address,
+            chainId: signed.chain_id,
+            payload: buildPayoutPayload({
+              rail: payoutProfile.rail,
+              country: payoutProfile.country,
+              details,
+              contactChannel: payoutProfile.contact.channel,
+              contactValue,
+            }),
+          }),
+          signature: await decryptField(signed.signature_enc, trade.maker_address),
+        }
+        : null;
+
       logger.info(`[PII] Accessed: trade=${tradeId.slice(0, 8)}...`);
 
       // [TR] Ara katman cache'leri hassas yanıtı saklamasın.
@@ -355,6 +377,7 @@ router.get(
 
       return res.json({
         payoutProfile,
+        attestation,
         notice: "Bu bilgiler şifreli kanaldan iletildi. Blockchain'e veya loglara kaydedilmez.",
       });
     } catch (err) {

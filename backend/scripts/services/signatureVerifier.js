@@ -55,7 +55,7 @@ function getSignatureProvider() {
   try {
     return require("./rpcProvider").getSharedProvider();
   } catch (err) {
-    logger.debug(`[Auth] İmza doğrulama için RPC provider yok: ${err.message}`);
+    logger.debug?.(`[Auth] İmza doğrulama için RPC provider yok: ${err.message}`);
     return undefined;
   }
 }

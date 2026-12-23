@@ -42,7 +42,7 @@ describe("/api/auth/me isAdmin", () => {
     const app = buildApp(` ${ADMIN.toUpperCase().replace("0X", "0x")} , 0xbbbb `);
     const res = await me(app, "admin", ADMIN);
     expect(res.status).toBe(200);
-    expect(res.body).toEqual({ wallet: ADMIN, authenticated: true, isAdmin: true, hasPayoutProfile: false, payoutRail: null, payoutRailEnabled: null });
+    expect(res.body).toEqual({ wallet: ADMIN, authenticated: true, isAdmin: true, hasPayoutProfile: false, payoutRail: null, payoutRailEnabled: null, payoutAttested: false });
   });
 
   it("is false for a normal wallet", async () => {
@@ -63,7 +63,7 @@ describe("/api/auth/me hasPayoutProfile", () => {
     mockUserExists = jest.fn().mockResolvedValue({ _id: "x" });
     const res = await me(buildApp(undefined), "good", WALLET);
     expect(res.body.hasPayoutProfile).toBe(true);
-    expect(Object.keys(res.body).sort()).toEqual(["authenticated", "hasPayoutProfile", "isAdmin", "payoutRail", "payoutRailEnabled", "wallet"]);
+    expect(Object.keys(res.body).sort()).toEqual(["authenticated", "hasPayoutProfile", "isAdmin", "payoutAttested", "payoutRail", "payoutRailEnabled", "wallet"]);
   });
 
   it("is false when no saved profile exists", async () => {

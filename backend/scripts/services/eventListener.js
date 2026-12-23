@@ -2429,6 +2429,8 @@ class EventWorker {
       "payout_snapshot.maker.contact_channel": makerProfile?.contact?.channel || null,
       "payout_snapshot.maker.contact_value_enc": makerProfile?.contact?.value_enc || null,
       "payout_snapshot.maker.payout_details_enc": makerProfile?.payout_details_enc || null,
+      "payout_snapshot.maker.attestation.signature_enc": makerProfile?.attestation?.signature_enc || null,
+      "payout_snapshot.maker.attestation.chain_id": makerProfile?.attestation?.chain_id || null,
       "payout_snapshot.maker.fingerprint_hash_at_lock": makerProfile?.fingerprint?.hash || null,
       "payout_snapshot.maker.profile_version_at_lock": makerProfile?.fingerprint?.version ?? 0,
       "payout_snapshot.maker.bank_change_count_7d_at_lock": makerUser?.bankChangeCount7d ?? null,
