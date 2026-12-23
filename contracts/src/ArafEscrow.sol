@@ -733,9 +733,7 @@ contract ArafEscrow is IArafEscrowErrors, ReentrancyGuard, Ownable, Pausable {
         //      setFeeConfig ile ücreti yükseltirse snapshot alınmaz, işlem revert eder.
         // [EN] User-signed fee ceiling: if the owner raises fees via setFeeConfig right before the
         //      order lands, no snapshot is taken and the tx reverts.
-        uint256 takerFee = takerFeeBps;
-        uint256 makerFee = makerFeeBps;
-        if (takerFee > _maxFeeBps || makerFee > _maxFeeBps) revert FeeAboveMax();
+        if (takerFeeBps > _maxFeeBps || makerFeeBps > _maxFeeBps) revert FeeAboveMax();
 
         orderId = ++orderCounter;
         Order storage o = orders[orderId];
@@ -748,10 +746,10 @@ contract ArafEscrow is IArafEscrowErrors, ReentrancyGuard, Ownable, Pausable {
         o.minFillAmount             = _minFillAmount;
         o.remainingMakerBondReserve = _makerBondReserve;
         o.remainingTakerBondReserve = _takerBondReserve;
-        o.takerFeeBpsSnapshot       = uint16(takerFee);
+        o.takerFeeBpsSnapshot       = uint16(takerFeeBps);
         // [TR] Tier 0'da maker fee bilinçli olarak 0'dır; yeni kullanıcılar için sürtünme düşük tutulur.
         // [EN] Tier 0 deliberately uses makerFee = 0 so new users stay friction-light.
-        o.makerFeeBpsSnapshot       = _tier == 0 ? 0 : uint16(makerFee);
+        o.makerFeeBpsSnapshot       = _tier == 0 ? 0 : uint16(makerFeeBps);
         o.tier                      = _tier;
         o.paymentRiskLevel          = _paymentRiskLevel;
         o.state                     = OrderState.OPEN;
