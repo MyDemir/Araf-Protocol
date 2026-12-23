@@ -28,7 +28,9 @@ Vercel'in Git otomatik deploy'u kapalıdır ve `deploy_frontend` girdisinin vars
 5. **Scope Escrow Mirrors**'ı bir kez daha çalıştırın (dry-run, sonra apply); geciktirmeyin.
 6. `/ready` içinde `escrowRegistry.ok: true` olduğunu kontrol edin.
 
-**Yeni kontrat**: eski escrow'u `pause()` edin → `deploy-base-sepolia.yml` `deploy_frontend=true` ile (rotasyon içinde çalışır) → yalnız yarım kalırsa `rotate-escrow.yml`.
+**Yeni kontrat**: eski escrow'u `pause()` edin → `deploy-base-sepolia.yml` `deploy_frontend=true` ile (rotasyon içinde çalışır) → yalnız yarım kalırsa `rotate-escrow.yml` (`mode=rotate` öncesi repo değişkenlerini elle güncelleyin: [6.6b](./DEPLOYMENT_GUIDE.md#66b-escrow-rotasyonu-faz-2b)).
+
+`rotate-escrow.yml` frontend deploy etmez: yarım kalan rotasyonu tamamladıktan ya da restore yaptıktan sonra `deploy-runtime-base-sepolia.yml`'i `deploy_frontend=true` ile çalıştırın.
 
 ### Rotasyon mu, kapsam göçü mü?
 

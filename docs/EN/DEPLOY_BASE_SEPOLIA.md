@@ -30,7 +30,9 @@ Vercel's automatic Git deploy is turned off and the `deploy_frontend` input defa
 5. Run **Scope Escrow Mirrors** once more (dry-run, then apply); do not delay.
 6. Check that `/ready` shows `escrowRegistry.ok: true`.
 
-**New contract**: `pause()` the old escrow → `deploy-base-sepolia.yml` with `deploy_frontend=true` (the rotation runs inside it) → `rotate-escrow.yml` only if it stops midway.
+**New contract**: `pause()` the old escrow → `deploy-base-sepolia.yml` with `deploy_frontend=true` (the rotation runs inside it) → `rotate-escrow.yml` only if it stops midway (update the repository variables by hand before `mode=rotate`: [6.6b](./DEPLOYMENT_GUIDE.md#66b-escrow-rotation-phase-2b)).
+
+`rotate-escrow.yml` does not deploy the frontend: after completing an interrupted rotation or after a restore, run `deploy-runtime-base-sepolia.yml` with `deploy_frontend=true`.
 
 ### Rotation or scope migration?
 
