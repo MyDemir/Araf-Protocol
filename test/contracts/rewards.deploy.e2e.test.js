@@ -9,6 +9,7 @@ const path = require('path');
 
 const deployScript = require('../../contracts/scripts/deploy');
 const rewardsScript = require('../../contracts/scripts/deployRewards');
+const rewardsOps = require('../../contracts/scripts/rewardsOps');
 
 describe('deploy.js + deployRewards.js end-to-end (hardhat)', function () {
   this.timeout(120000);
@@ -22,7 +23,7 @@ describe('deploy.js + deployRewards.js end-to-end (hardhat)', function () {
     for (const k of ['ARAF_ESCROW_ADDRESS', 'FINAL_OWNER_ADDRESS', 'FINAL_TREASURY_ADDRESS', 'CONFIRM_REDEPLOY_REWARDS',
       'CONFIRM_OVERWRITE_REWARDS_MANIFEST', 'EXISTING_REVENUE_VAULT_ADDRESS', 'EXISTING_REWARDS_ADDRESS',
       'BASE_MAINNET_USDT_ADDRESS', 'BASE_MAINNET_USDC_ADDRESS', 'BASE_SEPOLIA_USDT_ADDRESS', 'BASE_SEPOLIA_USDC_ADDRESS',
-      'USE_EXTERNAL_TOKEN_ADDRESSES', 'NODE_ENV']) delete process.env[k];
+      'USE_EXTERNAL_TOKEN_ADDRESSES', 'NODE_ENV', 'START_ESCROW_PAUSED']) delete process.env[k];
     process.env.ARAF_DEPLOYMENTS_DIR = dir;
     process.env.SKIP_FRONTEND_ENV_WRITE = 'true';
     process.env.SKIP_ABI_EXPORT = 'true';
@@ -182,5 +183,36 @@ describe('deploy.js + deployRewards.js end-to-end (hardhat)', function () {
       env: { EXISTING_REWARDS_ADDRESS: signers[5].address },
     });
     expect(reasons).to.deep.equal([]);
+  });
+  it('switch-treasury on a paused escrow moves treasury to vault, keeps escrow paused and warns', async function () {
+    const [deployer, treasury] = signers;
+    process.env.TREASURY_ADDRESS = treasury.address;
+    process.env.FINAL_OWNER_ADDRESS = deployer.address; // setTreasury onlyOwner: rewardsOps varsayılan signer ile çalışır
+    process.env.START_ESCROW_PAUSED = 'true';
+    const { manifest: escrowManifest } = await deployScript.main();
+    const env = rewardsEnv(escrowManifest);
+    const { manifest } = await rewardsScript.main(env);
+    const escrow = await ethers.getContractAt('ArafEscrow', manifest.escrow);
+    expect(await escrow.paused()).to.equal(true);
+
+    const warnings = [];
+    const origWarn = console.warn;
+    console.warn = (...a) => { warnings.push(a.join(' ')); };
+    try {
+      await rewardsOps.switchTreasury({
+        CONFIRM_TREASURY_SWITCH: 'true',
+        ARAF_ESCROW_ADDRESS: manifest.escrow,
+        ARAF_REVENUE_VAULT_ADDRESS: manifest.vault,
+        ARAF_REWARDS_ADDRESS: manifest.rewards,
+        USDT_ADDRESS: manifest.usdt,
+        USDC_ADDRESS: manifest.usdc,
+        EXPECTED_CURRENT_TREASURY_ADDRESS: treasury.address,
+      });
+    } finally {
+      console.warn = origWarn;
+    }
+    expect(await escrow.treasury()).to.equal(manifest.vault);
+    expect(await escrow.paused()).to.equal(true); // otomatik unpause yok
+    expect(warnings.some((w) => /escrow paused; switch doğrulandıktan sonra unpause edin/.test(w))).to.equal(true);
   });
 });

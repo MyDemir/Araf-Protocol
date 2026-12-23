@@ -7,7 +7,10 @@ const {
   resolveFinalOwnerAddress,
   getTokenConfigSnapshot,
   setAndVerifyTokenConfig,
+  shouldStartPaused,
+  main: deployMain,
 } = require("../../contracts/scripts/deploy");
+const os = require("os");
 
 describe("deploy script config guards", function () {
   const OLD_NODE_ENV = process.env.NODE_ENV;
@@ -280,5 +283,83 @@ describe("deploy script config guards", function () {
     expect(source).not.to.contain("syncAbiToFrontend");
     expect(source).not.to.contain("frontend/src/abi");
     expect(source).not.to.contain("artifactPathSync");
+  });
+});
+
+// [TR] Hazine işlem başına sabitlendiği için local olmayan deploy escrow'u pause'da başlatır; pause onlyOwner
+//      olduğundan ownership devrinden önce çalışmalıdır (sonra çalışsa deployer owner olmadığı için revert eder).
+// [EN] Non-local deploys start paused; pause must precede the ownership transfer.
+describe("deploy script launch pause", function () {
+  this.timeout(120000);
+  const prevEnv = { ...process.env };
+  let dir;
+
+  beforeEach(function () {
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), "araf-deploy-pause-"));
+    for (const k of ["FINAL_OWNER_ADDRESS", "START_ESCROW_PAUSED", "USE_EXTERNAL_TOKEN_ADDRESSES", "NODE_ENV", "VERIFY_AFTER_DEPLOY"]) {
+      delete process.env[k];
+    }
+    process.env.ARAF_DEPLOYMENTS_DIR = dir;
+    process.env.SKIP_FRONTEND_ENV_WRITE = "true";
+  });
+
+  afterEach(function () {
+    process.env = { ...prevEnv };
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+
+  it("shouldStartPaused: public/custom always paused; local only with START_ESCROW_PAUSED=true", function () {
+    expect(shouldStartPaused("public")).to.equal(true);
+    expect(shouldStartPaused("custom")).to.equal(true);
+    expect(shouldStartPaused("local")).to.equal(false);
+    process.env.START_ESCROW_PAUSED = "false";
+    expect(shouldStartPaused("public")).to.equal(true);
+    expect(shouldStartPaused("custom")).to.equal(true);
+    process.env.START_ESCROW_PAUSED = "true";
+    expect(shouldStartPaused("local")).to.equal(true);
+  });
+
+  it("local default: escrow starts unpaused and manifest records escrowPaused=false", async function () {
+    const { ethers } = require("hardhat");
+    const [, treasury, multisig] = await ethers.getSigners();
+    process.env.TREASURY_ADDRESS = treasury.address;
+    process.env.FINAL_OWNER_ADDRESS = multisig.address;
+    const { manifest } = await deployMain();
+    const escrow = await ethers.getContractAt("ArafEscrow", manifest.escrowAddress);
+    expect(await escrow.paused()).to.equal(false);
+    expect(await escrow.owner()).to.equal(multisig.address);
+    expect(manifest.escrowPaused).to.equal(false);
+    expect(manifest.pauseTxHash).to.equal(null);
+  });
+
+  it("paused launch: pause runs before ownership transfer; escrow paused and owned by FINAL_OWNER", async function () {
+    const { ethers } = require("hardhat");
+    const [deployer, treasury, multisig] = await ethers.getSigners();
+    process.env.TREASURY_ADDRESS = treasury.address;
+    process.env.FINAL_OWNER_ADDRESS = multisig.address;
+    process.env.START_ESCROW_PAUSED = "true";
+    const { manifest } = await deployMain();
+    const escrow = await ethers.getContractAt("ArafEscrow", manifest.escrowAddress);
+    expect(await escrow.paused()).to.equal(true);
+    expect(await escrow.owner()).to.equal(multisig.address);
+    expect(manifest.escrowPaused).to.equal(true);
+    expect(manifest.pauseTxHash).to.match(/^0x[0-9a-fA-F]{64}$/);
+
+    // Pause tx deployer'dan gelmeli ve ownership devrinden önceki blokta/sırada olmalı.
+    const pauseTx = await ethers.provider.getTransaction(manifest.pauseTxHash);
+    expect(pauseTx.from).to.equal(deployer.address);
+    const pauseRcpt = await ethers.provider.getTransactionReceipt(manifest.pauseTxHash);
+    const transferLogs = await escrow.queryFilter(escrow.filters.OwnershipTransferred(deployer.address, multisig.address));
+    expect(transferLogs).to.have.length(1);
+    const t = transferLogs[0];
+    expect(
+      pauseRcpt.blockNumber < t.blockNumber ||
+      (pauseRcpt.blockNumber === t.blockNumber && pauseRcpt.index < t.transactionIndex)
+    ).to.equal(true);
+
+    // Unpause yalnız yeni owner'ın (multisig) bilinçli adımı.
+    await expect(escrow.connect(deployer).unpause()).to.be.reverted;
+    await (await escrow.connect(multisig).unpause()).wait();
+    expect(await escrow.paused()).to.equal(false);
   });
 });

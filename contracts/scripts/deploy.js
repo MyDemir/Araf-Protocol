@@ -14,6 +14,7 @@
  *   - Public chain'de mock token kurulumunu yasaklama
  *   - Token desteğini zincir üstünde doğrulama
  *   - Ownership devrini ancak kurulum doğrulanınca yapma
+ *   - Local olmayan deploy'da escrow'u PAUSE'DA başlatma (vault bağlanıp unpause edilene kadar fill yok)
  *   - Deployment manifest'i üretme
  *
  * Kullanım örnekleri:
@@ -342,6 +343,32 @@ async function maybeVerifyAfterDeploy({ manifest, deployTx, libraryDeployTxs, is
   }
 }
 
+// [TR] Hazine işlem başına _spawnTrade'de sabitlenir (tradeTreasury). Escrow geçici TREASURY_ADDRESS ile
+//      kurulur, vault sonradan switch-treasury ile bağlanır. Arada doğan işlemlerin geliri kalıcı olarak geçici
+//      adrese gider; bu yüzden local olmayan deploy escrow'u PAUSE'DA başlatır. Unpause, vault bağlanıp
+//      escrow.treasury()==vault doğrulandıktan sonra owner'ın (multisig) ayrı ve bilinçli adımıdır.
+//      Local modda varsayılan açık başlar; START_ESCROW_PAUSED=true ile local'de de pause'da başlatılabilir.
+//      Local olmayan modda env ile kapatılamaz.
+// [EN] Treasury is pinned per trade at spawn. Non-local deploys start the escrow paused so no fill can pin the
+//      temporary treasury before the vault is wired; the owner unpauses after switch-treasury is verified.
+function shouldStartPaused(deployMode) {
+  return deployMode !== "local" || process.env.START_ESCROW_PAUSED === "true";
+}
+
+// [TR] pause() onlyOwner'dır: ownership devrinden ÖNCE, deployer owner iken çağrılmalı.
+// [EN] pause() is onlyOwner: must run before the ownership transfer, while the deployer is still owner.
+async function pauseEscrowForLaunch(escrow) {
+  const tx = await escrow.pause();
+  const receipt = await tx.wait();
+  const blockNumber = receipt && receipt.blockNumber != null ? receipt.blockNumber : null;
+  const paused = await retryRead(() => escrow.paused(...blockOverrides(blockNumber)), { label: "paused" });
+  if (paused !== true) {
+    throw new Error("❌ Escrow pause doğrulanamadı: paused() true dönmedi.");
+  }
+  console.log("⏸️ Escrow PAUSED başlatıldı. Vault bağlanıp escrow.treasury()==vault doğrulandıktan sonra owner (multisig) escrow.unpause() çağırmalı.");
+  return { txHash: receipt ? receipt.hash : null, blockNumber };
+}
+
 async function main() {
   const [deployer] = await ethers.getSigners();
   const feeData = await ethers.provider.getFeeData();
@@ -465,6 +492,15 @@ async function main() {
   console.log(`✅ Owner (pre-transfer): ${ownerAfterDeploy}`);
   console.log(`✅ Treasury           : ${treasuryAfterDeploy}`);
 
+  const startPaused = shouldStartPaused(deployMode);
+  let pauseResult = null;
+  if (startPaused) {
+    console.log("\n⏳ Escrow pause ediliyor (ownership devrinden önce)...");
+    pauseResult = await pauseEscrowForLaunch(escrow);
+  } else {
+    console.log("ℹ️ Local mod: escrow açık (unpaused) başlatıldı.");
+  }
+
   if (finalOwnerAddress !== ownerAfterDeploy) {
     console.log(`\n🔒 Ownership devrediliyor -> ${finalOwnerAddress}`);
     const transferTx = await escrow.transferOwnership(finalOwnerAddress);
@@ -525,6 +561,8 @@ async function main() {
       tier0TradeCooldown: cooldownConfig.currentTier0TradeCooldown.toString(),
       tier1TradeCooldown: cooldownConfig.currentTier1TradeCooldown.toString(),
     },
+    escrowPaused: startPaused,
+    pauseTxHash: pauseResult ? pauseResult.txHash : null,
   };
   writeJson(manifestPath, manifest);
 
@@ -537,8 +575,12 @@ async function main() {
   console.log(`USDC          : ${usdcAddress}`);
   console.log(`Treasury      : ${treasuryAddress}`);
   console.log(`Final Owner   : ${finalOwnerAddress}`);
+  console.log(`Paused        : ${startPaused}`);
   console.log(`Manifest      : ${manifestPath}`);
   console.log("--------------------------------------------------");
+  if (startPaused) {
+    console.log("⚠️ Escrow PAUSED. Sıra: verify → switch-treasury → escrow.treasury()==vault doğrula → escrow.unpause() (multisig).");
+  }
   return { manifest, manifestPath };
 }
 
@@ -563,4 +605,6 @@ module.exports = {
   resolveFinalOwnerAddress,
   getTokenConfigSnapshot,
   setAndVerifyTokenConfig,
+  shouldStartPaused,
+  pauseEscrowForLaunch,
 };
