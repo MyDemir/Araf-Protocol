@@ -334,7 +334,7 @@ export function usePayoutChainAccess() {
   const publicClient = usePublicClient({ chainId: expectedChainId });
   return useMemo(() => ({
     expectedChainId,
-    getChainMaker: async (onchainId) => {
+    getChainTrade: async (onchainId) => {
       requireEscrowConfigured();
       const trade = await publicClient.readContract({
         address: getAddress(ESCROW_ADDRESS),
@@ -343,7 +343,7 @@ export function usePayoutChainAccess() {
         args: [BigInt(onchainId)],
       });
       if (!trade?.maker || BigInt(trade.maker) === 0n) throw new Error('trade not found on chain');
-      return trade.maker;
+      return { maker: trade.maker, taker: trade.taker, tokenAddress: trade.tokenAddress, cryptoAmount: trade.cryptoAmount };
     },
     verifyMessage: (args) => publicClient.verifyMessage(args),
   }), [expectedChainId, publicClient]);

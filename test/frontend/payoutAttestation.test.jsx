@@ -20,6 +20,12 @@ vi.mock('../../frontend/src/hooks/useArafContract', async (orig) => {
   return { ...actual, usePayoutChainAccess: () => chain.access || actual.usePayoutChainAccess() };
 });
 
+const pii = vi.hoisted(() => ({ override: null }));
+vi.mock('../../frontend/src/hooks/usePII', async (orig) => {
+  const actual = await orig();
+  return { usePII: (...hookArgs) => { const real = actual.usePII(...hookArgs); return pii.override || real; } };
+});
+
 import PIIDisplay from '../../frontend/src/components/PIIDisplay';
 import PaymentProfilePanel from '../../frontend/src/app/contexts/profile/PaymentProfilePanel';
 import { SystemStatusBar } from '../../frontend/src/app/shell/SystemStatusBar';
@@ -38,8 +44,14 @@ const signed = async (signer = account, message = messageFor(account.address)) =
   message,
   signature: await signer.signMessage({ message }),
 });
+const taker = privateKeyToAccount(generatePrivateKey());
+const TOKEN = '0x3333333333333333333333333333333333333333';
+const tradeOnChain = (over = {}) => ({ maker: account.address, taker: taker.address, tokenAddress: TOKEN, cryptoAmount: 100n, ...over });
+const onScreen = (over = {}) => ({ cryptoAmountRaw: '100', tokenAddress: TOKEN, counterparty: account.address, ...over });
 const args = (over = {}) => ({
-  chainMaker: account.address,
+  chainTrade: tradeOnChain(),
+  viewer: taker.address,
+  displayedTrade: onScreen(),
   expectedChainId: 8453,
   displayed: structuredClone(fixture.payoutProfile),
   verifyMessage,
@@ -52,7 +64,7 @@ const changed = (path, value) => {
   return profile;
 };
 
-afterEach(() => { cleanup(); chain.access = null; chain.publicClient = null; localStorage.clear(); sessionStorage.clear(); });
+afterEach(() => { cleanup(); chain.access = null; chain.publicClient = null; pii.override = null; localStorage.clear(); sessionStorage.clear(); });
 
 describe('parseAttestationMessage', () => {
   it('parses the sample the backend test builds byte for byte, and its content matches', async () => {
@@ -60,7 +72,9 @@ describe('parseAttestationMessage', () => {
     expect(parsed).toMatchObject({ wallet: fixture.wallet, chainId: 8453 });
     await expect(verifyPayoutAttestation({
       attestation: { message: fixture.message, signature: '0x1' },
-      chainMaker: fixture.wallet,
+      chainTrade: tradeOnChain({ maker: fixture.wallet }),
+      viewer: taker.address,
+      displayedTrade: onScreen({ counterparty: fixture.wallet }),
       expectedChainId: 8453,
       displayed: fixture.payoutProfile,
       verifyMessage: async () => true,
@@ -88,7 +102,14 @@ describe('verifyPayoutAttestation', () => {
   it.each([
     ['unsigned', async () => ({ attestation: null })],
     ['malformed', async () => ({ attestation: { message: 'x', signature: '0x1' } })],
-    ['wallet_mismatch', async () => ({ attestation: await signed(), chainMaker: stranger.address })],
+    ['wallet_mismatch', async () => ({ attestation: await signed(), chainTrade: tradeOnChain({ maker: stranger.address }), displayedTrade: onScreen({ counterparty: stranger.address }) })],
+    ['not_party', async () => ({ attestation: await signed(), chainTrade: tradeOnChain({ taker: stranger.address }) })],
+    ['not_party', async () => ({ attestation: await signed(), viewer: account.address })],
+    ['not_party', async () => ({ attestation: await signed(), viewer: undefined })],
+    ['trade_mismatch', async () => ({ attestation: await signed(), chainTrade: tradeOnChain({ cryptoAmount: 101n }) })],
+    ['trade_mismatch', async () => ({ attestation: await signed(), chainTrade: tradeOnChain({ tokenAddress: stranger.address }) })],
+    ['trade_mismatch', async () => ({ attestation: await signed(), displayedTrade: onScreen({ counterparty: stranger.address }) })],
+    ['trade_mismatch', async () => ({ attestation: await signed(), displayedTrade: null })],
     ['chain_mismatch', async () => ({ attestation: await signed(), expectedChainId: 84532 })],
     ['bad_signature', async () => ({ attestation: await signed(stranger) })],
     ['content_mismatch', async () => ({ attestation: await signed(), displayed: changed('fields.iban', 'TR963456789012345678901234') })],
@@ -108,13 +129,13 @@ const mockReveal = (attestation, payoutProfile = fixture.payoutProfile) => vi.fn
 
 const reveal = async (authenticatedFetch, lang = 'EN') => {
   const user = userEvent.setup();
-  render(<PIIDisplay tradeId="t1" onchainId="7" lang={lang} authenticatedFetch={authenticatedFetch} />);
+  render(<PIIDisplay tradeId="t1" onchainId="7" viewer={taker.address} displayedTrade={onScreen()} lang={lang} authenticatedFetch={authenticatedFetch} />);
   await user.click(screen.getByRole('button', { name: /Reveal|göster/i }));
   return user;
 };
 
 describe('PIIDisplay seller verification', () => {
-  const access = (over = {}) => ({ expectedChainId: 8453, getChainMaker: vi.fn(async () => account.address), verifyMessage, ...over });
+  const access = (over = {}) => ({ expectedChainId: 8453, getChainTrade: vi.fn(async () => tradeOnChain()), verifyMessage, ...over });
   const expectHidden = () => {
     expect(screen.queryByText('Ayşe Yılmaz')).not.toBeInTheDocument();
     expect(screen.queryByText(IBAN_SHOWN)).not.toBeInTheDocument();
@@ -122,13 +143,13 @@ describe('PIIDisplay seller verification', () => {
     expect(screen.queryByRole('button', { name: /Copy/i })).not.toBeInTheDocument();
   };
 
-  it('shows the details with the verified mark, reading the maker for this on-chain trade', async () => {
+  it('shows the details with the verified mark, reading the parties of this on-chain trade', async () => {
     chain.access = access();
     await reveal(mockReveal(await signed()));
     expect(await screen.findByTestId('pii-attested')).toHaveTextContent("Verified with the seller's signature");
     expect(screen.getByText('Ayşe Yılmaz')).toBeInTheDocument();
     expect(screen.getByText(IBAN_SHOWN)).toBeInTheDocument();
-    expect(chain.access.getChainMaker).toHaveBeenCalledWith('7');
+    expect(chain.access.getChainTrade).toHaveBeenCalledWith('7');
   });
 
   it.each([
@@ -152,8 +173,30 @@ describe('PIIDisplay seller verification', () => {
     expectHidden();
   });
 
+  // [TR] DB'de onchain_escrow_id izleyicinin satıcı olduğu başka bir işleme çevrilmiş ve beyan kendi geçerli imzası.
+  it.each([
+    ['the id points to a trade with another taker', { taker: stranger.address }],
+    ['the id points to a trade where the viewer is the seller', { maker: taker.address, taker: stranger.address }],
+    ['the on-chain amount differs from the screen', { cryptoAmount: 999n }],
+  ])('hides everything when %s', async (_name, over) => {
+    const trade = tradeOnChain(over);
+    chain.access = access({ getChainTrade: vi.fn(async () => trade), verifyMessage: vi.fn(async () => true) });
+    await reveal(mockReveal(await signed(account, messageFor(trade.maker))), 'TR');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Ödeme bilgisi satıcının imzasıyla uyuşmuyor. Ödeme yapmayın.');
+    expectHidden();
+  });
+
+  it('claims no verification when there is no payout profile', async () => {
+    pii.override = { pii: { payoutProfile: null }, fetchPII: async () => ({ payoutProfile: {} }), clearPII: () => {} };
+    chain.access = access();
+    await reveal(vi.fn());
+    expect(screen.getByRole('button', { name: /Hide/i })).toBeInTheDocument();
+    expect(screen.queryByTestId('pii-attested')).not.toBeInTheDocument();
+    expect(screen.queryByText("Verified with the seller's signature")).not.toBeInTheDocument();
+  });
+
   it('hides everything when the chain read fails and verifies on retry', async () => {
-    chain.access = access({ getChainMaker: vi.fn().mockRejectedValueOnce(new Error('rpc')).mockResolvedValue(account.address) });
+    chain.access = access({ getChainTrade: vi.fn().mockRejectedValueOnce(new Error('rpc')).mockResolvedValue(tradeOnChain()) });
     const user = await reveal(mockReveal(await signed()));
     expect(await screen.findByRole('alert')).toHaveTextContent(UNAVAILABLE);
     expectHidden();
@@ -170,7 +213,7 @@ describe('PIIDisplay seller verification', () => {
 
   it('reads getTrade and verifies through the public client of the expected chain', async () => {
     chain.publicClient = {
-      readContract: vi.fn(async () => ({ maker: account.address })),
+      readContract: vi.fn(async () => tradeOnChain()),
       verifyMessage: vi.fn(async () => true),
     };
     await reveal(mockReveal(await signed(account, messageFor(account.address).replace('Zincir: 8453', 'Zincir: 84532'))));
@@ -297,6 +340,15 @@ describe('handleUpdatePII signs the statement before saving', () => {
     });
   });
 
+  it('logs no statement text when saving fails', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const error = Object.assign(new Error(`signing failed: ${fixture.message}`), { name: 'SignError', code: -32603, shortMessage: 'signing failed' });
+    const { run } = setup({ signMessageAsync: vi.fn().mockRejectedValue(error) });
+    await run();
+    expect(log).toHaveBeenCalledWith('PII update error:', { name: 'SignError', code: -32603, shortMessage: 'signing failed' });
+    log.mockRestore();
+  });
+
   it('does not PUT when the signature is rejected', async () => {
     const { deps, run } = setup({ signMessageAsync: vi.fn().mockRejectedValue(Object.assign(new Error('User rejected the request'), { code: 4001 })) });
     await run();
@@ -355,6 +407,7 @@ describe('treasury change notice', () => {
     bar([change(13)]);
     expect(screen.getByText('Protokol hazine adresi 10 Aralık 2026 tarihinde değişti (0x1234…cdef). Ayrıntı: işlem kaydı.')).toBeInTheDocument();
     expect(screen.getByText('tx: 0xaaa')).toBeInTheDocument();
+    expect(document.querySelector('[data-status-key="treasury_changed"]')).toHaveClass('bg-warning/10');
   });
 
   it.each([['older than 14 days', [change(15)]], ['no data (endpoint failed)', []]])('is absent when %s', (_name, changes) => {

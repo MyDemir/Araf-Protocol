@@ -19,7 +19,7 @@
  */
 
 import { Lock, LockOpen, MessageCircle, ShieldCheck, TriangleAlert } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { usePII } from '../hooks/usePII';
 import { getPiiCopy } from '../app/copy';
 import { usePayoutChainAccess } from '../hooks/useArafContract';
@@ -92,11 +92,13 @@ const verificationMessage = (reason, isTR) => {
 
 /**
  * @param {string}   tradeId             Backend trade ID (Trade koleksiyonunun MongoDB _id'si)
- * @param {string|number} onchainId      Zincirdeki trade id'si; satıcı adresi buradan okunur
+ * @param {string|number} onchainId      Zincirdeki trade id'si; taraflar buradan okunur
+ * @param {string}   viewer              Bağlı cüzdan adresi
+ * @param {object}   displayedTrade      Ekranda gösterilen işlem (buildDisplayedTrade çıktısı)
  * @param {string}   lang                'TR' veya 'EN'
  * @param {Function} authenticatedFetch  App.jsx'ten gelen JWT yönetimli fetch (YÜKS-06)
  */
-export default function PIIDisplay({ tradeId, onchainId, lang = 'tr', authenticatedFetch }) {
+export default function PIIDisplay({ tradeId, onchainId, viewer, displayedTrade, lang = 'tr', authenticatedFetch }) {
   const normalizedLang = (lang || 'tr').toLowerCase();
   const isTR = normalizedLang === 'tr';
   const t = getPiiCopy(normalizedLang);
@@ -114,26 +116,31 @@ export default function PIIDisplay({ tradeId, onchainId, lang = 'tr', authentica
   // [TR] Satıcı beyanı doğrulanmadan ad/IBAN çizilmez. Sonuç, hangi yanıt ve deneme için üretildiyse yalnız ona
   //      uygulanır: yeni yanıt eski "doğrulandı" sonucuyla bir kare bile görünmez.
   // [EN] Nothing is rendered before verification; a result only applies to the response and attempt it was made for.
-  const { expectedChainId, getChainMaker, verifyMessage } = usePayoutChainAccess();
+  const { expectedChainId, getChainTrade, verifyMessage } = usePayoutChainAccess();
+  // [TR] Sonuç, doğrulandığı cüzdan/işlem/tutar için geçerlidir; anahtar değişince yeniden doğrulanır.
+  const tradeKey = JSON.stringify([onchainId ?? null, viewer ?? null, displayedTrade ?? null]);
+  const tradeContext = useMemo(() => ({ onchainId, viewer, displayedTrade }), [tradeKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const [attempt, setAttempt] = useState(0);
   const [verification, setVerification] = useState(null);
   useEffect(() => {
     if (!pii?.payoutProfile) return undefined;
     let cancelled = false;
-    const done = (result) => { if (!cancelled) setVerification({ pii, attempt, onchainId, ...result }); };
+    const done = (result) => { if (!cancelled) setVerification({ pii, attempt, tradeContext, ...result }); };
     (async () => {
-      const chainMaker = await getChainMaker(onchainId);
+      const chainTrade = await getChainTrade(tradeContext.onchainId);
       return verifyPayoutAttestation({
         attestation: pii.attestation,
-        chainMaker,
+        chainTrade,
+        viewer: tradeContext.viewer,
+        displayedTrade: tradeContext.displayedTrade,
         expectedChainId,
         displayed: pii.payoutProfile,
         verifyMessage,
       });
     })().then(done, () => done({ ok: false, reason: 'unavailable' }));
     return () => { cancelled = true; };
-  }, [pii, attempt, onchainId, expectedChainId, getChainMaker, verifyMessage]);
-  const check = verification && verification.pii === pii && verification.attempt === attempt && verification.onchainId === onchainId
+  }, [pii, attempt, tradeContext, expectedChainId, getChainTrade, verifyMessage]);
+  const check = verification && verification.pii === pii && verification.attempt === attempt && verification.tradeContext === tradeContext
     ? verification
     : null;
 
@@ -348,10 +355,12 @@ export default function PIIDisplay({ tradeId, onchainId, lang = 'tr', authentica
         </div>
       ) : pii ? (
         <>
-          <p className="text-success text-xs font-semibold mb-3 flex items-center gap-1.5" data-testid="pii-attested">
-            <ShieldCheck className="w-3.5 h-3.5" strokeWidth={1.8} aria-hidden="true" />
-            {isTR ? 'Satıcı imzasıyla doğrulandı' : "Verified with the seller's signature"}
-          </p>
+          {check?.ok && (
+            <p className="text-success text-xs font-semibold mb-3 flex items-center gap-1.5" data-testid="pii-attested">
+              <ShieldCheck className="w-3.5 h-3.5" strokeWidth={1.8} aria-hidden="true" />
+              {isTR ? 'Satıcı imzasıyla doğrulandı' : "Verified with the seller's signature"}
+            </p>
+          )}
           <p className="text-textMuted text-xs font-semibold mb-1">{getFieldLabel('account_holder_name')}</p>
           <p className="font-bold text-textPrimary text-lg mb-3 leading-snug">{pii?.payoutProfile?.fields?.account_holder_name || '—'}</p>
 

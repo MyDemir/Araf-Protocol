@@ -228,7 +228,7 @@ export const resolveSystemStatuses = ({
     const address = `${String(treasury.newTreasury).slice(0, 6)}…${String(treasury.newTreasury).slice(-4)}`;
     statuses.push({
       key: 'treasury_changed',
-      tone: 'info',
+      tone: 'warning',
       title: t(lang, 'Hazine adresi değişti', 'Treasury address changed'),
       message: t(
         lang,

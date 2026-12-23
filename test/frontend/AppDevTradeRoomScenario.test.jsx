@@ -25,7 +25,7 @@ vi.mock('wagmi', () => ({
 }));
 
 vi.mock('../../frontend/src/hooks/useArafContract', () => ({
-  usePayoutChainAccess: () => ({ expectedChainId: 31337, getChainMaker: vi.fn(), verifyMessage: vi.fn() }),
+  usePayoutChainAccess: () => ({ expectedChainId: 31337, getChainTrade: vi.fn(), verifyMessage: vi.fn() }),
   useArafContract: () => ({
     releaseFunds: contractMocks.releaseFunds,
     challengeTrade: contractMocks.challengeTrade,

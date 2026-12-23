@@ -1,3 +1,5 @@
+import { assertTradeMatchesChain, resolveChainRole } from './chainGuards';
+
 // [TR] Satıcının imzaladığı ödeme bilgisi beyanının doğrulanması. Saf modül: zincir okuması ve imza doğrulaması
 //      dışarıdan verilir. Güvenin kökü, zincirdeki maker adresinin imzasıdır; backend hakem değildir.
 // [EN] Verification of the seller-signed payout statement. Pure module; chain access is injected.
@@ -48,14 +50,26 @@ const isSame = (a, b) => {
 
 /**
  * @param {object}   args.attestation     { message, signature } | null
- * @param {string}   args.chainMaker      getTrade(onchainId).maker
+ * @param {object}   args.chainTrade      getTrade(onchainId): { maker, taker, tokenAddress, cryptoAmount }
+ * @param {string}   args.viewer          Bağlı cüzdan; zincirdeki taker olmalı
+ * @param {object}   args.displayedTrade  buildDisplayedTrade(kayıt, 'taker', ...): ekrandaki tutar, token, satıcı
  * @param {number}   args.expectedChainId
  * @param {object}   args.displayed       Ekranda gösterilecek payoutProfile { rail, country, fields, contact }
  * @param {Function} args.verifyMessage   ({ address, message, signature }) => Promise<boolean>
  * @returns {Promise<{ ok: boolean, reason: string | null }>} verifyMessage hataları çağırana fırlatılır.
  */
-export const verifyPayoutAttestation = async ({ attestation, chainMaker, expectedChainId, displayed, verifyMessage }) => {
+export const verifyPayoutAttestation = async ({ attestation, chainTrade, viewer, displayedTrade, expectedChainId, displayed, verifyMessage }) => {
   const fail = (reason) => ({ ok: false, reason });
+  // [TR] İşlem id'si backend'den gelir: başka bir işleme çevrilmiş olabilir. Bağlı cüzdan o işlemin zincirdeki
+  //      alıcısı, ekrandaki tutar/token/satıcı da zincirdekiyle aynı olmalı.
+  // [EN] The trade id is backend-supplied: the viewer must be its on-chain taker and the screen must match it.
+  if (resolveChainRole(chainTrade, viewer) !== 'taker') return fail('not_party');
+  try {
+    await assertTradeMatchesChain({ getTrade: async () => chainTrade, onchainId: 0, viewer, expectedRole: 'taker', displayed: displayedTrade });
+  } catch {
+    return fail('trade_mismatch');
+  }
+  const chainMaker = chainTrade.maker;
   if (!attestation) return fail('unsigned');
   const parsed = parseAttestationMessage(attestation.message);
   if (!parsed || typeof attestation.signature !== 'string') return fail('malformed');

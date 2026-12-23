@@ -1087,7 +1087,9 @@ export const buildProfileActions = ({
       if (typeof setPayoutAttested === 'function') setPayoutAttested(true);
       showToast(lang === 'TR' ? 'Ödeme profili güncellendi.' : 'Payout profile updated.', 'success');
     } catch (err) {
-      console.error('PII update error:', err);
+      // [TR] Hata nesnesi imzalanan metni (düz PII) taşıyabilir: yalnız ad, kod ve kısa mesaj loglanır.
+      // [EN] The error object may carry the signed statement (plain PII): log name, code and short message only.
+      console.error('PII update error:', { name: err?.name, code: err?.code, shortMessage: err?.shortMessage });
       showToast(err.message || (lang === 'TR' ? 'Profil güncelleme başarısız.' : 'Profile update failed.'), 'error');
     } finally {
       setIsContractLoading(false);

@@ -1,4 +1,5 @@
 import PIIDisplay from '../components/PIIDisplay';
+import { buildDisplayedTrade } from './chainGuards';
 import { getEscrowExplorerUrl, getExternalFaucetUrl, resolveTargetChain } from './chainPolicy';
 import { fmtBps, isKnownNumber, fmtNum, fmtPct, getStateLabel } from './copy';
 import ReferenceRateTicker from '../components/ReferenceRateTicker';
@@ -941,7 +942,7 @@ export const buildAppViews = (ctx) => {
               </>
             ) : showTakerPii ? (
               <div className="mb-4">
-                <PIIDisplay key={activeTrade?.id} tradeId={activeTrade?.id} onchainId={activeTrade?.onchainId} lang={lang} authenticatedFetch={authenticatedFetch} />
+                <PIIDisplay key={activeTrade?.id} tradeId={activeTrade?.id} onchainId={activeTrade?.onchainId} viewer={address} displayedTrade={buildDisplayedTrade(activeTrade, 'taker', SUPPORTED_TOKEN_ADDRESSES)} lang={lang} authenticatedFetch={authenticatedFetch} />
               </div>
             ) : settlementCard;
 
