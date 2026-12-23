@@ -104,3 +104,12 @@ describe('create _maxFeeBps', () => {
     }
   });
 });
+
+describe('FeeAboveMax revert is decodable and translated', () => {
+  it('has an ABI fragment and distinct TR/EN copy', async () => {
+    const { ARAF_CONTRACT_ERROR_ABI, describeContractErrorName } = await import('../../frontend/src/app/contractErrors');
+    expect(ARAF_CONTRACT_ERROR_ABI).toContain('error FeeAboveMax()');
+    expect(describeContractErrorName('FeeAboveMax', 'TR')).toMatch(/ücret/);
+    expect(describeContractErrorName('FeeAboveMax', 'EN')).toMatch(/fee/);
+  });
+});
