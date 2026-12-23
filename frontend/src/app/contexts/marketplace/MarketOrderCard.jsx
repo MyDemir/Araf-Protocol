@@ -62,7 +62,7 @@ export default function MarketOrderCard({ order, lang = 'TR', cta, notes = null,
   //      4) yöntem/kademe rozetleri + aksiyon. Uzun kilit etiketi kuru kesmez; kur her zaman tam görünür.
   // [EN] Row layout: 1) owner + reputation, 2) big rate, 3) amount/limit, 4) rail/tier badges + action.
   return (
-    <article aria-label={`${sideLabel} · ${order.crypto || ''}`} className="min-w-0 rounded-2xl border border-borderSubtle bg-surface p-3.5 transition-colors hover:border-borderStrong md:p-4">
+    <article aria-label={`${sideLabel} · ${order.crypto || ''}`} className="min-w-0 rounded-2xl border border-borderSubtle bg-surface p-3.5 md:p-4">
       <div className="flex min-w-0 items-center gap-2">
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2.5 gap-y-1 text-xs">
           <span className="min-w-0 truncate font-mono text-textSecondary">{order.maker}</span>
