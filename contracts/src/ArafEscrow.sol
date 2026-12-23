@@ -317,6 +317,13 @@ contract ArafEscrow is IArafEscrowErrors, ReentrancyGuard, Ownable, Pausable {
     uint256 public tradeCounter;
     uint256 public orderCounter;
     address public treasury;
+    // [TR] BLG-FL-0001: hazine adresi işlem doğduğu anda (_spawnTrade) sabitlenir. İşlemin tüm protokol geliri
+    //      (ücret, ceza, decay, burnExpired) ve intent/onArafRevenue çağrıları bu adrese gider; sonraki setTreasury
+    //      yalnız yeni işlemleri etkiler. Owner açık işlemin hazinesini değiştiremez.
+    // [EN] BLG-FL-0001: the treasury is pinned per trade at birth (_spawnTrade). All protocol revenue of the trade
+    //      (fee, penalty, decay, burnExpired) and the intent/onArafRevenue calls go to this address; a later
+    //      setTreasury only affects trades born afterwards. The owner cannot change an open trade's treasury.
+    mapping(uint256 => address) public tradeTreasury;
 
     // [TR] Struct mapping'leri internal: aynı veri getTrade/getOrder/getReputation/getSettlementProposal/
     //      getTokenConfig ile okunur. Otomatik public getter'lar EIP-170 (24KB) sınırını aşan kopya bytecode üretir.
@@ -839,6 +846,7 @@ contract ArafEscrow is IArafEscrowErrors, ReentrancyGuard, Ownable, Pausable {
         t.paymentRiskLevelSnapshot = o.paymentRiskLevel;
         t.state                    = TradeState.LOCKED;
         t.lockedAt                 = uint64(block.timestamp);
+        tradeTreasury[tradeId]     = treasury;
 
         emit OrderFilled(_orderId, tradeId, msg.sender, _fillAmount, o.remainingAmount, o.paymentRiskLevel, _childListingRef);
     }
@@ -1363,7 +1371,7 @@ contract ArafEscrow is IArafEscrowErrors, ReentrancyGuard, Ownable, Pausable {
             t.tokenAddress,
             t.maker,
             t.taker,
-            treasury,
+            tradeTreasury[_tradeId],
             _tradeId,
             _toMaker,
             _toTaker,
@@ -1786,6 +1794,9 @@ contract ArafEscrow is IArafEscrowErrors, ReentrancyGuard, Ownable, Pausable {
      *         [EN] K1-02: the new treasury must be an ArafRevenueVault wired to this escrow (`escrow()` returns
      *         address(this)). EOAs, code-less addresses, contracts without/reverting the getter or wired to another
      *         escrow revert with TreasuryEscrowMismatch. The constructor path is unchanged.
+     *         [TR] BLG-FL-0001: yalnız bundan sonra doğan işlemleri etkiler; açık işlemler tradeTreasury'deki
+     *         sabit hazineyi kullanır. [EN] BLG-FL-0001: only affects trades born afterwards; open trades keep
+     *         their pinned tradeTreasury.
      */
     function setTreasury(address _treasury) external onlyOwner {
         if (_treasury == address(0)) revert ZeroAddress();
