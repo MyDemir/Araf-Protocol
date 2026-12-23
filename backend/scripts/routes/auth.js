@@ -51,6 +51,7 @@ const {
 } = require("../services/encryption");
 const User = require("../models/User");
 const Trade = require("../models/Trade");
+const Order = require("../models/Order");
 const { escrowScopeFilter } = require("../services/escrowScope");
 const logger = require("../utils/logger");
 const { getRailCodes, getRailCatalog } = require("../config/paymentRailCatalog");
@@ -72,6 +73,9 @@ const COOKIE_OPTIONS_BASE = {
 };
 
 const ACTIVE_TRADE_STATUSES_FOR_BANK_PROFILE_LOCK = ["LOCKED", "PAID", "CHALLENGED"];
+// [TR] Profil silme daha sıkıdır: terminal (RESOLVED/CANCELED/BURNED) olmayan her trade ve açık satış emri kilitler.
+const NON_TERMINAL_TRADE_STATUSES = ["OPEN", ...ACTIVE_TRADE_STATUSES_FOR_BANK_PROFILE_LOCK];
+const OPEN_ORDER_STATUSES = ["OPEN", "PARTIALLY_FILLED"];
 // [TR] B2-23: set ve clearCookie aynı secure niteliğini kullanır.
 function _cookieSecure() {
   return process.env.NODE_ENV === "production";
@@ -787,6 +791,98 @@ router.put("/profile", requireAuth, requireSessionWalletMatch, authLimiter, asyn
         fingerprintVersion: user.payout_profile?.fingerprint?.version || 0,
       },
     });
+  } catch (err) {
+    next(err);
+  }
+}));
+
+/**
+ * DELETE /api/auth/profile
+ * Kayıtlı ödeme profilini (PUT /profile'ın yazdığı PII ve contact) boşaltır.
+ *
+ * Terminal olmayan trade ya da açık satış emri varken 409 (takerlar IBAN'a ihtiyaç duyar).
+ * Risk sayaçları PII değildir; silinmez, silme bir banka profili değişimi olarak sayılır.
+ */
+router.delete("/profile", requireAuth, requireSessionWalletMatch, authLimiter, asyncHandler(async (req, res, next) => {
+  try {
+    const user = await User.findOne({ wallet_address: req.wallet })
+      .select(
+        "wallet_address profileVersion lastBankChangeAt " +
+        "bankChangeCount7d bankChangeCount30d bank_change_history payout_profile"
+      );
+
+    const readProfileVersion = Number.isInteger(user?.profileVersion) ? user.profileVersion : 0;
+    const readDetailsEnc = user?.payout_profile?.payout_details_enc ?? null;
+
+    const [activeTradeExists, openSellOrderExists] = await Promise.all([
+      Trade.exists({
+        ...escrowScopeFilter(),
+        status: { $in: NON_TERMINAL_TRADE_STATUSES },
+        $or: [
+          { maker_address: req.wallet },
+          { taker_address: req.wallet },
+        ],
+      }),
+      Order.exists({
+        ...escrowScopeFilter(),
+        owner_address: req.wallet,
+        side: "SELL_CRYPTO",
+        status: { $in: OPEN_ORDER_STATUSES },
+      }),
+    ]);
+
+    if (activeTradeExists || openSellOrderExists) {
+      return res.status(409).json({
+        error: "Açık işlem ya da satış emri varken ödeme profili silinemez.",
+        code: "PROFILE_LOCKED_OPEN_ACTIVITY",
+      });
+    }
+
+    const profile = user?.payout_profile;
+    const hasProfile = Boolean(profile?.payout_details_enc || profile?.rail || profile?.contact?.value_enc);
+    if (!hasProfile) {
+      return res.json({ success: true });
+    }
+
+    const now = new Date();
+    const fingerprintVersion = Number.isInteger(profile.fingerprint?.version) ? profile.fingerprint.version + 1 : 1;
+    user.markBankProfileChanged(now);
+
+    // [TR] PUT /profile ile aynı koşullu yazım: araya giren profil yazımı 409 alır.
+    const writeResult = await User.updateOne(
+      {
+        wallet_address: req.wallet,
+        profileVersion: readProfileVersion === 0 ? { $in: [0, null] } : readProfileVersion,
+        "payout_profile.payout_details_enc": readDetailsEnc === null ? { $in: [null] } : readDetailsEnc,
+      },
+      {
+        $set: {
+          payout_profile: {
+            rail: null,
+            country: null,
+            contact: { channel: null, value_enc: null },
+            payout_details_enc: null,
+            fingerprint: { hash: null, hash_scheme: null, version: fingerprintVersion, last_changed_at: now },
+            updated_at: now,
+          },
+          profileVersion: user.profileVersion,
+          bank_change_history: user.bank_change_history,
+          bankChangeCount7d: user.bankChangeCount7d,
+          bankChangeCount30d: user.bankChangeCount30d,
+          lastBankChangeAt: user.lastBankChangeAt || null,
+        },
+      },
+      { runValidators: true }
+    );
+    if (!writeResult || writeResult.matchedCount === 0) {
+      return res.status(409).json({
+        error: "Profil başka bir istekle eşzamanlı güncellendi. Lütfen tekrar deneyin.",
+        code: "PROFILE_UPDATE_CONFLICT",
+      });
+    }
+
+    logger.info(`[Auth] Ödeme profili silindi: ${req.wallet}`);
+    return res.json({ success: true });
   } catch (err) {
     next(err);
   }

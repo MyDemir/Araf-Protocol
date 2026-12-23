@@ -232,7 +232,8 @@ async function bootstrap() {
   let reconciliationInterval = null;
   let recoveryLoop = null;
   // [TR] Düz dekont geçici dosyaları yalnız yerel disktedir; degraded modda da 15 dk'da bir süpürülür.
-  const receiptTmpSweepInterval = require("./routes/receipts").startReceiptTmpSweeper();
+  // [TR] ?.: app testleri route modüllerini sahte Router ile değiştirir.
+  const receiptTmpSweepInterval = require("./routes/receipts").startReceiptTmpSweeper?.();
 
   // [TR] Zincire/RPC'ye bağlı job'lar kısıtlı modda ATLANIR (zincir durumunu riske atmamak için).
   // [EN] Chain-bound jobs are skipped while degraded.
