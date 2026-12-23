@@ -82,6 +82,9 @@ describe('K4-01: registry guard enforce (Base Sepolia)', function () {
       expect(r.status).to.equal(1);
       expect(r.stderr).to.include('::error::escrow registry mismatch: /ready escrowRegistry.ok is not true');
       expect(r.stderr).to.include('run Escrow Registry Adopt with dry_run=true');
+      // Bekçi adres/chain/state karşılaştırır, deploy bloğunu değil.
+      expect(r.stderr).to.include('ARAF_ESCROW_ADDRESS and chain');
+      expect(r.stderr).to.not.include('ARAF_DEPLOYMENT_BLOCK');
     });
 
     it('default: enforce and ok:true passes', async function () {

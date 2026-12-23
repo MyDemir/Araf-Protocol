@@ -250,7 +250,7 @@ cmd_guard_mode() {
   [ -n "$mode" ] || die "Could not read escrowRegistry.mode from $base/ready (HTTP ${code:-n/a}); cannot verify ESCROW_REGISTRY_GUARD_MODE=enforce."
   [ "$mode" = "enforce" ] || die "ESCROW_REGISTRY_GUARD_MODE must be enforce on Base Sepolia, but the live backend reports '$mode'. Re-run deploy-runtime-base-sepolia (it stages enforce) and check the Fly secrets."
   if [ "$mode_only" = "1" ]; then echo "Escrow registry guard mode: enforce (verified via /ready)."; return 0; fi
-  [ "$ok" = "true" ] || die "escrow registry mismatch: /ready escrowRegistry.ok is not true; check ARAF_ESCROW_ADDRESS/ARAF_DEPLOYMENT_BLOCK vs Mongo escrow_registry (run Escrow Registry Adopt with dry_run=true)"
+  [ "$ok" = "true" ] || die "escrow registry mismatch: /ready escrowRegistry.ok is not true; check ARAF_ESCROW_ADDRESS and chain vs Mongo escrow_registry (state/address/chain; run Escrow Registry Adopt with dry_run=true)"
   echo "Escrow registry guard mode: enforce, ok: true (verified via /ready)."
 }
 
