@@ -33,6 +33,43 @@ describe.each(MODELS)("%s değişmezlik", (_name, load, sample) => {
   it("mevcut query hook'ları sürer (Model.deleteMany reddedilir)", async () => {
     await expect(Model.deleteMany({})).rejects.toThrow(/değiştirilemez/);
   });
+
+  it.each([
+    ["updateOne", [{}, { $set: { reason: "x" } }]],
+    ["updateMany", [{}, { $set: { reason: "x" } }]],
+    ["findOneAndUpdate", [{}, { $set: { reason: "x" } }]],
+    ["findOneAndReplace", [{}, sample]],
+    ["replaceOne", [{}, sample]],
+    ["deleteOne", [{}]],
+    ["deleteMany", [{}]],
+    ["findOneAndDelete", [{}]],
+  ])("Model.%s reddedilir", async (op, args) => {
+    await expect(Model[op](...args)).rejects.toThrow(/değiştirilemez/);
+  });
+
+  it("yüklenmiş belgede doc.save() reddedilir ve DB'ye yazılmaz", async () => {
+    const insert = jest.spyOn(Model.collection, "insertOne").mockResolvedValue({ acknowledged: true });
+    const update = jest.spyOn(Model.collection, "updateOne").mockResolvedValue({ matchedCount: 1 });
+    const doc = new Model(sample);
+    doc.isNew = false;
+    doc.reason = "x";
+    await expect(doc.save()).rejects.toThrow(/değiştirilemez/);
+    expect(insert).not.toHaveBeenCalled();
+    expect(update).not.toHaveBeenCalled();
+    insert.mockRestore();
+    update.mockRestore();
+  });
+
+  it("append serbest kalır: yeni belge save() ve insertOne içeren bulkWrite", async () => {
+    const insert = jest.spyOn(Model.collection, "insertOne").mockResolvedValue({ acknowledged: true });
+    const bulk = jest.spyOn(Model.collection, "bulkWrite").mockResolvedValue({ insertedCount: 1 });
+    await new Model(sample).save();
+    await Model.bulkWrite([{ insertOne: { document: sample } }]);
+    expect(insert).toHaveBeenCalledTimes(1);
+    expect(bulk).toHaveBeenCalledTimes(1);
+    insert.mockRestore();
+    bulk.mockRestore();
+  });
 });
 
 afterAll(() => mongoose.disconnect());

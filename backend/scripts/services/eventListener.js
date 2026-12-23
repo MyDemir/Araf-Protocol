@@ -2057,7 +2057,8 @@ class EventWorker {
           },
         },
       ],
-      { session }
+      // [TR] Mongoose 9 pipeline güncellemelerini yalnız bu seçenekle kabul eder.
+      { session, updatePipeline: true }
     );
   }
 
@@ -2786,7 +2787,8 @@ class EventWorker {
             },
           },
         },
-      ]
+      ],
+      { updatePipeline: true }
     );
 
     // [TR] B15: eşleşme yoksa ya event zaten uygulanmıştır (idempotent) ya da mirror yoktur; ikincisi throw eder.
