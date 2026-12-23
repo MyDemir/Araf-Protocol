@@ -70,6 +70,8 @@ async function runPIISnapshotCleanup(now = new Date()) {
           "payout_snapshot.maker.contact_channel": null,
           "payout_snapshot.maker.contact_value_enc": null,
           "payout_snapshot.maker.payout_details_enc": null,
+          "payout_snapshot.maker.attestation.signature_enc": null,
+          "payout_snapshot.maker.attestation.chain_id": null,
           "payout_snapshot.maker.fingerprint_hash_at_lock": null,
           "payout_snapshot.maker.profile_version_at_lock": 0,
           "payout_snapshot.maker.bank_change_count_7d_at_lock": null,

@@ -37,6 +37,8 @@ function buildSnapshotSet() {
     set[`${p}.last_bank_change_at_at_lock`] = null;
     for (const f of REPUTATION_SNAPSHOT_FIELDS) set[`${p}.reputation_context_at_lock.${f}`] = null;
   }
+  set["payout_snapshot.maker.attestation.signature_enc"] = null;
+  set["payout_snapshot.maker.attestation.chain_id"] = null;
   set["payout_snapshot.captured_at"] = null;
   set["payout_snapshot.is_complete"] = true;
   set["payout_snapshot.incomplete_reason"] = null;
