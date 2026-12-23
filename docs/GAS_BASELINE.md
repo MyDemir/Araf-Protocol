@@ -300,3 +300,21 @@ The other 23 measured operations move by -22 to +22 gas (dispatch order); fill/s
 | Bytecode (deployed) | Before | After | Δ | EIP-170 headroom |
 |---|---:|---:|---:|---:|
 | `ArafEscrow` | 22,888 | 23,017 | +129 | 1,559 |
+
+## Launch gate: born paused, wired-vault unpause (2026-12-23) / Açılış şartı: paused doğum, bağlı vault ile unpause
+
+The constructor now ends with `_pause()` and `unpause()` runs the same wiring check as `setTreasury`
+(`_requireWiredTreasury`: `treasury.escrow() == address(this)`, else `TreasuryEscrowMismatch`). No trade path changes;
+only the constructor, `unpause()` and `setTreasury()` (shared internal helper) are touched.
+/ Constructor `_pause()` ile biter; `unpause()` `setTreasury` ile aynı bağlantı kontrolünü yapar. İşlem yolları değişmez.
+
+| Bytecode (deployed) | Before | After | Δ | EIP-170 headroom |
+|---|---:|---:|---:|---:|
+| `ArafEscrow` | 23,017 | 23,056 | +39 | 1,520 |
+
+Measured from `contracts/artifacts/src/ArafEscrow.sol/ArafEscrow.json` (`deployedBytecode`) after `hardhat compile`,
+before = commit `733227e`. The gas table was not re-measured: `scripts/gasBaseline.js` deploys an escrow and creates
+orders without `unpause()`, so it now reverts with `EnforcedPause()` and needs a one-line `escrow.unpause()` after
+`setTreasury(vault)` (outside this change's file scope). / Gas tablosu yeniden ölçülmedi: `gasBaseline.js`
+`setTreasury(vault)` sonrası `escrow.unpause()` çağırmadığı için `EnforcedPause()` ile duruyor (bu değişikliğin
+kapsamı dışında).
