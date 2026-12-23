@@ -273,22 +273,17 @@ const _isValidAddress = ESCROW_ADDRESS && ESCROW_ADDRESS !== "0x0000000000000000
 /**
  * [TR] Ağ kontrolü CÜZDANIN gerçek zincirine bakar. wagmi useChainId() cüzdanın değil yapılandırmanın (config)
  *      aktif zincirini döndürür; cüzdan yanlış ağdayken bile "doğru" görünürdü. useAccount().chainId cüzdanın
- *      zinciridir. Backend deployment zinciri biliniyorsa onunla da eşleşmelidir.
+ *      zinciridir. Ölçüt yalnız build'in desteklediği ağlardır; backend'in bildirdiği zincir engel üretmez.
  * [EN] The network guard checks the WALLET's real chain. useChainId() returns the config's chain, so a wallet on
- *      the wrong network still looked fine. Also compares with the backend deployment chain when known.
+ *      the wrong network still looked fine. Only the build's supported chains count, not the backend-reported one.
  * @returns {string|null} hata mesajı; null = uygun
  */
-export function resolveChainMismatch({ walletChainId, expectedChainId = null, supportedChains = {} }) {
+export function resolveChainMismatch({ walletChainId, supportedChains = {} }) {
   const chain = Number(walletChainId);
   const supportedNames = Object.values(supportedChains).join(' veya ');
   if (walletChainId === null || walletChainId === undefined || !Number.isFinite(chain) || !supportedChains[chain]) {
     return `Yanlış ağ! Cüzdanınız şu an Chain ID ${walletChainId ?? 'bilinmiyor'} üzerinde. ` +
       `Araf Protocol sadece ${supportedNames} üzerinde çalışır. ` +
-      `Lütfen cüzdanınızdan ağı değiştirin.`;
-  }
-  const expected = Number(expectedChainId);
-  if (Number.isFinite(expected) && expected > 0 && expected !== chain) {
-    return `Yanlış ağ! Bu dağıtım Chain ID ${expected} üzerinde çalışıyor, cüzdanınız ${chain} üzerinde. ` +
       `Lütfen cüzdanınızdan ağı değiştirin.`;
   }
   return null;
@@ -329,7 +324,7 @@ const requireEscrowConfigured = () => {
   if (!_isValidAddress) throw new Error('VITE_ESCROW_ADDRESS tanımlı değil.');
 };
 
-export function useArafContract({ expectedChainId = null } = {}) {
+export function useArafContract() {
   const publicClient = usePublicClient();
   const { data: walletClient } = useWalletClient();
   const configChainId = useChainId();
@@ -364,9 +359,9 @@ export function useArafContract({ expectedChainId = null } = {}) {
    * @throws {Error} Desteklenmeyen ağ algılandığında
    */
   const _validateChain = useCallback(() => {
-    const message = resolveChainMismatch({ walletChainId: chainId, expectedChainId, supportedChains });
+    const message = resolveChainMismatch({ walletChainId: chainId, supportedChains });
     if (message) throw new Error(message);
-  }, [chainId, expectedChainId, supportedChains]);
+  }, [chainId, supportedChains]);
 
   /**
    * @dev Temel kontrat çağrısı yardımcisi ve Her işlem öncesi chain ID doğrulanır.

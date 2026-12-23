@@ -178,7 +178,9 @@ function App() {
   const isFaucetEnabled = isMintTokenEnabled();
   // [TR] Backend deployment zinciri /orders/config'ten gelir; hook'tan sonra bilindiği için state ile taşınır.
   const [deploymentChainId, setDeploymentChainId] = useState(null);
-  const isSupportedChain = isSupportedChainId(chainId) && (!deploymentChainId || Number(chainId) === deploymentChainId);
+  // [TR] İşlem engeli yalnız build'in desteklediği ağlara bakar; backend'in bildirdiği zincir bilgilendirmedir.
+  // [EN] Only the build's supported chains gate actions; the backend-reported chain is informational.
+  const isSupportedChain = isSupportedChainId(chainId);
 
   const connectedWallet = address?.toLowerCase?.() || null;
 
@@ -240,7 +242,7 @@ function App() {
     getTrade,
     getTradesBatch,
     getOrderCounter,
-  } = useArafContract({ expectedChainId: deploymentChainId });
+  } = useArafContract();
 
   const {
     isAuthenticated,
@@ -765,7 +767,9 @@ function App() {
     withdrawSettlement,
     expireSettlement,
     getSettlementProposal,
-  }), [proposeSettlement, acceptSettlement, rejectSettlement, withdrawSettlement, expireSettlement, getSettlementProposal]);
+    getTrade,
+    supportedTokenAddresses: SUPPORTED_TOKEN_ADDRESSES,
+  }), [proposeSettlement, acceptSettlement, rejectSettlement, withdrawSettlement, expireSettlement, getSettlementProposal, getTrade]);
   const handleMint = React.useMemo(() => buildMintAction({
     lang,
     isConnected,
@@ -878,7 +882,15 @@ function App() {
     getTrade,
     pinTradeState,
     onTradeFinished: forgetKnownTrade,
+    address,
+    userRole: room.userRole,
+    supportedTokenAddresses: SUPPORTED_TOKEN_ADDRESSES,
+    // [TR] Lab'da kontrat yazımı yok (labOr); zincir doğrulaması da atlanır. [EN] The lab never writes on chain.
+    ...(lab ? { chainGuard: async () => {} } : {}),
   }), [
+    address,
+    room.userRole,
+    lab,
     getTrade,
     pinTradeState,
     forgetKnownTrade,
@@ -1017,8 +1029,9 @@ function App() {
     walletAgeRemainingDays,
     activeTrade,
     ordersFeedError,
+    deploymentChainId,
     lang,
-  }), [envErrors, ordersFeedError, isPaused, isConnected, isAuthenticated, authChecked, chainId, isSupportedChain, supportedChains, isWalletRegistered, isRegisteringWallet, handleRegisterWallet, isSwitchingChain, handleSwitchChain, sybilStatus, walletAgeRemainingDays, activeTrade, lang]);
+  }), [deploymentChainId, envErrors, ordersFeedError, isPaused, isConnected, isAuthenticated, authChecked, chainId, isSupportedChain, supportedChains, isWalletRegistered, isRegisteringWallet, handleRegisterWallet, isSwitchingChain, handleSwitchChain, sybilStatus, walletAgeRemainingDays, activeTrade, lang]);
 
   // [TR] decayReputation sonrası itibar/ban/tier yeniden okunur (F9).
   const decayReputationAndRefresh = React.useCallback(async (...args) => {

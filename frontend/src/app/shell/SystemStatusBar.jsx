@@ -28,6 +28,8 @@ export const resolveSystemStatuses = ({
   walletAgeRemainingDays = null,
   activeTrade = null,
   ordersFeedError = false,
+  chainId = null,
+  deploymentChainId = null,
   backendUnreachable = false,
   rpcUnreachable = false,
   serviceDegraded = false,
@@ -63,6 +65,23 @@ export const resolveSystemStatuses = ({
         : t(lang, 'Lütfen desteklenen ağa geçin.', 'Please switch to a supported network.'),
       action: 'switch_chain',
       isActionLoading: isSwitchingChain,
+    });
+  }
+
+  // [TR] Backend farklı bir zincir bildiriyorsa yalnız bilgi verilir: işlemler cüzdanın (desteklenen) ağındaki kontrata gider.
+  // [EN] A differing backend chain is informational only: actions go to the contract on the wallet's supported chain.
+  if (isConnected && isSupportedChain !== false && Number(deploymentChainId) > 0 && Number(chainId) > 0
+    && Number(deploymentChainId) !== Number(chainId)) {
+    statuses.push({
+      key: 'backend_chain_notice',
+      tone: 'info',
+      title: t(lang, 'Sunucu farklı bir ağ bildiriyor', 'The server reports a different network'),
+      message: t(
+        lang,
+        `Sunucu farklı bir ağ bildiriyor (Chain ID ${deploymentChainId}). İşlemler yine bu sitenin kontratına (Chain ID ${chainId}) gider; emin değilseniz devam etmeyin.`,
+        `The server reports a different network (Chain ID ${deploymentChainId}). Transactions still go to this site's contract (Chain ID ${chainId}); do not continue if unsure.`,
+      ),
+      signature: Number(deploymentChainId),
     });
   }
 
@@ -234,6 +253,7 @@ export const SystemStatusBar = ({
   walletAgeRemainingDays = null,
   activeTrade = null,
   ordersFeedError = false,
+  deploymentChainId = null,
   lang = 'EN',
   children = null,
   isTestnet = isTestnetBuild(),
@@ -258,6 +278,7 @@ export const SystemStatusBar = ({
     isAuthenticated,
     authChecked,
     chainId,
+    deploymentChainId,
     isSupportedChain,
     supportedChains,
     isWalletRegistered,
