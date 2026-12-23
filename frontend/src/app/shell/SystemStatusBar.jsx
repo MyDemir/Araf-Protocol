@@ -82,6 +82,8 @@ export const resolveSystemStatuses = ({
         `The server reports a different network (Chain ID ${deploymentChainId}). Transactions still go to this site's contract (Chain ID ${chainId}); do not continue if unsure.`,
       ),
       signature: Number(deploymentChainId),
+      // [TR] Uyarının gövdesi mobilde de görünür. [EN] The warning body shows on mobile too.
+      showOnMobile: true,
     });
   }
 
@@ -373,7 +375,7 @@ const SystemStatusBarView = ({ statuses, isTestnet, isRegisteringWallet, onRegis
                     {status.title}
                   </p>
                   {/* [TR] Mobilde bant ekranın üçte birini kaplamasın: açıklama masaüstünde görünür. */}
-                  <p className="hidden md:block opacity-90">{status.message}</p>
+                  <p className={status.showOnMobile ? 'opacity-90' : 'hidden md:block opacity-90'}>{status.message}</p>
                   {Array.isArray(status.details) && status.details.length > 0 && (
                     <details className="mt-1 opacity-85">
                       <summary className="cursor-pointer">{lang === 'TR' ? 'Teknik detay' : 'Technical Details'}</summary>
