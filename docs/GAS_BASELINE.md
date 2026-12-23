@@ -6,7 +6,8 @@ ArafRevenueVault, rewards connected, warm wallets, median of repeated runs). Val
 `npm --prefix contracts run gas:baseline` ile ölçüldü (üretim bağlantısı: escrow treasury = RevenueVault,
 rewards bağlı, ısınmış cüzdanlar, tekrarların medyanı). Değerler `gasUsed`'dır.
 
-> Güncel değerler / Current values: "Re-verification (2026-10-22)" bölümü / section (aşağıda / below).
+> Güncel değerler / Current values: "Re-verification (2026-10-22)" bölümü / section; `fill*` satırları için / for the
+> `fill*` rows: "Treasury pinned per trade (2026-12-23)" (aşağıda / below).
 
 ## Storage packing (2026-09)
 
@@ -256,3 +257,22 @@ Wave 5 package). All 26 rows match the "After" columns above exactly (latest val
 
 `gas:baseline` `071817b` üzerinde yeniden çalıştırıldı (Dalga 5'ten beri `contracts/src` değişmedi); 26 satırın
 tamamı yukarıdaki son "After" değerleriyle birebir aynı, bytecode boyutları Dalga 5 tablosuyla aynıdır.
+
+## Treasury pinned per trade (2026-12-23) / Hazine işlem açılışında sabitlenir
+
+BLG-FL-0001 (`efb15d0`): every fill now writes the treasury address to a new storage slot (`tradeTreasury[tradeId]`),
+so each fill costs ≈+24k gas. Measured with `npm --prefix contracts run gas:baseline`.
+
+BLG-FL-0001: her fill hazine adresini yeni bir storage slotuna (`tradeTreasury[tradeId]`) yazar; fill başına
+≈+24k gas. Aynı komutla ölçüldü.
+
+| Operation | Before | After | Δ gas | Δ % |
+|---|---:|---:|---:|---:|
+| `fillSellOrder_t0` | 203,809 | 228,100 | +24,291 | +11.9% |
+| `fillSellOrder_t2` | 273,398 | 297,907 | +24,509 | +9.0% |
+| `fillBuyOrder_t2` | 276,635 | 301,166 | +24,531 | +8.9% |
+| `fillSellOrder_t2_partial` | 280,419 | 304,928 | +24,509 | +8.7% |
+
+The other 22 measured operations move by 0 to +177 gas (largest: `autoRelease` 277,513 → 277,690); the tables above
+are not restated for them. / Diğer 22 işlem 0 ile +177 gas arasında oynar (en büyüğü `autoRelease`); onlar için
+yukarıdaki tablolar yeniden yazılmadı.
