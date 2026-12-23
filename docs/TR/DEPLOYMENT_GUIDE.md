@@ -278,6 +278,7 @@ tail -f backend/logs/araf.log
 ### Testnet Kontrol Listesi
 
 - [ ] `https://sepolia.basescan.org/address/<ESCROW_ADDRESS>` — kontrat ve library'ler doğrulandı ✅
+- [ ] Escrow pause'da açıldı; verify → switch-treasury → `escrow.treasury() == vault` → `escrow.unpause()` (multisig) bu sırayla yapıldı ([bölüm 7](#7-kontrat-deploy-sırası))
 - [ ] `https://araf-protocol-backend.fly.dev/health` → yalnız liveness (`{"status":"ok", ...}`)
 - [ ] `https://araf-protocol-backend.fly.dev/ready` → readiness kapısı (`200` hazır / `503` hazır değil); gövdede `escrowRegistry.mode` = `enforce` ve `escrowRegistry.ok` = `true`
 - [ ] `https://araf-protocol.vercel.app` — site açılıyor
@@ -364,6 +365,8 @@ NODE_ENV=production npx hardhat run scripts/deploy.js --network base
 # Library'leri ve linkli escrow'u doğrula (geçiş / ücretsiz plan notları için bkz. Ek, Adım 2)
 npm --prefix contracts run verify:base
 ```
+
+> ⚠️ Escrow **pause'da** kurulur. Vault bağlanmadan açmayın: verify → switch-treasury → `escrow.treasury() == vault` doğrula → multisig'ten `escrow.unpause()`. Neden ve tam sıra için [bölüm 7](#7-kontrat-deploy-sırası).
 
 > Not: `contracts/hardhat.config.js` içinde `base` için `BASE_RPC_URL`, `base-sepolia` için `BASE_SEPOLIA_RPC_URL` zorunludur; public RPC default fallback tanımlı değildir.
 
@@ -606,8 +609,21 @@ Güvenlik/not: iş akışı yalnız `MONGODB_URI`, `BASE_SEPOLIA_RPC_URL` secret
 2. Token'lar: public zincirler `BASE_*_USDT/USDC_ADDRESS` okur; `USE_EXTERNAL_TOKEN_ADDRESSES=true` değilse local iki `MockERC20` (6 ondalık) deploy eder.
 3. `ArafReputationLib` → `ArafSettlementLib` (birbirinden bağımsız) → ikisine linkli `ArafEscrow` (`constructor(treasury)`).
 4. USDT ve USDC için `setTokenConfig` (supported, sell/buy açık, 6 ondalık, varsayılan tier limitleri); her biri `getTokenConfig` ile yeniden okunup karşılaştırılır, uyuşmazlık deploy'u durdurur.
-5. Yapılandırma doğrulandıktan sonra `transferOwnership(FINAL_OWNER_ADDRESS)`.
-6. Manifest `contracts/deployments/<network>.json` (escrow, `libraries`, `libraryDeployTxHashes`, token'lar, fee/cooldown snapshot'ı). Yalnız local: `frontend/.env` güncellenir.
+5. **Local olmayan (public/custom) zincirler: `escrow.pause()`**, ardından `paused()` geri okunur ve `true` olmalıdır. `pause()` `onlyOwner` olduğu için deployer henüz owner iken, ownership devrinden önce çalışır. Public/custom zincirde env ile kapatılamaz. Local (hardhat/localhost) varsayılan olarak açık başlar; `START_ESCROW_PAUSED=true` local deploy'u da pause'da başlatır (açılış sırasını prova etmek için).
+6. Yapılandırma doğrulandıktan sonra `transferOwnership(FINAL_OWNER_ADDRESS)`.
+7. Manifest `contracts/deployments/<network>.json` (escrow, `libraries`, `libraryDeployTxHashes`, token'lar, fee/cooldown snapshot'ı, `escrowPaused`, `pauseTxHash`). Yalnız local: `frontend/.env` güncellenir.
+
+**Escrow neden pause'da başlar:** hazine adresi işlem doğduğu anda işlem başına sabitlenir (`_spawnTrade` → `tradeTreasury`). Escrow geçici `TREASURY_ADDRESS` ile kurulur; revenue vault ancak sonra `switch-treasury` ile bağlanır. Arada gerçekleşen her fill, ömrü boyunca geçici adresi hazine olarak tutar: işlemin ücret geliri kalıcı olarak oraya gider, vault'u ve ödül payını atlar. Pause'da başlamak, vault bağlanana kadar hiçbir order/işlem açılamamasını sağlar.
+
+**Açılış sırası (owner = `FINAL_OWNER_ADDRESS` multisig):**
+1. `deploy.js` → escrow **pause'da** kurulur, ownership multisig'e devredilir.
+2. `deployRewards.js` → vault + rewards.
+3. `REWARDS_OP=verify` (`npm run verify:rewards`) → tüm kontroller `OK`.
+4. `REWARDS_OP=switch-treasury` (`npm run switch:rewards:treasury`, `CONFIRM_TREASURY_SWITCH=true`, `EXPECTED_CURRENT_TREASURY_ADDRESS=<geçici hazine>`). Script escrow'u **açmaz**; escrow hâlâ pause'daysa `WARNING: escrow paused; switch doğrulandıktan sonra unpause edin` yazar.
+5. `escrow.treasury() == vault` doğrulanır (switch script'i geri okur; BaseScan'de ya da `EXPECT_ESCROW_TREASURY_ADDRESS=<vault> npm run verify:rewards` ile yeniden kontrol edin).
+6. **Multisig'ten `escrow.unpause()`** (ayrı ve bilinçli owner işlemi; bunun için script op'u yoktur). `paused() == false` kontrol edilir.
+
+Frontend'i 6. adımdan önce yayınlamak güvenlidir: escrow pause'dayken `createSellOrder`/`fillSellOrder`/`createBuyOrder`/`fillBuyOrder` revert eder (`whenNotPaused`), bu yüzden hiçbir işlem geçici hazineyi sabitleyemez.
 
 **Rewards (`contracts/scripts/deployRewards.js`)** — escrow var olduktan sonra çalıştırılır (public zincirler `ARAF_ESCROW_ADDRESS` ister; boşsa local linkli bir escrow deploy eder):
 0. Güvenlik kilidi (tx göndermeden): aynı ağın `<network>-rewards.json`'ı varsa, `EXISTING_REVENUE_VAULT_ADDRESS`'in `rewards()`'ı doluysa, `EXISTING_REWARDS_ADDRESS`'te kod varsa ya da `escrow.treasury()` rewards'ı bağlı bir vault ise `CONFIRM_REDEPLOY_REWARDS=YES` olmadan durur.
@@ -617,7 +633,7 @@ Güvenlik/not: iş akışı yalnız `MONGODB_URI`, `BASE_SEPOLIA_RPC_URL` secret
 4. Vault ve rewards deploy edilir edilmez manifest `status: "pending"` yazılır (wiring yarıda kalırsa adresler kaybolmaz, kilit görür; hata çıktısı "deployer hâlâ owner" bilgisini basar). Vault ve rewards ownership'i `FINAL_OWNER_ADDRESS`'e devredilir (farklıysa; Ownable tek adımlı, yanlış adres geri alınamaz) ve wiring zincirden doğrulanır. `deployments/<network>-rewards.json` `status: "complete"` ile yazılır (`owner` = constructor argümanı, `finalOwner` = devir sonrası owner) ve ABI'ler `contracts/abi/`'ya aktarılır. Değişmiş kritik adreslerin ezilmesi `CONFIRM_OVERWRITE_REWARDS_MANIFEST=yes` ister.
 5. npm kısayolları `base-sepolia`'yı hedefler (`deploy:rewards:base-sepolia`); Base Mainnet için `npx hardhat run scripts/deployRewards.js --network base` çalıştırın.
 
-**Rewards operasyonları (`contracts/scripts/rewardsOps.js`)** — `configure:rewards` (yalnız idempotent wiring), `verify:rewards` (salt okunur go-live kontrolleri), `switch:rewards:treasury` (`escrow.setTreasury(vault)`; `CONFIRM_TREASURY_SWITCH=true` ve `EXPECTED_CURRENT_TREASURY_ADDRESS` ister; imzalayıcı escrow owner'ı olmalı). Treasury switch bilinçli olarak deploy'dan ve `configure`'dan ayrıdır.
+**Rewards operasyonları (`contracts/scripts/rewardsOps.js`)** — `configure:rewards` (yalnız idempotent wiring), `verify:rewards` (salt okunur go-live kontrolleri), `switch:rewards:treasury` (`escrow.setTreasury(vault)`; `CONFIRM_TREASURY_SWITCH=true` ve `EXPECTED_CURRENT_TREASURY_ADDRESS` ister; imzalayıcı escrow owner'ı olmalı). Treasury switch bilinçli olarak deploy'dan ve `configure`'dan ayrıdır. Escrow'u hiçbir zaman açmaz; `escrow.unpause()`, `escrow.treasury() == vault` doğrulandıktan sonra multisig'in ayrı adımıdır (yukarıdaki açılış sırası).
 
 **GitHub Actions:** `deploy-base-sepolia.yml` `deploy_rewards=true` ile bu script'i escrow'dan hemen sonra çalıştırır; varsayılan kapalıdır, yeniden deploy `confirm_redeploy_rewards=YES` ister ve `escrow.setTreasury(vault)` workflow'da YAPILMAZ (multisig owner'ın ayrı işlemi). İki deploy workflow'unun karşılaştırması: [DEPLOY_BASE_SEPOLIA.md](./DEPLOY_BASE_SEPOLIA.md); secret/variable listesi: [ENV.md 8](./ENV.md#8-github-secrets-ve-variables-base-sepolia).
 
@@ -744,8 +760,11 @@ npx hardhat run scripts/deploy.js --network base-sepolia
 ✅ ArafEscrow deploy edildi: 0x...
 ✅ USDT token config doğrulandı (supported=true, ...)
 ✅ USDC token config doğrulandı (supported=true, ...)
+⏸️ Escrow PAUSED başlatıldı. ...
 ✅ Ownership devredildi: 0x<final_owner>
 ```
+
+Escrow, treasury switch'ten sonra multisig `escrow.unpause()` çağırana kadar pause'da kalır (bölüm 7, açılış sırası).
 
 ### Adım 2 — Kontratları Doğrula (BaseScan)
 

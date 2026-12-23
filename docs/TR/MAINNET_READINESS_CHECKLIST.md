@@ -201,6 +201,7 @@ Komutlar kök dizinden çalışır.
 - Treasury switch doğrulama sonrası ayrı ve açık bir operasyon olarak yürütülmelidir.
 - Production adresleri hardcode edilmemelidir.
 - Treasury switch öncesi smoke ve verify komutları başarılı olmalıdır (`npm run smoke:rewards` yerel Hardhat ağında çalışır; `npm run verify:rewards` salt okunur wiring kontrolüdür; `npm run switch:rewards:treasury` `CONFIRM_TREASURY_SWITCH=true` ve `EXPECTED_CURRENT_TREASURY_ADDRESS` ister; `contracts/` içinden).
+- Escrow mainnet'te pause'da kurulur (`deploy.js`, local olmayan mod). Hazine işlem başına sabitlendiği için vault bağlanmadan açılmaz. Sıra: `verify:rewards` → `switch:rewards:treasury` → `escrow.treasury() == vault` doğrula → multisig'ten `escrow.unpause()` → `paused() == false` kontrol (bkz. [`DEPLOYMENT_GUIDE.md` §7](./DEPLOYMENT_GUIDE.md#7-kontrat-deploy-sırası)).
 - Fast clean release / partial settlement / zero-weight outcome kayıtları staging'de doğrulanmalıdır.
 - Sponsor/funder recipient seçememelidir.
 - Admin reward reserve'i treasury gibi çekememelidir.
