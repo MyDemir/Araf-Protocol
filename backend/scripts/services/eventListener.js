@@ -2166,8 +2166,11 @@ class EventWorker {
         "payout_snapshot.captured_at": null,
         "payout_snapshot.is_complete": false,
       })) || 0;
-    } catch {
-      snapshotMissingCount = 0;
+    } catch (err) {
+      // [TR] Sayılamadıysa 0 değil null: "sorun yok" ile "bilinmiyor" ayrılır.
+      // [EN] Unknown is null, not 0, so a failed count never reads as "no drift".
+      logger.warn(`[Worker] reconciliation snapshot sayımı başarısız: ${err.message}`);
+      snapshotMissingCount = null;
     }
 
     const categories = {
