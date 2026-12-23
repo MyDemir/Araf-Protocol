@@ -15,18 +15,20 @@ Tam deploy, `deploy_rewards=true` ile revenue vault + rewards'ı da deploy edebi
 
 ## Doğru sıra
 
-**İlk kurulum** (registry ve `ARAF_ESCROW_ADDRESS` boş): `deploy-base-sepolia.yml` (registry'yi kendisi yazar).
+Vercel'in Git otomatik deploy'u kapalıdır ve `deploy_frontend` girdisinin varsayılanı `false`'tur; girdi verilmezse frontend canlıya çıkmaz.
+
+**İlk kurulum** (registry ve `ARAF_ESCROW_ADDRESS` boş): `deploy-base-sepolia.yml` `deploy_frontend=true` ile (registry'yi kendisi yazar).
 
 **Çalışan kurulumu güncel koda taşıma** (kontrat aynı):
 
 1. `escrow-registry-adopt.yml` (yalnız registry kaydı yoksa; önce `dry_run=true`).
 2. Varsa daha eski escrow'ları owner/multisig ile `pause()` edin.
 3. **Scope Escrow Mirrors** `mode=dry-run`, ardından `mode=apply` (ayrıntı: [kapsam göçü](./DEPLOYMENT_GUIDE.md#66c-escrow-kapsamlı-mongo-göçü-scope-escrow-mirrorsyml)).
-4. `deploy-runtime-base-sepolia.yml`.
+4. `deploy-runtime-base-sepolia.yml` `deploy_frontend=true` ile (frontend backend ile aynı anda çıksın).
 5. **Scope Escrow Mirrors**'ı bir kez daha çalıştırın (dry-run, sonra apply); geciktirmeyin.
 6. `/ready` içinde `escrowRegistry.ok: true` olduğunu kontrol edin.
 
-**Yeni kontrat**: eski escrow'u `pause()` edin → `deploy-base-sepolia.yml` (rotasyon içinde çalışır) → yalnız yarım kalırsa `rotate-escrow.yml`.
+**Yeni kontrat**: eski escrow'u `pause()` edin → `deploy-base-sepolia.yml` `deploy_frontend=true` ile (rotasyon içinde çalışır) → yalnız yarım kalırsa `rotate-escrow.yml`.
 
 ### Rotasyon mu, kapsam göçü mü?
 
@@ -45,7 +47,7 @@ Tam deploy, `deploy_rewards=true` ile revenue vault + rewards'ı da deploy edebi
 | Kontrat | Library'ler + `ArafEscrow` (+ opsiyonel tUSDT, + opsiyonel vault/rewards) deploy eder | Deploy ETMEZ |
 | Adres kaynağı | Bu çalıştırmanın manifest'leri (`deployments/base-sepolia*.json`); `deploy_rewards=false` iken vault/rewards için variable yedeği | Repo variable'ları (`ARAF_ESCROW_ADDRESS`, `ARAF_DEPLOYMENT_BLOCK`, `BASE_SEPOLIA_USDT/USDC_ADDRESS`, `ARAF_REVENUE_VAULT_ADDRESS`, `ARAF_REWARDS_ADDRESS`); dolu input override'ı önceliklidir |
 | Fly secret / Vercel env | Ortak betik `.github/scripts/stage-runtime-env.sh` (aynı liste) | Aynı betik |
-| Health | `/health` 200 zorunlu; `/ready` 503 `degraded:true` ise yalnız uyarı; ardından canlı `/ready` `escrowRegistry.mode == enforce` ve `escrowRegistry.ok == true` doğrulanır (değilse job kırmızı) | Aynı (yalnız `deploy_backend=true` iken) |
+| Health | `/health` 200 zorunlu; `/ready` 503 `degraded:true` ise yalnız uyarı; ardından canlı `/ready` `escrowRegistry.mode == enforce` doğrulanır (değilse job kırmızı); `escrowRegistry.ok` workflow'da kontrol edilmez, elle bakın | Aynı (yalnız `deploy_backend=true` iken) |
 | Geri alınamaz adım | Yeni escrow (eski adres terk edilir); `deploy_rewards=true` ise `vault.setRewards` (tek sefer) | Yok |
 | Escrow registry | Kontrat deploy'undan önce durumu okur (`none` / `ACTIVE` / `ROTATING`): `none` + `ARAF_ESCROW_ADDRESS` variable'ı boş = ilk kurulum (checkpoint sıfırlama + registry'ye ilk yazım); `none` + variable dolu = hata (önce `escrow-registry-adopt.yml`); `ACTIVE` = ön kontrol + rotasyon (aşağıda); `ROTATING` = kontrat deploy edilmeden durur (`rotate-escrow.yml`, `mode=rotate`) | Registry'ye yazmaz; `araf_escrow_address` override'ı registry'den farklıysa backend bekçisi `escrow_mismatch` bildirir |
 
@@ -86,7 +88,7 @@ Bilgisayar ya da yerel CLI gerekmez; her şey tarayıcıdan yapılır.
 
 Frontend **yalnız workflow** ile çıkar (`deploy_frontend=true`; tam ya da runtime deploy).
 
-- `frontend/vercel.json` `git.deploymentEnabled=false`: Git push'ları Vercel'de otomatik deploy (preview dahil) üretmez. Ayrıca Vercel panelinden (Project → Settings → Git) Git bağlantısını kesmeniz önerilir.
+- Asıl kapatma Vercel panelinde: Settings → Git → Disconnect. `frontend/vercel.json`'daki `git.deploymentEnabled=false` yalnız Root Directory `frontend` ise etkilidir. Merge sonrası Vercel deployments kaydında yeni bir Git deploy'u olmadığını kontrol edin.
 - `VITE_*` değerleri workflow build-env'inden gelir ([ENV.md 7.2](./ENV.md#72-vercel-build-env-workflowun-verdikleri-vercel-deploy---prod---build-env-)); Vercel proje env'ine girmeyin.
 - Vercel proje env'inde runtime değerleri kalır: `ORIGIN_SHARED_SECRET`.
 - **`ORIGIN_SHARED_SECRET` elle iki yere girilir** (workflow yazmaz): `fly secrets set ORIGIN_SHARED_SECRET="<değer>" -a <FLY_APP_NAME>` ve Vercel → Settings → Environment Variables (Production), sonra frontend'i yeniden deploy edin. Ayrıntı: [ENV.md 3.1](./ENV.md#31-sunucu--ağ).
@@ -153,7 +155,7 @@ gh run watch
 
 Girdi override'ları: `araf_escrow_address`, `usdt_address`, `usdc_address`, `deployment_block`, `revenue_vault_address` + `rewards_address` (ikisi birlikte).
 
-Health: `/health` 200 dönmezse deploy başarısızdır. Backend RPC'ye ulaşamadan açıldıysa `/ready` 503 `degraded:true` döner; bu durumda iş başarılı sayılır ama `::warning::` yazar (RPC secret'larını ve Fly loglarını kontrol edin). `/health` adımından sonra `stage-runtime-env.sh guard-mode` canlı `/ready` gövdesinde `escrowRegistry.mode == enforce` **ve** `escrowRegistry.ok == true` ister; aksi hâlde (ya da okunamazsa) job kırmızı olur. `fly-secrets` her çalışmada `ESCROW_REGISTRY_GUARD_MODE=enforce` yazdığı için elle ayar gerekmez.
+Health: `/health` 200 dönmezse deploy başarısızdır. Backend RPC'ye ulaşamadan açıldıysa `/ready` 503 `degraded:true` döner; bu durumda iş başarılı sayılır ama `::warning::` yazar (RPC secret'larını ve Fly loglarını kontrol edin). `/health` adımından sonra `stage-runtime-env.sh guard-mode` canlı `/ready` gövdesinde yalnız `escrowRegistry.mode == enforce` ister; aksi hâlde (ya da okunamazsa) job kırmızı olur. `escrowRegistry.ok` değerine bakmaz; deploy sonrası `/ready` içinden elle kontrol edin. `fly-secrets` her çalışmada `ESCROW_REGISTRY_GUARD_MODE=enforce` yazdığı için elle ayar gerekmez.
 
 ## Escrow registry ve rotasyon
 

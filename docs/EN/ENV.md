@@ -263,12 +263,12 @@ Recommended free-plan profile: `LIVE_POLL_INTERVAL_MS=15000`, `WORKER_BLOCK_BATC
 | `IDENTITY_NORMALIZATION_GUARD` | `off` / `warn` / `enforce` (mixed numeric id guard) | Optional (`enforce` in prod, `warn` otherwise) | empty | empty | empty | B/.env, Fly | `app.js` |
 | `PII_IDENTITY_NORMALIZATION_GUARD` | Separate mode for PII routes | Optional (falls back to the previous variable, then `enforce`) | empty | empty | empty | B/.env, Fly | `routes/pii.js` |
 | `IDENTITY_MIGRATION_BATCH_SIZE` | Batch size for `migrate:identity` | Optional (`1000`) | empty | empty | empty | B/.env | `migrations/normalizeIdentityFields.js` |
-| `ESCROW_REGISTRY_GUARD_MODE` | Escrow registry guard (mismatch between the on-chain escrow and the configured address): `off` / `warn` / `enforce`. With `enforce` and a mismatch, the `requireFullService` gate closes the guarded write endpoints with `ESCROW_MISMATCH` `warn`: log only (once and on change) plus the `escrowRegistry` field in `/ready`; no HTTP status changes. `enforce`: on a mismatch (or an unreadable record, fail-closed) the worker is not started/is stopped, chain-bound scheduled jobs are skipped, escrow-bound routes (orders, trades, pii, receipts, stats, rewards, admin) return `503 ESCROW_MISMATCH`; auth, client logs, social links, reference ticker, feedback and `/health` stay open; `/ready` returns 503. User exit transactions go straight to the contract and are not blocked | Optional (prod `enforce`, otherwise `warn`; an invalid value logs a warning and falls back to the default) | empty | `enforce` (workflow writes it) | empty | B/.env, Fly | `services/escrowRegistryGuard.js` |
+| `ESCROW_REGISTRY_GUARD_MODE` | Escrow registry guard (mismatch between the on-chain escrow and the configured address): `off` / `warn` / `enforce`. `warn`: log only (once and on change) plus the `escrowRegistry` field in `/ready`; no HTTP status changes. `enforce`: on a mismatch (or an unreadable record, fail-closed) the worker is not started/is stopped, chain-bound scheduled jobs are skipped, escrow-bound routes (orders, trades, pii, receipts, stats, rewards, admin) return `503 ESCROW_MISMATCH` through the `requireFullService` gate; auth, client logs, social links, reference ticker, feedback and `/health` stay open; `/ready` returns 503. User exit transactions go straight to the contract and are not blocked | Optional (prod `enforce`, otherwise `warn`; an invalid value logs a warning and falls back to the default) | empty | `enforce` (workflow writes it) | empty | B/.env, Fly | `services/escrowRegistryGuard.js` |
 | `ESCROW_REGISTRY_GUARD_INTERVAL_MS` | Guard check interval (ms; positive integer, otherwise default) | Optional (`60000`) | empty | empty | empty | B/.env, Fly | `app.js` |
 
 ### 3.10 Scheduled jobs (ms; positive integers only, otherwise the default; upper limit 2 147 483 647)
 
-All are optional; set in `B/.env` or Fly; used at `app.js` (`_envMs`) and `app.js`. The `JOB_LOCK_*` variables are read in `services/jobLock.js` (positive number, otherwise default; no upper bound rule).
+All are optional; set in `B/.env` or Fly; used at `app.js` (`_envMs`). The `JOB_LOCK_*` variables are read in `services/jobLock.js` (positive number, otherwise default; no upper bound rule).
 
 | Variable | Default | Note |
 |---|---|---|
@@ -405,7 +405,7 @@ Full deploy: `deploy-base-sepolia.yml` 'Stage backend secrets on Fly' step · ru
 | `KMS_PROVIDER` | fixed `env` |
 | `ALLOW_ENV_KMS_ON_TESTNET` | fixed `yes` |
 | `EXPECTED_CHAIN_ID` | fixed `84532` |
-| `ESCROW_REGISTRY_GUARD_MODE` | constant `enforce`; after the deploy the `guard-mode` step requires `escrowRegistry.mode=enforce` **and** `escrowRegistry.ok=true` in the live `/ready`, otherwise the job fails |
+| `ESCROW_REGISTRY_GUARD_MODE` | constant `enforce`; after the deploy the `guard-mode` step requires only `escrowRegistry.mode=enforce` in the live `/ready`, otherwise the job fails; check `escrowRegistry.ok` by hand in `/ready` |
 | `ARAF_ESCROW_ADDRESS` | full: from the deploy manifest (`escrowAddress`); runtime: variable/input |
 | `BASE_SEPOLIA_USDT_ADDRESS`, `BASE_SEPOLIA_USDC_ADDRESS` | full: manifest `tokens[]`; runtime: variable/input |
 | `ARAF_DEPLOYMENT_BLOCK` | full: block of the `deployTxHash` receipt; runtime: variable/input (cannot be 0) |
@@ -440,7 +440,7 @@ Full: `deploy-base-sepolia.yml` 'Deploy frontend to Vercel' step · runtime: `de
 
 `VITE_REVENUE_VAULT_ADDRESS` / `VITE_REWARDS_ADDRESS`: passed when the resolved `REVENUE_VAULT` / `REWARDS` addresses are non-empty (same source as in 7.1); when vault/rewards are not bound to this escrow both are passed **empty** (to override a stale value in the project env).
 
-**The workflow is the only deploy path for the frontend** (`deploy_frontend=true`). With `git.deploymentEnabled=false` in `frontend/vercel.json`, Git pushes do not deploy; disconnecting the Git integration in the Vercel dashboard is also recommended. `VITE_*` values are not entered in the Vercel project env (they come from build-env); runtime values such as `ORIGIN_SHARED_SECRET` stay in the project env.
+**The workflow is the only deploy path for the frontend** (`deploy_frontend=true`). The real switch-off is in the Vercel dashboard: Settings → Git → Disconnect. `git.deploymentEnabled=false` in `frontend/vercel.json` only takes effect when the Root Directory is `frontend`. After a merge, check that the Vercel deployments log shows no new Git deploy. `VITE_*` values are not entered in the Vercel project env (they come from build-env); runtime values such as `ORIGIN_SHARED_SECRET` stay in the project env.
 
 `VITE_API_URL` is deliberately not supplied (an absolute URL is rejected in production; `/api` goes through the `vercel.json` rewrite). Right before the Vercel deploy, the workflow rewrites the `/api/(.*)` rewrite target in the runner's copy of `frontend/vercel.json` to `https://${FLY_APP_NAME}.fly.dev/api/$1` (`FLY_APP_NAME` is validated against `^[a-z0-9-]+$`; the repo file does not change). The Vercel CLI version is pinned (`vercel@62.7.0`).
 

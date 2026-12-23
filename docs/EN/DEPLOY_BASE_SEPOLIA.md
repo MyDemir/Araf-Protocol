@@ -17,18 +17,20 @@ The full deploy can also deploy the revenue vault + rewards with `deploy_rewards
 
 ## The right order
 
-**First install** (registry and `ARAF_ESCROW_ADDRESS` empty): `deploy-base-sepolia.yml` (it writes the registry itself).
+Vercel's automatic Git deploy is turned off and the `deploy_frontend` input defaults to `false`; without it the frontend does not go live.
+
+**First install** (registry and `ARAF_ESCROW_ADDRESS` empty): `deploy-base-sepolia.yml` with `deploy_frontend=true` (it writes the registry itself).
 
 **Moving a running install to current code** (same contract):
 
 1. `escrow-registry-adopt.yml` (only if there is no registry record; `dry_run=true` first).
 2. `pause()` any older escrows with the owner/multisig.
 3. **Scope Escrow Mirrors** `mode=dry-run`, then `mode=apply` (details: [scope migration](./DEPLOYMENT_GUIDE.md#66c-escrow-scoped-mongo-migration-scope-escrow-mirrorsyml)).
-4. `deploy-runtime-base-sepolia.yml`.
+4. `deploy-runtime-base-sepolia.yml` with `deploy_frontend=true` (so the frontend ships together with the backend).
 5. Run **Scope Escrow Mirrors** once more (dry-run, then apply); do not delay.
 6. Check that `/ready` shows `escrowRegistry.ok: true`.
 
-**New contract**: `pause()` the old escrow → `deploy-base-sepolia.yml` (the rotation runs inside it) → `rotate-escrow.yml` only if it stops midway.
+**New contract**: `pause()` the old escrow → `deploy-base-sepolia.yml` with `deploy_frontend=true` (the rotation runs inside it) → `rotate-escrow.yml` only if it stops midway.
 
 ### Rotation or scope migration?
 
@@ -47,7 +49,7 @@ The full deploy can also deploy the revenue vault + rewards with `deploy_rewards
 | Contracts | Deploys the libraries + `ArafEscrow` (+ optional tUSDT, + optional vault/rewards) | Deploys NOTHING |
 | Address source | This run's manifests (`deployments/base-sepolia*.json`); with `deploy_rewards=false` the vault/rewards variables are the fallback | Repository variables (`ARAF_ESCROW_ADDRESS`, `ARAF_DEPLOYMENT_BLOCK`, `BASE_SEPOLIA_USDT/USDC_ADDRESS`, `ARAF_REVENUE_VAULT_ADDRESS`, `ARAF_REWARDS_ADDRESS`); a non-empty input override wins |
 | Fly secrets / Vercel env | Shared script `.github/scripts/stage-runtime-env.sh` (same list) | Same script |
-| Health | `/health` must be 200; `/ready` 503 `degraded:true` is only a warning; then the live `/ready` `escrowRegistry.mode == enforce` and `escrowRegistry.ok == true` are verified (the job fails otherwise) | Same (only when `deploy_backend=true`) |
+| Health | `/health` must be 200; `/ready` 503 `degraded:true` is only a warning; then the live `/ready` `escrowRegistry.mode == enforce` is verified (the job fails otherwise); the workflow does not check `escrowRegistry.ok`, check it by hand | Same (only when `deploy_backend=true`) |
 | Irreversible step | New escrow (the old address is abandoned); with `deploy_rewards=true`, `vault.setRewards` (one-shot) | None |
 | Escrow registry | Reads the state before the contract deploy (`none` / `ACTIVE` / `ROTATING`): `none` + empty `ARAF_ESCROW_ADDRESS` variable = first install (checkpoint reset + first registry write); `none` + variable set = error (run `escrow-registry-adopt.yml` first); `ACTIVE` = precheck + rotation (below); `ROTATING` = stops without deploying a contract (`rotate-escrow.yml`, `mode=rotate`) | Does not write the registry; if an `araf_escrow_address` override differs from the registry the backend guard reports `escrow_mismatch` |
 
@@ -88,7 +90,7 @@ No computer or local CLI needed; everything is done from the browser.
 
 The frontend ships **only through the workflow** (`deploy_frontend=true`; full or runtime deploy).
 
-- `git.deploymentEnabled=false` in `frontend/vercel.json`: Git pushes create no automatic Vercel deploys (previews included). Disconnecting Git in the Vercel dashboard (Project → Settings → Git) is also recommended.
+- The real switch-off is in the Vercel dashboard: Settings → Git → Disconnect. `git.deploymentEnabled=false` in `frontend/vercel.json` only takes effect when the Root Directory is `frontend`. After a merge, check that the Vercel deployments log shows no new Git deploy.
 - `VITE_*` values come from the workflow build-env ([ENV.md 7.2](./ENV.md#72-vercel-build-env-what-the-workflow-supplies-vercel-deploy---prod---build-env-)); do not enter them in the Vercel project env.
 - Runtime values stay in the Vercel project env: `ORIGIN_SHARED_SECRET`.
 - **`ORIGIN_SHARED_SECRET` is entered by hand in two places** (the workflow does not write it): `fly secrets set ORIGIN_SHARED_SECRET="<value>" -a <FLY_APP_NAME>` and Vercel → Settings → Environment Variables (Production), then redeploy the frontend. Details: [ENV.md 3.1](./ENV.md#31-server--network).
@@ -155,7 +157,7 @@ gh run watch
 
 Input overrides: `araf_escrow_address`, `usdt_address`, `usdc_address`, `deployment_block`, `revenue_vault_address` + `rewards_address` (together).
 
-Health: the deploy fails if `/health` is not 200. If the backend started without reaching the RPC, `/ready` returns 503 `degraded:true`; the job still succeeds but emits a `::warning::` (check the RPC secrets and Fly logs). After the health step, `stage-runtime-env.sh guard-mode` requires `escrowRegistry.mode == enforce` **and** `escrowRegistry.ok == true` in the live `/ready` body; otherwise (or if unreadable) the job fails. `fly-secrets` writes `ESCROW_REGISTRY_GUARD_MODE=enforce` on every run, so no manual setting is needed.
+Health: the deploy fails if `/health` is not 200. If the backend started without reaching the RPC, `/ready` returns 503 `degraded:true`; the job still succeeds but emits a `::warning::` (check the RPC secrets and Fly logs). After the health step, `stage-runtime-env.sh guard-mode` requires only `escrowRegistry.mode == enforce` in the live `/ready` body; otherwise (or if unreadable) the job fails. It does not look at `escrowRegistry.ok`; check that by hand in `/ready` after the deploy. `fly-secrets` writes `ESCROW_REGISTRY_GUARD_MODE=enforce` on every run, so no manual setting is needed.
 
 ## Escrow registry and rotation
 

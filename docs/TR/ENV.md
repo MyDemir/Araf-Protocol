@@ -261,12 +261,12 @@ Aylık CU tahmini (`eth_getLogs` ~75 CU + `eth_blockNumber` ~10 CU = tur başın
 | `IDENTITY_NORMALIZATION_GUARD` | `off` / `warn` / `enforce` (karışık numeric id guard'ı) | Opsiyonel (prod `enforce`, diğer `warn`) | boş | boş | boş | B/.env, Fly | `app.js` |
 | `PII_IDENTITY_NORMALIZATION_GUARD` | PII route'ları için ayrı mod | Opsiyonel (önceki değişken, o da yoksa `enforce`) | boş | boş | boş | B/.env, Fly | `routes/pii.js` |
 | `IDENTITY_MIGRATION_BATCH_SIZE` | `migrate:identity` batch boyutu | Opsiyonel (`1000`) | boş | boş | boş | B/.env | `migrations/normalizeIdentityFields.js` |
-| `ESCROW_REGISTRY_GUARD_MODE` | Escrow kayıt bekçisi (zincirdeki escrow ile yapılandırılan adres uyuşmazlığı): `off` / `warn` / `enforce`. `enforce` ve uyuşmazlıkta `requireFullService` kapısı korumalı yazma uçlarını `ESCROW_MISMATCH` ile kapatır `warn`: yalnız log (tek seferlik ve değişince) ve `/ready` içinde `escrowRegistry` bilgi alanı; HTTP kodu değişmez. `enforce`: uyumsuzlukta (ya da kayıt okunamazsa, fail-closed) worker başlatılmaz/durdurulur, zincire bağlı zamanlanmış işler atlanır, escrow'a bağlı route'lar (orders, trades, pii, receipts, stats, rewards, admin) `503 ESCROW_MISMATCH` döner; auth, istemci logu, sosyal bağlantılar, referans ticker, feedback ve `/health` açık kalır; `/ready` 503 döner. Kullanıcı çıkış işlemleri doğrudan kontrata gittiği için engellenmez | Opsiyonel (prod `enforce`, diğer `warn`; geçersiz değer uyarı loglar ve varsayılana düşer) | boş | `enforce` (workflow yazar) | boş | B/.env, Fly | `services/escrowRegistryGuard.js` |
+| `ESCROW_REGISTRY_GUARD_MODE` | Escrow kayıt bekçisi (zincirdeki escrow ile yapılandırılan adres uyuşmazlığı): `off` / `warn` / `enforce`. `warn`: yalnız log (tek seferlik ve değişince) ve `/ready` içinde `escrowRegistry` bilgi alanı; HTTP kodu değişmez. `enforce`: uyumsuzlukta (ya da kayıt okunamazsa, fail-closed) worker başlatılmaz/durdurulur, zincire bağlı zamanlanmış işler atlanır, escrow'a bağlı route'lar (orders, trades, pii, receipts, stats, rewards, admin) `requireFullService` kapısıyla `503 ESCROW_MISMATCH` döner; auth, istemci logu, sosyal bağlantılar, referans ticker, feedback ve `/health` açık kalır; `/ready` 503 döner. Kullanıcı çıkış işlemleri doğrudan kontrata gittiği için engellenmez | Opsiyonel (prod `enforce`, diğer `warn`; geçersiz değer uyarı loglar ve varsayılana düşer) | boş | `enforce` (workflow yazar) | boş | B/.env, Fly | `services/escrowRegistryGuard.js` |
 | `ESCROW_REGISTRY_GUARD_INTERVAL_MS` | Bekçi kontrol aralığı (ms; pozitif tam sayı, aksi halde varsayılan) | Opsiyonel (`60000`) | boş | boş | boş | B/.env, Fly | `app.js` |
 
 ### 3.10 Zamanlanmış işler (ms; yalnız pozitif tam sayı, aksi halde varsayılan; üst sınır 2 147 483 647)
 
-Hepsi opsiyoneldir; `B/.env` ya da Fly'a girilir; kullanıldığı yer `app.js` (`_envMs`) ve `app.js`. `JOB_LOCK_*` değişkenleri `services/jobLock.js` içinde okunur (pozitif sayı, aksi halde varsayılan; üst sınır kuralı yok).
+Hepsi opsiyoneldir; `B/.env` ya da Fly'a girilir; kullanıldığı yer `app.js` (`_envMs`). `JOB_LOCK_*` değişkenleri `services/jobLock.js` içinde okunur (pozitif sayı, aksi halde varsayılan; üst sınır kuralı yok).
 
 | Değişken | Varsayılan | Not |
 |---|---|---|
@@ -403,7 +403,7 @@ Tam deploy: `deploy-base-sepolia.yml` 'Stage backend secrets on Fly' adımı · 
 | `KMS_PROVIDER` | sabit `env` |
 | `ALLOW_ENV_KMS_ON_TESTNET` | sabit `yes` |
 | `EXPECTED_CHAIN_ID` | sabit `84532` |
-| `ESCROW_REGISTRY_GUARD_MODE` | sabit `enforce`; deploy sonrası `guard-mode` adımı canlı `/ready` içinde `escrowRegistry.mode=enforce` **ve** `escrowRegistry.ok=true` ister, aksi hâlde job kırmızı |
+| `ESCROW_REGISTRY_GUARD_MODE` | sabit `enforce`; deploy sonrası `guard-mode` adımı canlı `/ready` içinde yalnız `escrowRegistry.mode=enforce` ister, aksi hâlde job kırmızı; `escrowRegistry.ok` değerini `/ready`'den elle kontrol edin |
 | `ARAF_ESCROW_ADDRESS` | tam: deploy manifestinden (`escrowAddress`); runtime: variable/girdi |
 | `BASE_SEPOLIA_USDT_ADDRESS`, `BASE_SEPOLIA_USDC_ADDRESS` | tam: manifest `tokens[]`; runtime: variable/girdi |
 | `ARAF_DEPLOYMENT_BLOCK` | tam: `deployTxHash` receipt bloğu; runtime: variable/girdi (0 olamaz) |
@@ -438,7 +438,7 @@ Tam: `deploy-base-sepolia.yml` 'Deploy frontend to Vercel' adımı · runtime: `
 
 `VITE_REVENUE_VAULT_ADDRESS` / `VITE_REWARDS_ADDRESS`: çözülen `REVENUE_VAULT` / `REWARDS` adresleri doluysa verilir (kaynak 7.1'deki gibi); vault/rewards bu escrow'a bağlı değilse ikisi de **boş** değerle verilir (proje env'indeki eski değer ezilsin diye).
 
-**Frontend'in tek deploy yolu workflow'dur** (`deploy_frontend=true`). `frontend/vercel.json` `git.deploymentEnabled=false` ile Git push'ları deploy etmez; ayrıca Vercel panelinden Git bağlantısını kesmeniz önerilir. `VITE_*` değerleri Vercel proje env'ine girilmez (build-env'den gelir); proje env'inde `ORIGIN_SHARED_SECRET` gibi runtime değerleri kalır.
+**Frontend'in tek deploy yolu workflow'dur** (`deploy_frontend=true`). Asıl kapatma Vercel panelinde: Settings → Git → Disconnect. `frontend/vercel.json`'daki `git.deploymentEnabled=false` yalnız Root Directory `frontend` ise etkilidir. Merge sonrası Vercel deployments kaydında yeni bir Git deploy'u olmadığını kontrol edin. `VITE_*` değerleri Vercel proje env'ine girilmez (build-env'den gelir); proje env'inde `ORIGIN_SHARED_SECRET` gibi runtime değerleri kalır.
 
 `VITE_API_URL` bilerek verilmez (production'da mutlak URL reddedilir; `/api` `vercel.json` rewrite'ından gider). Vercel deploy'undan hemen önce workflow, runner üzerindeki `frontend/vercel.json` kopyasında `/api/(.*)` rewrite hedefini `https://${FLY_APP_NAME}.fly.dev/api/$1` olarak yeniden yazar (`FLY_APP_NAME` `^[a-z0-9-]+$` doğrulanır; repo dosyası değişmez). Vercel CLI sürümü sabit (`vercel@62.7.0`).
 

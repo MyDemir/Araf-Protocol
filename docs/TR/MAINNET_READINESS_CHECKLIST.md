@@ -119,10 +119,10 @@ Aşağıdaki sıra **bozulmamalıdır**:
 Komutlar kök dizinden çalışır.
 
 1. **Token config doğrulaması (kanonik getter)**: `deploy.js` her token için `getTokenConfig` değerini geri okuyup karşılaştırır; testleri `npm --prefix contracts test -- --grep "deploy script"`. Dağıtılmış kontratta ayrı bir salt okunur komut henüz yazılmadı.
-2. **Ownership doğrulaması**: vault/rewards için `REWARDS_OP=verify` (`npm --prefix contracts run verify:rewards`, base-sepolia; mainnet'te `npx hardhat run scripts/rewardsOps.js --network base`, `contracts/` içinden). `escrow.owner()` için ayrı komut henüz yazılmadı.
+2. **Ownership doğrulaması**: vault/rewards için `REWARDS_OP=verify` (`npm --prefix contracts run verify:rewards`, base-sepolia; mainnet'te `REWARDS_OP=verify npx hardhat run scripts/rewardsOps.js --network base`, `contracts/` içinden). `escrow.owner()` için ayrı komut henüz yazılmadı.
 3. **Chain fail-closed doğrulaması**: `npm --prefix backend test -- expectedChain`
 4. **Worker checkpoint + finality doğrulaması**: `npm --prefix backend test -- eventListener.finalityDepth eventListener.replayCheckpoint`
-5. **Health / readiness doğrulaması**: §5'teki `curl` komutları; canlı backend'de `FLY_APP_NAME=<app> bash .github/scripts/stage-runtime-env.sh health` ve `... guard-mode` (`escrowRegistry.mode=enforce` ve `ok=true`).
+5. **Health / readiness doğrulaması**: §5'teki `curl` komutları; canlı backend'de `FLY_APP_NAME=<app> bash .github/scripts/stage-runtime-env.sh health` ve `... guard-mode` (yalnız `escrowRegistry.mode=enforce`'a bakar); `escrowRegistry.ok: true` olduğunu `/ready`'den elle kontrol edin.
 6. **Frontend production policy doğrulaması**: `npm --prefix frontend test -- chainPolicy`
 7. **Reward/game-theory guardrail doğrulaması**: `npm --prefix contracts test -- --grep "ArafRewards|Proof of Peace|partial settlement"`
 
