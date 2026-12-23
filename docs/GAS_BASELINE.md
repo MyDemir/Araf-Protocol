@@ -276,3 +276,27 @@ BLG-FL-0001: her fill hazine adresini yeni bir storage slotuna (`tradeTreasury[t
 The other 22 measured operations move by 0 to +177 gas (largest: `autoRelease` 277,513 → 277,690); the tables above
 are not restated for them. / Diğer 22 işlem 0 ile +177 gas arasında oynar (en büyüğü `autoRelease`); onlar için
 yukarıdaki tablolar yeniden yazılmadı.
+
+## User fee ceiling on create (2026-12-23) / Create'te kullanıcı ücret tavanı
+
+`createSellOrder` / `createBuyOrder` take a new last parameter `uint16 _maxFeeBps`; `_createOrder` reverts with
+`FeeAboveMax()` if the current `takerFeeBps` or `makerFeeBps` exceeds it. Both fee slots are now read on every create
+(tier 0 sell previously skipped the `makerFeeBps` read), plus one extra calldata word. Measured with
+`npm --prefix contracts run gas:baseline`.
+
+`createSellOrder` / `createBuyOrder` yeni son parametre `uint16 _maxFeeBps` alır; güncel `takerFeeBps` ya da
+`makerFeeBps` bunu aşarsa `_createOrder` `FeeAboveMax()` ile revert eder. Her create iki ücret slotunu da okur
+(tier 0 satış önceden `makerFeeBps` okumuyordu) ve bir calldata kelimesi eklenir. Aynı komutla ölçüldü.
+
+| Operation | Before | After | Δ gas | Δ % |
+|---|---:|---:|---:|---:|
+| `createSellOrder_t0` | 255,380 | 257,460 | +2,080 | +0.8% |
+| `createSellOrder_t2` | 277,932 | 278,012 | +80 | +0.0% |
+| `createBuyOrder_t2` | 262,923 | 263,850 | +927 | +0.4% |
+
+The other 23 measured operations move by -22 to +22 gas (dispatch order); fill/settlement paths are unchanged.
+/ Diğer 23 işlem -22 ile +22 gas arasında oynar; fill/kapanış yolları değişmez.
+
+| Bytecode (deployed) | Before | After | Δ | EIP-170 headroom |
+|---|---:|---:|---:|---:|
+| `ArafEscrow` | 22,888 | 23,017 | +129 | 1,559 |
