@@ -944,6 +944,8 @@ export const buildProfileActions = ({
   setIsRegisteringWallet,
   setIsWalletRegistered,
   setHasPayoutProfile = null,
+  setPayoutRailDisabled = null,
+  clearPayoutProfileDraft = null,
 }) => {
   const handleUpdatePII = async (e) => {
     e.preventDefault();
@@ -985,6 +987,44 @@ export const buildProfileActions = ({
     }
   };
 
+  const handleDeletePII = async () => {
+    if (isContractLoading) return;
+    if (!requireSignedSessionForActiveWallet()) return;
+    try {
+      setIsContractLoading(true);
+      const res = await authenticatedFetch(buildApiUrl('auth/profile'), { method: 'DELETE' });
+      const readBody = async () => {
+        try { return (await res.json()) || {}; } catch { return {}; }
+      };
+      if (!res.ok) {
+        const body = await readBody();
+        if (res.status === 409) {
+          // [TR] Oturum-cüzdan uyuşmazlığını authenticatedFetch işler; burada sessiz dönülür.
+          if (body.code === 'SESSION_WALLET_MISMATCH') return;
+          if (body.code === 'PROFILE_LOCKED_OPEN_ACTIVITY') {
+            throw new Error(lang === 'TR'
+              ? 'Açık işlem ya da emir varken ödeme profili silinemez. Önce emirlerinizi kapatın ve işlemlerinizi tamamlayın.'
+              : 'Payout profile cannot be deleted while you have open trades or orders. Close your orders and complete your trades first.');
+          }
+          if (body.code === 'PROFILE_UPDATE_CONFLICT') {
+            throw new Error(lang === 'TR' ? 'Profil başka bir oturumda güncellendi, lütfen yeniden deneyin.' : 'Your profile was updated elsewhere, please try again.');
+          }
+        }
+        throw new Error(body.error || (lang === 'TR' ? 'Silme başarısız oldu.' : 'Delete failed.'));
+      }
+      if (typeof setHasPayoutProfile === 'function') setHasPayoutProfile(false);
+      // [TR] Silinen profilin rail'i de yok; "rail kapalı" durumu ve formdaki eski değerler temizlenir.
+      if (typeof setPayoutRailDisabled === 'function') setPayoutRailDisabled(false);
+      if (typeof clearPayoutProfileDraft === 'function') clearPayoutProfileDraft();
+      showToast(lang === 'TR' ? 'Ödeme profili silindi.' : 'Payout profile deleted.', 'success');
+    } catch (err) {
+      console.error('PII delete error:', err);
+      showToast(err.message || (lang === 'TR' ? 'Profil silme başarısız.' : 'Profile deletion failed.'), 'error');
+    } finally {
+      setIsContractLoading(false);
+    }
+  };
+
   const handleRegisterWallet = async () => {
     if (isRegisteringWallet || isWalletRegistered) return;
     try {
@@ -1013,7 +1053,7 @@ export const buildProfileActions = ({
     }
   };
 
-  return { handleUpdatePII, handleRegisterWallet };
+  return { handleUpdatePII, handleDeletePII, handleRegisterWallet };
 };
 
 export const buildOrderActions = ({

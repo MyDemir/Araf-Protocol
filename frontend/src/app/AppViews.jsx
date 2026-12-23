@@ -1118,6 +1118,9 @@ export const buildAppViews = (ctx) => {
         paymentRiskConfig={ctx.paymentRiskConfig}
         setPayoutProfileDraft={ctx.setPayoutProfileDraft}
         handleUpdatePII={ctx.handleUpdatePII}
+        handleDeletePII={ctx.handleDeletePII}
+        hasPayoutProfile={ctx.hasPayoutProfile}
+        payoutRailDisabled={ctx.payoutRailDisabled}
         userReputation={lp ? lp.userReputation : userReputation}
         reputationPolicy={lp ? lp.reputationPolicy : ctx.reputationPolicy}
         sybilStatus={lp ? lp.sybilStatus : sybilStatus}

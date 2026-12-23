@@ -20,6 +20,9 @@ export const PaymentProfilePanel = ({
   payoutProfileDraft,
   setPayoutProfileDraft,
   handleUpdatePII,
+  handleDeletePII,
+  hasPayoutProfile = null,
+  payoutRailDisabled = false,
   canonicalizePayoutProfileDraft = identity,
   isContractLoading = false,
   paymentRiskConfig = null,
@@ -62,6 +65,9 @@ export const PaymentProfilePanel = ({
 
   // [TR] İstemci ön kontrolü (asıl doğrulama backend'de): yalnız katalog alanlı rail'lerde, gönderim denenince hatalar görünür.
   const [attempted, setAttempted] = useState(false);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  // [TR] Rail kapalıyken hasPayoutProfile false sunulur ama profil kayıtlıdır; silinebilmelidir.
+  const hasSavedProfile = hasPayoutProfile === true || payoutRailDisabled;
   const fieldErrors = dynamicRail ? validateCatalogRail(dynamicRail, fields) : {};
   const countryValue = String(draft.country || '').toUpperCase();
   const countryError = freeCountry
@@ -240,6 +246,28 @@ export const PaymentProfilePanel = ({
         {isContractLoading ? (isTR ? 'Kaydediliyor…' : 'Saving…') : (isTR ? 'Kaydet' : 'Save')}
       </button>
       <p className="text-xs text-textMuted flex items-center justify-center gap-1.5"><Lock className="w-3.5 h-3.5" strokeWidth={1.8} aria-hidden="true" />{isTR ? 'Şifreli saklanır, zincire yazılmaz.' : 'Stored encrypted, never on-chain.'}</p>
+
+      {hasSavedProfile && handleDeletePII && (confirmingDelete ? (
+        <div data-testid="payout-delete-confirm" className="bg-danger/10 border border-danger/40 rounded-lg p-3">
+          <p className="text-sm text-textPrimary mb-2">
+            {isTR
+              ? 'Emin misiniz? Bu işlem kayıtlı ödeme bilgilerinizi kalıcı olarak siler.'
+              : 'Are you sure? This permanently deletes your saved payment details.'}
+          </p>
+          <div className="flex gap-2">
+            <button type="button" disabled={isContractLoading} onClick={() => { setConfirmingDelete(false); handleDeletePII(); }} className="flex-1 bg-danger text-[color:var(--color-on-danger)] text-xs font-bold py-2 rounded-lg disabled:opacity-50">
+              {isTR ? 'Evet, sil' : 'Yes, delete'}
+            </button>
+            <button type="button" onClick={() => setConfirmingDelete(false)} className="flex-1 bg-elevated border border-borderStrong text-textSecondary text-xs font-bold py-2 rounded-lg">
+              {isTR ? 'Vazgeç' : 'Cancel'}
+            </button>
+          </div>
+        </div>
+      ) : (
+        <button type="button" disabled={isContractLoading} onClick={() => setConfirmingDelete(true)} className="w-full border border-danger/40 text-danger hover:bg-danger/10 disabled:opacity-50 text-sm font-bold px-4 py-2.5 rounded-lg">
+          {isTR ? 'Ödeme profilini sil' : 'Delete payout profile'}
+        </button>
+      ))}
     </form>
   );
 };
