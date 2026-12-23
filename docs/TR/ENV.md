@@ -339,7 +339,7 @@ Değerler **build sırasında** sabitlenir; Vercel'de değişiklik için yeniden
 | `VITE_SOCIAL_FARCASTER` | Sosyal bağlantı: Farcaster | Opsiyonel (boşsa gizli) | boş | boş | boş | F/.env, Vercel | `AppViews.jsx:72` |
 | `VITE_PUBLIC_URL` | Genel https origin (sonda `/` yok); tüm mutlak meta URL'lerinin ve `dist/.well-known/farcaster.json` kaynağı | Opsiyonel (boşsa fc:*/farcaster.json üretilmez + build uyarısı) | boş | boş | `https://$FRONTEND_DOMAIN` (workflow) | F/.env, Vercel build | `frontend/build/miniappMeta.js` |
 | `VITE_BASE_APP_ID` | `base:app_id` meta etiketi değeri | Opsiyonel | proje kimliği | proje kimliği | opsiyonel (variable) | F/.env, Vercel build | `frontend/build/miniappMeta.js` |
-| `VITE_BASE_BUILDER_CODE` | Base Builder Code (ERC-8021): her kontrat yazmasının calldata sonuna atıf eki olarak eklenir; geçersizse (basılabilir ASCII değil ya da 255'ten uzun) ek konmaz | Opsiyonel (boşsa koddaki varsayılan `bc_8rl9wmjx`) | boş | boş | boş | F/.env, Vercel build | `frontend/src/app/builderCode.js` |
+| `VITE_BASE_BUILDER_CODE` | Base Builder Code (ERC-8021): her kontrat yazmasının calldata sonuna atıf eki olarak eklenir; geçersizse (basılabilir ASCII değil ya da 255'ten uzun) ek konmaz | Opsiyonel (boşsa koddaki varsayılan `bc_8rl9wmjx`) | boş | boş | boş | F/.env, Vercel build (workflow variable) | `frontend/src/app/builderCode.js` |
 | `FARCASTER_ACCOUNT_ASSOCIATION_HEADER` / `_PAYLOAD` / `_SIGNATURE` | farcaster.json için imzalı alan adı ilişkisi (gizli değil ama alan adına bağlı); üçü birlikte ya hiçbiri | Opsiyonel | boş | boş | opsiyonel (variable) | F/.env, Vercel build | `frontend/build/miniappMeta.js` |
 
 Yerelde Sepolia build'i için `npm run build:frontend:testnet` (`package.json:13`) `VITE_TARGET_CHAIN=base-sepolia` verir. `contracts/scripts/deploy.js` yalnız local ağda `VITE_ESCROW_ADDRESS`, `VITE_USDT_ADDRESS`, `VITE_USDC_ADDRESS` değerlerini `frontend/.env`'e kendisi yazar (`deploy.js:281-316`, `:486`). Public ağda yazmaz.
@@ -433,6 +433,7 @@ Tam: `deploy-base-sepolia.yml` 'Deploy frontend to Vercel' adımı · runtime: `
 | `VITE_ESCROW_ADDRESS` | deploy manifesti ya da variable/girdi | 223 / 219 |
 | `VITE_USDT_ADDRESS`, `VITE_USDC_ADDRESS` | aynı kaynak | 224-225 / 220-221 |
 | `VITE_RPC_URL` | GitHub variable `VITE_RPC_URL`; boşsa verilmez | 227 / 223 |
+| `VITE_BASE_BUILDER_CODE` | GitHub variable `VITE_BASE_BUILDER_CODE`; boşsa verilmez, frontend koddaki varsayılanı kullanır | 542 / 282 |
 
 `VITE_REVENUE_VAULT_ADDRESS` / `VITE_REWARDS_ADDRESS`: yalnız repo variable `ARAF_REVENUE_VAULT_ADDRESS` / `ARAF_REWARDS_ADDRESS` tanımlıysa (adres regex'i) verilir.
 

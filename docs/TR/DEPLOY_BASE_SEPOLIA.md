@@ -56,6 +56,7 @@ Tam deploy, `deploy_rewards=true` ile revenue vault + rewards'ı da deploy edebi
 | `EXPECTED_CHAIN_ID` | Opsiyonel; boş ya da `84532` olmalı (workflow her zaman 84532 yazar) | `84532` |
 | `VITE_RPC_URL` | Opsiyonel; frontend birincil RPC (PUBLIC olur, kısıtlı/ayrı key kullanın) | `https://...` |
 | `VITE_WALLETCONNECT_PROJECT_ID` | Opsiyonel; WalletConnect/Reown proje kimliği (PUBLIC; secret değil, variable). Boşsa workflow uyarı verir ve WalletConnect kapalı olur | 32 hex |
+| `VITE_BASE_BUILDER_CODE` | Opsiyonel; Base Builder Code (PUBLIC; secret değil, variable). Boşsa frontend koddaki varsayılanı kullanır | |
 | `VITE_BASE_APP_ID`, `FARCASTER_ACCOUNT_ASSOCIATION_HEADER/_PAYLOAD/_SIGNATURE` | Opsiyonel; bkz. Farcaster bölümü | |
 | `ARAF_ESCROW_ADDRESS` | Deploy SONRASI yazılır (runtime workflow, `escrow-registry-adopt.yml` ve `rotate-escrow.yml` bunu okur); `GH_VARIABLES_TOKEN` varsa tam deploy YALNIZ registry yeni escrow'a geçtikten sonra (rotasyon ya da ilk kurulum registry yazımı başarılı) kendisi yazar. İlk kurulumda BOŞ olmalı; dolu ve registry yoksa tam deploy hata verir. Rotasyonda `ACTIVE` registry bu değişkenle birebir aynı olmak zorundadır | `0x...` |
 | `ARAF_DEPLOYMENT_BLOCK` | Deploy SONRASI yazılır (aynı şekilde); `rotate-escrow.yml` pozitif tamsayı bekler | `12345678` |

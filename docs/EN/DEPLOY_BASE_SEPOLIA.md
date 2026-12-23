@@ -58,6 +58,7 @@ Important: `MASTER_ENCRYPTION_KEY` must be generated once and NEVER CHANGED (exi
 | `EXPECTED_CHAIN_ID` | Optional; must be empty or `84532` (the workflow always writes 84532) | `84532` |
 | `VITE_RPC_URL` | Optional; frontend primary RPC (becomes PUBLIC, use a restricted/separate key) | `https://...` |
 | `VITE_WALLETCONNECT_PROJECT_ID` | Optional; WalletConnect/Reown project id (PUBLIC; a variable, not a secret). When empty the workflow warns and WalletConnect stays off | 32 hex |
+| `VITE_BASE_BUILDER_CODE` | Optional; Base Builder Code (PUBLIC; a variable, not a secret). When empty the frontend uses the in-code default | |
 | `VITE_BASE_APP_ID`, `FARCASTER_ACCOUNT_ASSOCIATION_HEADER/_PAYLOAD/_SIGNATURE` | Optional; see the Farcaster section | |
 | `ARAF_ESCROW_ADDRESS` | Written AFTER deploy (read by the runtime workflow, `escrow-registry-adopt.yml` and `rotate-escrow.yml`); if `GH_VARIABLES_TOKEN` exists, the full deploy writes it itself ONLY after the registry has switched to the new escrow (rotation, or the first-install registry write, succeeded). Must be EMPTY on a first install; if it is set and no registry exists the full deploy fails. During a rotation the `ACTIVE` registry must equal this variable exactly | `0x...` |
 | `ARAF_DEPLOYMENT_BLOCK` | Written AFTER deploy (same way); `rotate-escrow.yml` expects a positive integer | `12345678` |

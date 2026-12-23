@@ -341,7 +341,7 @@ Values are fixed **at build time**; on Vercel a change requires a rebuild.
 | `VITE_SOCIAL_FARCASTER` | Social link: Farcaster | Optional (hidden if empty) | empty | empty | empty | F/.env, Vercel | `AppViews.jsx:72` |
 | `VITE_PUBLIC_URL` | Public https origin (no trailing `/`); source of all absolute meta URLs and `dist/.well-known/farcaster.json` | Optional (fc:*/farcaster.json skipped + build warning if empty) | empty | empty | `https://$FRONTEND_DOMAIN` (workflow) | F/.env, Vercel build | `frontend/build/miniappMeta.js` |
 | `VITE_BASE_APP_ID` | `base:app_id` meta tag value | Optional | project id | project id | optional (variable) | F/.env, Vercel build | `frontend/build/miniappMeta.js` |
-| `VITE_BASE_BUILDER_CODE` | Base Builder Code (ERC-8021): appended as an attribution suffix to the calldata of every contract write; if invalid (not printable ASCII or longer than 255) no suffix is added | Optional (empty: the in-code default `bc_8rl9wmjx`) | empty | empty | empty | F/.env, Vercel build | `frontend/src/app/builderCode.js` |
+| `VITE_BASE_BUILDER_CODE` | Base Builder Code (ERC-8021): appended as an attribution suffix to the calldata of every contract write; if invalid (not printable ASCII or longer than 255) no suffix is added | Optional (empty: the in-code default `bc_8rl9wmjx`) | empty | empty | empty | F/.env, Vercel build (workflow variable) | `frontend/src/app/builderCode.js` |
 | `FARCASTER_ACCOUNT_ASSOCIATION_HEADER` / `_PAYLOAD` / `_SIGNATURE` | Signed domain association for farcaster.json (public but bound to the domain); all three or none | Optional | empty | empty | optional (variables) | F/.env, Vercel build | `frontend/build/miniappMeta.js` |
 
 For a local Sepolia build, `npm run build:frontend:testnet` (`package.json:13`) sets `VITE_TARGET_CHAIN=base-sepolia`. `contracts/scripts/deploy.js` writes `VITE_ESCROW_ADDRESS`, `VITE_USDT_ADDRESS`, `VITE_USDC_ADDRESS` to `frontend/.env` itself only on the local network (`deploy.js:281-316`, `:486`). It does not write them on a public network.
@@ -435,6 +435,7 @@ Full: `deploy-base-sepolia.yml` 'Deploy frontend to Vercel' step · runtime: `de
 | `VITE_ESCROW_ADDRESS` | deploy manifest or variable/input | 223 / 219 |
 | `VITE_USDT_ADDRESS`, `VITE_USDC_ADDRESS` | same source | 224-225 / 220-221 |
 | `VITE_RPC_URL` | GitHub variable `VITE_RPC_URL`; not supplied if empty | 227 / 223 |
+| `VITE_BASE_BUILDER_CODE` | GitHub variable `VITE_BASE_BUILDER_CODE`; not supplied if empty, the frontend uses the in-code default | 542 / 282 |
 
 `VITE_REVENUE_VAULT_ADDRESS` / `VITE_REWARDS_ADDRESS`: supplied only if the repo variable `ARAF_REVENUE_VAULT_ADDRESS` / `ARAF_REWARDS_ADDRESS` is defined (address regex).
 
