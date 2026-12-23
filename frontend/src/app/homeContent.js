@@ -95,8 +95,8 @@ const TR = {
       { key: 'tier', title: 'Zincir üstü itibar ve tier', text: 'Beş kademe (0–4). Tier 0’da teminat yoktur; Tier 1’den 4’e çıktıkça teminat düşer (satıcı %8→%2, alıcı %10→%2). Tier 1 ve üstünde temiz sicil (risk puanı yok, en az bir başarılı işlem) oranı 1 yüzde puan düşürür; herhangi bir risk puanı 3 yüzde puan artırır.' },
       // ArafEscrow.sol:558, :583, :628, :659 whenNotPaused (yalnız bunlar). Çıkışlar taraf hareketi bekler; garanti verilmez.
       { key: 'pause', title: 'Duraklatma yalnız yeni işlemi durdurur', text: 'Duraklatma yeni emir ve eşleşmeyi engeller; açık işlemlerin çıkış fonksiyonları duraklatmadan etkilenmez.' },
-      // README.md "Trust boundaries"; ArafEscrow.sol:1790 setTreasury, :1814-1818 setFeeConfig, :310 MAX_FEE_CONFIG_BPS = 2000
-      { key: 'owner', title: 'Sahip fon çekemez', text: 'Kontratta çekme ya da kurtarma fonksiyonu yoktur. Sahip hazine adresini, ücretleri (taraf başına en fazla %20) ve ayarları değiştirebilir; ama emanetteki fonu alamaz ve işlemin sonucunu seçemez.' },
+      // README.md "Trust boundaries"; ArafEscrow.sol:864 tradeTreasury, :1376 _payout, :1816 setTreasury, :1850 setFeeConfig, :310 MAX_FEE_CONFIG_BPS = 2000
+      { key: 'owner', title: 'Sahip taraf payını alamaz', text: 'Sahip yalnız hazineye giden payı alabilir: ücretler, hazineye giden cezalar, erime ve süresi dolan itirazda hazineye aktarılan tutar. Alıcının ve satıcının payını alamaz; işlemin hazinesi açılışta sabitlenir. Ücretleri (taraf başına en fazla %20) ve ayarları değiştirebilir; işlemin sonucunu seçemez.' },
     ],
   },
   how: {
@@ -124,10 +124,10 @@ const TR = {
       { q: 'Eriyen kasa nedir?', a: 'İtiraz açıldıktan 48 saat sonra iki tarafın teminatı saat saat erimeye başlar; 144. saatten itibaren ana para da erir. uzlaşma olmazsa 240. saatten (10 gün) sonra herhangi biri işlemi kapatabilir; kalan her şey protokol hazinesine gider ve iki taraf da ceza puanı alır. Erimiş tutarlar da hazineye gider.' },
       // ArafEscrow.sol:244-254, :256-257; README.md:120-122
       { q: 'Neden tier ve teminat var?', a: 'Tier sistemi yeni cüzdanların emir büyüklüğünü sınırlar; teminatlar kötü niyeti pahalı hale getirir. Temiz sicil teminatı %1 düşürür, risk puanı %3 artırır.' },
-      // ArafEscrow.sol:263-264, :836-837
-      { q: 'Ücret ne kadar?', a: 'Başarılı işlemde kontrat {fee} ücret keser.', aNoFee: 'Ücret oranı kontratta tanımlıdır ve işlem kilitlenirken sabitlenir.' },
-      // ArafEscrow.sol:565-663 (whenNotPaused yalnız create/fill), :1790-1797 (setTreasury, escrow() eşleşmesi), :1814, :1831, :1846, :1883, :1914, :1943; README.md:174-184
-      { q: 'Kontrat sahibi (owner) neler yapabilir?', a: 'Ücreti (taraf başına en çok %20), işlemler arası bekleme süresini, desteklenen token\'ları ve token bazlı tutar tavanlarını, itibar politikasını ve tier eşiklerini ayarlayabilir; ücretlerin ve süresi dolan işlemlerden aktarılan tutarların gideceği hazine adresini bu escrow\'a bağlı bir kasayla değiştirebilir; yeni emir ve dolumları duraklatabilir. Emanetteki fonu alamaz, bir işlemin sonucuna karar veremez; duraklatma açık işlemlerin kapanmasını engellemez. Sahip bugün tek adrestir; çoklu imzaya geçiş ana ağ listesindedir.' },
+      // ArafEscrow.sol:263-264, :757-758
+      { q: 'Ücret ne kadar?', a: 'Başarılı işlemde kontrat {fee} ücret keser.', aNoFee: 'Ücret oranı kontratta tanımlıdır ve emir oluşturulurken sabitlenir.' },
+      // ArafEscrow.sol:579, :601, :650, :678 (whenNotPaused yalnız create/fill), :1816-1834 (setTreasury, escrow() eşleşmesi), :1850 setFeeConfig, :1867, :1882, :1919, :1950, :1979, :1990; README.md "Trust boundaries"
+      { q: 'Kontrat sahibi (owner) neler yapabilir?', a: 'Ücreti (taraf başına en çok %20), işlemler arası bekleme süresini, desteklenen token\'ları ve token bazlı tutar tavanlarını, itibar politikasını ve tier eşiklerini ayarlayabilir; yeni işlemlerin hazine adresini, bu escrow\'a bağlı olduğunu bildiren bir kontratla değiştirebilir (açık işlemlerin hazinesi değişmez); yeni emir ve dolumları duraklatabilir. Yalnız hazineye giden payı alabilir; alıcının ve satıcının payını alamaz, bir işlemin sonucuna karar veremez; duraklatma açık işlemlerin kapanmasını engellemez. Sahip bugün tek adrestir; çoklu imzaya geçiş ana ağ listesindedir.' },
       // ArafEscrow.sol:271, :893-916; README.md:46-47
       { q: 'Alıcı 48 saatte ödeme bildirmezse ne olur?', a: 'Taraflardan biri kilidi çözer: satıcı kriptosunu ve teminatını geri alır, alıcı teminatının %2\'sini satıcıya öder. Tier 0\'da teminat olmadığından bu ceza 0\'dır.' },
       // ArafEscrow.sol:281, :992, :1013-1022; README.md:108
@@ -228,7 +228,7 @@ const EN = {
       { key: 'settle', title: 'Cancel together, settle a dispute', text: 'While a trade is open (dispute included) the parties can cancel with both approvals. During a dispute they can also agree on a split proposal.' },
       { key: 'tier', title: 'On-chain reputation and tiers', text: 'Five tiers (0–4). Tier 0 has no bond; from Tier 1 to 4 the bond falls (seller 8%→2%, buyer 10%→2%). From Tier 1 up, a clean record (no risk points, at least one successful trade) lowers the rate by 1 percentage point; any risk points raise it by 3.' },
       { key: 'pause', title: 'Pause stops new trades only', text: 'Pause blocks new orders and fills; the exit functions of open trades are not affected by pause.' },
-      { key: 'owner', title: 'The owner cannot take funds', text: 'There is no withdraw or rescue function. The owner can change the treasury address, fees (at most 20% per side) and settings, but cannot take escrowed funds or choose a trade’s outcome.' },
+      { key: 'owner', title: 'The owner cannot take your share', text: 'The owner can only take what goes to the treasury: fees, penalties routed to the treasury, decayed amounts and what an expired dispute sends there. The owner cannot take the buyer’s or seller’s share; each trade’s treasury is fixed when it opens. The owner can change fees (at most 20% per side) and settings, but cannot choose a trade’s outcome.' },
     ],
   },
   how: {
@@ -256,10 +256,10 @@ const EN = {
       { q: 'What is the bleeding escrow?', a: 'Starting 48 hours after a dispute opens, both bonds decay every hour; from hour 144 the principal decays too. Without a settlement, after hour 240 (10 days) anyone can close the trade and everything left goes to the protocol treasury and both sides take penalty points. Decayed amounts go to the treasury as well.' },
       // ArafEscrow.sol:244-254, :256-257; README.md:120-122
       { q: 'Why tiers and bonds?', a: 'Tiers cap order size for new wallets; bonds make bad faith expensive. A clean record lowers the bond by 1%, risk points raise it by 3%.' },
-      // ArafEscrow.sol:263-264, :836-837
-      { q: 'What are the fees?', a: 'On a successful trade the contract charges {fee}.', aNoFee: 'The fee rate is defined in the contract and fixed when a trade locks.' },
-      // ArafEscrow.sol:565-663 (whenNotPaused only on create/fill), :1790-1797 (setTreasury, escrow() match), :1814, :1831, :1846, :1883, :1914, :1943; README.md:174-184
-      { q: 'What can the contract owner do?', a: 'The owner can set fees (at most 20% per side), trade cooldowns, supported tokens and per-token amount caps, the reputation policy and tier thresholds; can change the treasury address that receives fees and amounts from expired trades, but only to a vault wired to this escrow; and can pause new orders and fills. The owner cannot take escrowed funds or decide a trade; pausing does not stop open trades from closing. The owner is a single address today; moving to a multisig is on the mainnet checklist.' },
+      // ArafEscrow.sol:263-264, :757-758
+      { q: 'What are the fees?', a: 'On a successful trade the contract charges {fee}.', aNoFee: 'The fee rate is defined in the contract and fixed when the order is created.' },
+      // ArafEscrow.sol:579, :601, :650, :678 (whenNotPaused only on create/fill), :1816-1834 (setTreasury, escrow() match), :1850 setFeeConfig, :1867, :1882, :1919, :1950, :1979, :1990; README.md "Trust boundaries"
+      { q: 'What can the contract owner do?', a: 'The owner can set fees (at most 20% per side), trade cooldowns, supported tokens and per-token amount caps, the reputation policy and tier thresholds; can change the treasury address for new trades to a contract that reports this escrow as its own (open trades keep theirs); and can pause new orders and fills. The owner can only take what goes to the treasury, cannot take the buyer’s or seller’s share and cannot decide a trade; pausing does not stop open trades from closing. The owner is a single address today; moving to a multisig is on the mainnet checklist.' },
       // ArafEscrow.sol:271, :893-916; README.md:46-47
       { q: 'What if the buyer does not report payment within 48 hours?', a: 'Either party can unwind the lock: the seller gets the crypto and bond back, and the buyer pays 2% of their bond to the seller. On Tier 0 there is no bond, so that penalty is 0.' },
       // ArafEscrow.sol:281, :992, :1013-1022; README.md:108

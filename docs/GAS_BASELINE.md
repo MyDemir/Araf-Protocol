@@ -6,8 +6,7 @@ ArafRevenueVault, rewards connected, warm wallets, median of repeated runs). Val
 `npm --prefix contracts run gas:baseline` ile ölçüldü (üretim bağlantısı: escrow treasury = RevenueVault,
 rewards bağlı, ısınmış cüzdanlar, tekrarların medyanı). Değerler `gasUsed`'dır.
 
-> Güncel değerler / Current values: "Re-verification (2026-10-22)" bölümü / section; `fill*` satırları için / for the
-> `fill*` rows: "Treasury pinned per trade (2026-12-23)" (aşağıda / below).
+> Güncel değerler / Current values: "Launch gate (2026-12-23)" bölümündeki tablo / table (en altta / at the bottom).
 
 ## Storage packing (2026-09)
 
@@ -313,8 +312,41 @@ only the constructor, `unpause()` and `setTreasury()` (shared internal helper) a
 | `ArafEscrow` | 23,017 | 23,056 | +39 | 1,520 |
 
 Measured from `contracts/artifacts/src/ArafEscrow.sol/ArafEscrow.json` (`deployedBytecode`) after `hardhat compile`,
-before = commit `733227e`. The gas table was not re-measured: `scripts/gasBaseline.js` deploys an escrow and creates
-orders without `unpause()`, so it now reverts with `EnforcedPause()` and needs a one-line `escrow.unpause()` after
-`setTreasury(vault)` (outside this change's file scope). / Gas tablosu yeniden ölçülmedi: `gasBaseline.js`
-`setTreasury(vault)` sonrası `escrow.unpause()` çağırmadığı için `EnforcedPause()` ile duruyor (bu değişikliğin
-kapsamı dışında).
+before = commit `733227e`.
+
+Gas re-measured with `npm --prefix contracts run gas:baseline` on the current code (the script now calls
+`escrow.unpause()` after `setTreasury(vault)`). These are the current values for all 26 operations. Against the latest
+values in the two 2026-12-23 sections above, the listed rows match exactly except `fillBuyOrder_t2`
+(301,166 -> 301,188, +22; dispatch order, within the fee-ceiling change's stated range).
+/ Betik artık `setTreasury(vault)` sonrası `escrow.unpause()` çağırıyor; aynı komutla yeniden ölçüldü. Aşağıdakiler
+26 işlemin güncel değerleridir. Yukarıdaki iki 2026-12-23 bölümünde listelenen satırlar birebir aynı; yalnız
+`fillBuyOrder_t2` +22 (dispatch sırası).
+
+| Operation | Current |
+|---|---:|
+| `createSellOrder_t0` | 257,460 |
+| `fillSellOrder_t0` | 228,100 |
+| `reportPayment_t0` | 37,866 |
+| `releaseFunds_t0` | 196,205 |
+| `createSellOrder_t2` | 278,012 |
+| `fillSellOrder_t2` | 297,907 |
+| `reportPayment_t2` | 37,866 |
+| `releaseFunds_t2` | 224,231 |
+| `createBuyOrder_t2` | 263,850 |
+| `fillBuyOrder_t2` | 301,188 |
+| `fillSellOrder_t2_partial` | 304,928 |
+| `pingTakerForChallenge` | 53,937 |
+| `challengeTrade` | 36,453 |
+| `proposeSettlement` | 147,010 |
+| `acceptSettlement` | 279,202 |
+| `pingMaker` | 53,976 |
+| `autoRelease` | 277,690 |
+| `proposeOrApproveCancel_first` | 36,030 |
+| `proposeOrApproveCancel_final` | 219,224 |
+| `expirePaymentWindow` | 183,037 |
+| `burnExpired` | 231,885 |
+| `recordTradeOutcome_single` | 143,043 |
+| `recordTradeOutcomes_batch10` | 574,036 |
+| `recordTradeOutcomes_perTrade` | 57,404 |
+| `finalizeEpochToken` | 54,483 |
+| `claim` | 120,223 |

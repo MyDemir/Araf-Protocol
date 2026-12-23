@@ -101,16 +101,16 @@ Every value below is read from the contract source. "Constant" means it cannot b
 | Parameter | Value | Kind | Source |
 |---|---|---|---|
 | Protocol fee, taker | 15 bps (0.15%) of the trade amount | default | [`ArafEscrow.sol#L263`](contracts/src/ArafEscrow.sol#L263) |
-| Protocol fee, maker | 15 bps (0.15%); 0 on Tier 0 orders | default | [`#L264`](contracts/src/ArafEscrow.sol#L264), [`#L736`](contracts/src/ArafEscrow.sol#L736) |
+| Protocol fee, maker | 15 bps (0.15%); 0 on Tier 0 orders | default | [`#L264`](contracts/src/ArafEscrow.sol#L264), [`#L758`](contracts/src/ArafEscrow.sol#L758) |
 | Fee ceiling | 2,000 bps per side | constant | [`#L310`](contracts/src/ArafEscrow.sol#L310) |
 | Payment window | 48 hours after lock | constant | [`#L271`](contracts/src/ArafEscrow.sol#L271) |
 | Grace period | 48 hours (before bleeding; also the earliest `pingMaker` after payment) | constant | [`#L268`](contracts/src/ArafEscrow.sol#L268) |
-| Maker challenge ping | earliest 24h after payment; challenge allowed in `[ping+24h, ping+48h)` | constant | [`#L992`](contracts/src/ArafEscrow.sol#L992), [`#L281`](contracts/src/ArafEscrow.sol#L281) |
-| Auto-release wait | 24 hours after `pingMaker` | constant | [`#L1161`](contracts/src/ArafEscrow.sol#L1161) |
-| Liveness penalty | 2% of bond (`autoRelease`: both bonds, each cut at least that side's release fee; `expirePaymentWindow`: taker bond, paid to the maker) | constant | [`#L266`](contracts/src/ArafEscrow.sol#L266), [`#L1167-L1177`](contracts/src/ArafEscrow.sol#L1167-L1177), [`#L909`](contracts/src/ArafEscrow.sol#L909) |
+| Maker challenge ping | earliest 24h after payment; challenge allowed in `[ping+24h, ping+48h)` | constant | [`#L1015`](contracts/src/ArafEscrow.sol#L1015), [`#L281`](contracts/src/ArafEscrow.sol#L281) |
+| Auto-release wait | 24 hours after `pingMaker` | constant | [`#L1184`](contracts/src/ArafEscrow.sol#L1184) |
+| Liveness penalty | 2% of bond (`autoRelease`: both bonds, each cut at least that side's release fee; `expirePaymentWindow`: taker bond, paid to the maker) | constant | [`#L266`](contracts/src/ArafEscrow.sol#L266), [`#L1190-L1201`](contracts/src/ArafEscrow.sol#L1190-L1201), [`#L932`](contracts/src/ArafEscrow.sol#L932) |
 | Taker bond decay | 42 bps per hour, from hour 48 | constant | [`#L292`](contracts/src/ArafEscrow.sol#L292) |
 | Maker bond decay | 26 bps per hour, from hour 48 | constant | [`#L293`](contracts/src/ArafEscrow.sol#L293) |
-| Token (principal) decay | 34 bps x 2 = 68 bps per hour, from 96h after grace (hour 144) | constant | [`#L294`](contracts/src/ArafEscrow.sol#L294), [`#L272`](contracts/src/ArafEscrow.sol#L272), [`#L1415`](contracts/src/ArafEscrow.sol#L1415) |
+| Token (principal) decay | 34 bps x 2 = 68 bps per hour, from 96h after grace (hour 144) | constant | [`#L294`](contracts/src/ArafEscrow.sol#L294), [`#L272`](contracts/src/ArafEscrow.sol#L272), [`#L1438`](contracts/src/ArafEscrow.sol#L1438) |
 | Maximum bleeding | 240 hours after challenge, then `burnExpired` | constant | [`#L273`](contracts/src/ArafEscrow.sol#L273) |
 | Settlement proposal deadline | 10 minutes to 7 days | constant | [`ArafSettlementLib.sol#L35-L36`](contracts/src/ArafSettlementLib.sol#L35-L36) |
 | Minimum wallet age (taker) | 2 days after `registerWallet` | constant | [`#L282`](contracts/src/ArafEscrow.sol#L282) |
@@ -130,7 +130,7 @@ lowers the bond by 1 percentage point; open risk points raise it by 3
 | 4 | 2% | 2% | 200 | 15 |
 
 Sources: bonds [`#L244-L254`](contracts/src/ArafEscrow.sol#L244-L254) (constant); thresholds
-[`#L521-L522`](contracts/src/ArafEscrow.sol#L521-L522) (defaults, owner-adjustable). Tiers above 0 also require
+[`#L528-L529`](contracts/src/ArafEscrow.sol#L528-L529) (defaults, owner-adjustable). Tiers above 0 also require
 15 days since the first successful trade ([`ArafReputationLib.sol#L77`](contracts/src/ArafReputationLib.sol#L77)),
 and the owner sets per-token amount caps for Tiers 0-3 (`setTokenConfig`). Only trades of at least 20 USD count
 toward reputation ([`#L290`](contracts/src/ArafEscrow.sol#L290)).
@@ -175,16 +175,24 @@ actions are signed by the user's wallet directly against the contract.
 - **The contract owner can** (`onlyOwner` in `ArafEscrow.sol`): change the treasury address (`setTreasury`),
   fees within the 2,000 bps ceiling (`setFeeConfig`), cooldowns (`setCooldownConfig`), supported tokens and tier
   caps (`setTokenConfig`), reputation policy and tier thresholds, and `pause` / `unpause`.
-- **The owner cannot** take escrowed funds or decide a trade. There is no withdraw or rescue function, and
-  `pause` blocks only new orders and fills; open trades can always be closed. Fees are snapshotted per order, so
-  a fee change does not affect trades already open.
-- `setTreasury` accepts only an `ArafRevenueVault` wired to this same escrow
-  ([`ArafEscrow.sol#L1801`](contracts/src/ArafEscrow.sol#L1801)); other addresses revert with `TreasuryEscrowMismatch`.
+- **The owner can only take what goes to the treasury**: fees, the penalties that are routed to the treasury,
+  decayed amounts, and what `burnExpired` sends there when a dispute times out. The owner cannot take or move the
+  maker's or taker's shares, and cannot decide a trade. There is no withdraw or rescue function in the escrow, and
+  `pause` blocks only new orders and fills.
 - The treasury is pinned per trade when the trade is created (`tradeTreasury(tradeId)`,
-  [`ArafEscrow.sol#L849`](contracts/src/ArafEscrow.sol#L849)). All protocol revenue of that trade (fees, penalties,
-  decay, `burnExpired`) and the vault hook calls go to the pinned address
-  ([`ArafEscrow.sol#L1374`](contracts/src/ArafEscrow.sol#L1374)). `setTreasury` affects only trades created after the
-  call, so a new treasury cannot block or collect the funds of trades that are already open.
+  [`ArafEscrow.sol#L864`](contracts/src/ArafEscrow.sol#L864)). All protocol revenue of that trade (fees, penalties, decay, `burnExpired`)
+  and the vault hook calls go to the pinned address ([`ArafEscrow.sol#L1376`](contracts/src/ArafEscrow.sol#L1376)). The owner cannot change
+  the treasury of an open trade.
+- `setTreasury` ([`ArafEscrow.sol#L1816`](contracts/src/ArafEscrow.sol#L1816)) accepts a contract whose `escrow()` returns this escrow;
+  other addresses revert with `TreasuryEscrowMismatch`. This does not prove the contract is a genuine
+  `ArafRevenueVault` (an owner can deploy a look-alike that passes the check), but it only affects trades created
+  after the call. Such a look-alike could also revert on purpose and block the exits of the trades pinned to it (see
+  the pinning risk below).
+- Fees are snapshotted per order and never change afterwards. `createSellOrder` / `createBuyOrder` take a
+  `_maxFeeBps` ceiling and revert with `FeeAboveMax` if the current taker or maker fee is above it
+  ([`ArafEscrow.sol#L742`](contracts/src/ArafEscrow.sol#L742)).
+- The escrow is deployed paused. `unpause` ([`ArafEscrow.sol#L1990`](contracts/src/ArafEscrow.sol#L1990)) succeeds only if the current
+  treasury passes the same `escrow()` check.
 - Known risk of pinning: if the token blacklists a trade's pinned treasury, or that treasury's revenue hook
   reverts, the exits of that trade that send a non-zero amount to the treasury revert (release, auto-release,
   settlement, a fee-bearing cancel in PAID/CHALLENGED, `burnExpired`). The owner can no longer fix this by

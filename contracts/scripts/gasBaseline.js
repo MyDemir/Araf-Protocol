@@ -45,6 +45,7 @@ async function main() {
   await vault.setRewards(await rewards.getAddress());
   await vault.setSupportedToken(tokenAddress, true);
   await escrow.setTreasury(await vault.getAddress());
+  await escrow.unpause();
   await escrow.setTokenConfig(tokenAddress, true, true, true, D, [u(150), u(1500), u(7500), u(30000)]);
   await escrow.setCooldownConfig(0, 0);
   await escrow.setReputationTierThresholds([0, 1, 1, 1, 1], [100, 100, 100, 100, 100]);
