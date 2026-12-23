@@ -1,4 +1,5 @@
 import PIIDisplay from '../components/PIIDisplay';
+import { buildDisplayedTrade } from './chainGuards';
 import { getEscrowExplorerUrl, getExternalFaucetUrl, resolveTargetChain } from './chainPolicy';
 import { fmtBps, isKnownNumber, fmtNum, fmtPct, getStateLabel } from './copy';
 import ReferenceRateTicker from '../components/ReferenceRateTicker';
@@ -757,8 +758,8 @@ export const buildAppViews = (ctx) => {
       );
     }
     const roomState = resolvedTradeState;
-    // [TR] P4 yedek oda: zincir verisiyle açılmış işlem + backend listesi hâlâ alınamıyor. Backend'e bağlı parçalar
-    //      (ödeme bilgisi, uzlaşma kartı, dekont, gönderen adı) gösterilmez; kontrat eylemleri aynı kurallarla çalışır.
+    // [TR] P4 yedek oda: zincir verisiyle açılmış işlem + backend listesi alınamıyor ya da oturum yok. Backend'e bağlı
+    //      parçalar (ödeme bilgisi, dekont yüklemesi, gönderen adı) gösterilmez; uzlaşma teklifi zincirden okunur.
     const chainFallbackRoom = Boolean(activeTrade?._chainFallback) && chainFallbackActive;
     const isChallenged = roomState === 'CHALLENGED';
     const isTaker = userRole === 'taker';
@@ -916,27 +917,34 @@ export const buildAppViews = (ctx) => {
             const showTakerPii = isTaker && ['LOCKED', 'PAID'].includes(roomState);
             // [TR] Uzlaşma kartı yalnız itiraz aşamasında anlamlıdır ve itiraz özetinin hemen altında durur
             //      (eskiden sayaçların altındaydı; "aşağıdaki karta bakın" yönlendirmesi gereksizleşti).
-            const beforeActions = chainFallbackRoom ? <ChainFallbackNotice lang={lang} /> : showTakerPii ? (
+            const settlementCard = roomState === 'CHALLENGED' ? (
               <div className="mb-4">
-                <PIIDisplay key={activeTrade?.id} tradeId={activeTrade?.id} lang={lang} authenticatedFetch={authenticatedFetch} />
+                <SettlementProposalCard
+                  key={chainFallbackRoom ? `chain-${activeTrade?.onchainId}` : 'backend'}
+                  activeTrade={activeTrade}
+                  userRole={userRole}
+                  address={address}
+                  lang={lang}
+                  authenticatedFetch={authenticatedFetch}
+                  settlementContractFns={settlementContractFns}
+                  fetchMyTrades={fetchMyTrades}
+                  showToast={showToast}
+                  isContractLoading={isContractLoading}
+                  setIsContractLoading={setIsContractLoading}
+                  nowOffsetMs={chainOffsetMs}
+                />
               </div>
-            ) : (roomState === 'CHALLENGED' ? (
+            ) : null;
+            const beforeActions = chainFallbackRoom ? (
+              <>
+                <ChainFallbackNotice lang={lang} signedOut={chainFallback.signedOut} />
+                {settlementCard}
+              </>
+            ) : showTakerPii ? (
               <div className="mb-4">
-                  <SettlementProposalCard
-                    activeTrade={activeTrade}
-                    userRole={userRole}
-                    address={address}
-                    lang={lang}
-                    authenticatedFetch={authenticatedFetch}
-                    settlementContractFns={settlementContractFns}
-                    fetchMyTrades={fetchMyTrades}
-                    showToast={showToast}
-                    isContractLoading={isContractLoading}
-                    setIsContractLoading={setIsContractLoading}
-                    nowOffsetMs={chainOffsetMs}
-                  />
+                <PIIDisplay key={activeTrade?.id} tradeId={activeTrade?.id} onchainId={activeTrade?.onchainId} viewer={address} displayedTrade={buildDisplayedTrade(activeTrade, 'taker', SUPPORTED_TOKEN_ADDRESSES)} lang={lang} authenticatedFetch={authenticatedFetch} />
               </div>
-            ) : null);
+            ) : settlementCard;
 
             // [TR] Birincil aksiyonun girdileri: yalnız o adımda gereken alanlar, butonun hemen üstünde.
             // [EN] Primary action inputs: only what this step needs, right above the button.
@@ -959,8 +967,8 @@ export const buildAppViews = (ctx) => {
               // [TR] Dekont yüklemesi backend'e gider; yedek odada gösterilmez (ödeme bildirimi dekont ister).
               primaryInput = (
                 <div>
-                  <input type="file" onChange={handleFileUpload} accept="image/*,.pdf" className="hidden" id="receipt-upload" />
-                  <label htmlFor="receipt-upload" className={`w-full px-4 py-3 rounded-lg border text-sm flex items-center justify-center gap-2 cursor-pointer transition ${paymentIpfsHash ? 'border-success/40 bg-success/10 text-success' : 'border-dashed border-borderStrong bg-elevated text-textPrimary hover:border-brand'}`}>
+                  <input type="file" onChange={handleFileUpload} accept="image/*,.pdf" className="peer sr-only" id="receipt-upload" />
+                  <label htmlFor="receipt-upload" className={`peer-focus-visible:ring-2 peer-focus-visible:ring-brand w-full px-4 py-3 rounded-lg border text-sm flex items-center justify-center gap-2 cursor-pointer transition ${paymentIpfsHash ? 'border-success/40 bg-success/10 text-success' : 'border-dashed border-borderStrong bg-elevated text-textPrimary hover:border-brand'}`}>
                     {paymentIpfsHash ? <><CircleCheck className="w-4 h-4" strokeWidth={1.8} aria-hidden="true" />{lang === 'TR' ? 'Dekont yüklendi' : 'Receipt uploaded'}</> : <><Paperclip className="w-4 h-4" strokeWidth={1.8} aria-hidden="true" />{lang === 'TR' ? 'Dekont yükle' : 'Upload receipt'}</>}
                   </label>
                   <p className="mt-1 text-[11px] text-textMuted text-center">{lang === 'TR' ? 'Şifrelenir, işlem bitince silinir.' : 'Encrypted, deleted after the trade.'}</p>
@@ -1109,6 +1117,7 @@ export const buildAppViews = (ctx) => {
       <ProfileContextPage
         lang={lang}
         onConnect={handleAuthAction}
+        authenticatedFetch={authenticatedFetch}
         address={address}
         formatAddress={formatAddress}
         isConnected={isConnected || labSession}
@@ -1118,6 +1127,7 @@ export const buildAppViews = (ctx) => {
         paymentRiskConfig={ctx.paymentRiskConfig}
         setPayoutProfileDraft={ctx.setPayoutProfileDraft}
         handleUpdatePII={ctx.handleUpdatePII}
+        payoutAttested={lp ? null : ctx.payoutAttested}
         handleDeletePII={ctx.handleDeletePII}
         hasPayoutProfile={ctx.hasPayoutProfile}
         payoutRailDisabled={ctx.payoutRailDisabled}

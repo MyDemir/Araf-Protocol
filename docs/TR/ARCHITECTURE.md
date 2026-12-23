@@ -503,7 +503,7 @@ flowchart TD
 | `PAYMENT_WINDOW_EXPIRED` | etkilenmez | `failedDisputes`+1, +60 risk |
 
 - **Mikro işlem koruması:** 6 ondalığa normalize edilmiş tutarı `MIN_REPUTATION_NOTIONAL` (20e6 = 20 birim, ör. 20 USDT) altında kalan trade'lerde pozitif sinyaller (başarı sayacı, risk düşüşü, `firstSuccessfulTradeAt`) yok sayılır; cezalar her büyüklükte uygulanır.
-- Puanlar `setReputationPolicy` ile değiştirilebilir; değişiklik yalnız sonraki kayıtları etkiler.
+- Puanlar `setReputationPolicy` ile değiştirilebilir; değişiklik yalnız sonraki kayıtları etkiler. İtibar eşikleri değişirse açık bir işlem sonradan kapandığında itibar sonucu yeni değerlerle yazılır (fonu etkilemez).
 
 ### 8.3 Tier, ban ve clean-slate
 - **Efektif tier:** 4'ten 1'e doğru, `successfulTrades ≥ tierMinSuccessfulTrades[i]` ve `riskPoints ≤ tierMaxRiskPoints[i]` sağlayan ilk tier. Varsayılan eşikler: başarı **0 / 15 / 50 / 100 / 200**, azami risk **100 / 80 / 50 / 30 / 15** (Tier 0–4). Tier > 0 için ilk başarılı işlemden bu yana `MIN_ACTIVE_PERIOD` = **15 gün** geçmiş olmalı. Ceza tavanı varsa sonuç `maxAllowedTier` ile sınırlanır.
@@ -818,6 +818,7 @@ flowchart TD
 - Backend: auth/session/PII koordinasyonu + read-model projection.
 - Frontend: runtime guardrail ve kullanıcı geri bildirimi katmanı.
 - Off-chain veri: operasyonel fayda; protocol authority değildir.
+- Kullanıcıya uyarı: Fon sonucu yalnız kontratta belirlenir. Kur ve satıcının ödeme bilgileri sunucudan gelir; bunların doğruluğunda sunucuya güvenirsiniz. Ödemeden önce alıcı adını ve tutarı kendiniz kontrol edin.
 
 ---
 

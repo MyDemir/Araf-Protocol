@@ -154,6 +154,7 @@ export function usePII(tradeId, authenticatedFetch) {
       if (mountedRef.current && !signal.aborted) {
         const payload = {
           payoutProfile: data.payoutProfile || null,
+          attestation: data.attestation || null,
         };
         setPii(payload);
         return payload;

@@ -80,13 +80,14 @@ describe('create order: token balance guard before approve', () => {
   });
 });
 
+const OWNER = '0x9999999999999999999999999999999999999999';
 const makeFillDeps = (overrides = {}) => ({
   lang: 'EN',
   address: '0xabc0000000000000000000000000000000000000',
   isBanned: false,
   isContractLoading: vi.fn(() => false),
   supportedTokenAddresses: { USDT: TOKEN },
-  getOrder: vi.fn(async () => ({ tokenAddress: TOKEN, remainingAmount: 100_000_000n, minFillAmount: 10_000_000n, tier: 1 })),
+  getOrder: vi.fn(async () => ({ owner: OWNER, side: 0, state: 0, tokenAddress: TOKEN, remainingAmount: 100_000_000n, minFillAmount: 10_000_000n, tier: 1 })),
   getAllowance: vi.fn(async () => 0n),
   getTokenBalance: vi.fn(async () => 1_000_000n),
   getTokenDecimals: vi.fn(async () => 6),
@@ -108,7 +109,7 @@ const makeFillDeps = (overrides = {}) => ({
 describe('fill: token balance guard before approve', () => {
   it('SELL order (taker pays bond only): insufficient -> no approve, no fill', async () => {
     const deps = makeFillDeps();
-    await buildStartTradeAction(deps)({ id: 'o', onchainId: 12, crypto: 'USDT', side: 'SELL_CRYPTO', fillAmountRaw: '50000000' });
+    await buildStartTradeAction(deps)({ id: 'o', onchainId: 12, crypto: 'USDT', side: 'SELL_CRYPTO', ownerAddress: OWNER, fillAmountRaw: '50000000' });
     expect(deps.approveToken).not.toHaveBeenCalled();
     expect(deps.fillSellOrder).not.toHaveBeenCalled();
     expect(deps.showToast).toHaveBeenCalledWith('Insufficient USDT balance. Required: 6.5 USDT (bond), in wallet: 1 USDT.', 'error');
@@ -116,8 +117,8 @@ describe('fill: token balance guard before approve', () => {
   });
 
   it('BUY order (maker pays amount + bond): insufficient -> no approve, no fill', async () => {
-    const deps = makeFillDeps();
-    await buildStartTradeAction(deps)({ id: 'o', onchainId: 12, crypto: 'USDT', side: 'BUY_CRYPTO', fillAmountRaw: '50000000' });
+    const deps = makeFillDeps({ getOrder: vi.fn(async () => ({ owner: OWNER, side: 1, state: 0, tokenAddress: TOKEN, remainingAmount: 100_000_000n, minFillAmount: 10_000_000n, tier: 1 })) });
+    await buildStartTradeAction(deps)({ id: 'o', onchainId: 12, crypto: 'USDT', side: 'BUY_CRYPTO', ownerAddress: OWNER, fillAmountRaw: '50000000' });
     expect(deps.approveToken).not.toHaveBeenCalled();
     expect(deps.fillBuyOrder).not.toHaveBeenCalled();
     expect(deps.showToast).toHaveBeenCalledWith(expect.stringContaining('(amount + bond), in wallet: 1 USDT.'), 'error');
@@ -125,10 +126,10 @@ describe('fill: token balance guard before approve', () => {
 
   it('sufficient or unknown balance -> fill proceeds', async () => {
     const ok = makeFillDeps({ getTokenBalance: vi.fn(async () => 1_000_000_000n) });
-    await buildStartTradeAction(ok)({ id: 'o', onchainId: 12, crypto: 'USDT', side: 'SELL_CRYPTO', fillAmountRaw: '50000000' });
+    await buildStartTradeAction(ok)({ id: 'o', onchainId: 12, crypto: 'USDT', side: 'SELL_CRYPTO', ownerAddress: OWNER, fillAmountRaw: '50000000' });
     expect(ok.fillSellOrder).toHaveBeenCalledTimes(1);
     const unknown = makeFillDeps({ getTokenBalance: vi.fn(async () => null) });
-    await buildStartTradeAction(unknown)({ id: 'o', onchainId: 12, crypto: 'USDT', side: 'SELL_CRYPTO', fillAmountRaw: '50000000' });
+    await buildStartTradeAction(unknown)({ id: 'o', onchainId: 12, crypto: 'USDT', side: 'SELL_CRYPTO', ownerAddress: OWNER, fillAmountRaw: '50000000' });
     expect(unknown.fillSellOrder).toHaveBeenCalledTimes(1);
   });
 });

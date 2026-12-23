@@ -14,6 +14,7 @@ const crypto = require("crypto");
 const redisConfig = require("../config/redis");
 const { getRedisClient } = redisConfig;
 const { resolveExpectedChainIdOrThrow } = require("./expectedChain");
+const { verifySiweSignature: verifyWalletSignature, getSignatureProvider } = require("./signatureVerifier");
 const logger = require("../utils/logger");
 
 const JWT_SECRET = process.env.JWT_SECRET;
@@ -273,16 +274,29 @@ async function verifySiweSignature(messageStr, signature) {
   if (!storedNonce) throw new AuthError("Nonce süresi dolmuş veya bulunamadı.");
   if (message.nonce !== storedNonce) throw new AuthError("Nonce uyuşmazlığı.");
 
-  let result;
+  // [TR] Süre alanları (siwe verify() ile aynı anlam); domain ve nonce yukarıda kontrol edildi.
+  const now = Date.now();
+  if (message.expirationTime && now >= new Date(message.expirationTime).getTime()) {
+    throw new AuthError("SIWE imza doğrulaması başarısız.");
+  }
+  if (message.notBefore && now < new Date(message.notBefore).getTime()) {
+    throw new AuthError("SIWE imza doğrulaması başarısız.");
+  }
+
+  let prepared;
   try {
-    result = await message.verify(
-      { signature, domain: expectedDomain, nonce: storedNonce },
-      { suppressExceptions: true }
-    );
+    prepared = message.prepareMessage();
   } catch {
     throw new AuthError("SIWE imza doğrulaması başarısız.");
   }
-  if (!result?.success) throw new AuthError("SIWE imza doğrulaması başarısız.");
+  // RPC hatası (SignatureVerifierUnavailableError) bilerek yukarı iletilir: nonce yanmaz, route 503 döner.
+  const valid = await verifyWalletSignature({
+    address: message.address,
+    message: prepared,
+    signature,
+    provider: getSignatureProvider(),
+  });
+  if (!valid) throw new AuthError("SIWE imza doğrulaması başarısız.");
 
   // İmza geçerli → nonce'u atomik olarak tüket. Değer dönmüyorsa başka bir istek kazandı.
   const consumed = await consumeNonce(wallet);

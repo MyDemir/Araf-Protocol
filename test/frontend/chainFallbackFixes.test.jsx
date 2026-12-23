@@ -144,11 +144,14 @@ describe('CİLA 1-2: yedek odada backend\'e bağlı adımlar yerine gerçek çı
     expect(en.disabledReasons.join(' ')).toMatch(/Payment cannot be reported while the server is unreachable/);
   });
 
-  it('CHALLENGED taker: uzlaşma kartı yönlendirmesi yerine çıkış yolları', () => {
+  it('CHALLENGED taker: teklif zincirden okunur ve aşağıdaki karta yönlendirilir', () => {
     const m = buildTradeDecisionModel({ ...base, trade: { challengedAt: 1_700_000_000 }, tradeState: 'CHALLENGED', userRole: 'taker', chainFallback: true });
     expect(m.primaryAction.key).toBe('chain_fallback_exits');
-    expect(m.primaryAction.description).toMatch(/karşılıklı iptal/);
-    expect(m.primaryAction.description).not.toMatch(/uzlaşma kartından/);
+    expect(m.primaryAction.label).toBe('Uzlaşma teklifi');
+    expect(m.primaryAction.description).toBe('Uzlaşma teklifi zincirden okunuyor; aşağıdaki karttan teklif verebilir ya da kabul edebilirsiniz.');
+    const en = buildTradeDecisionModel({ ...base, lang: 'EN', trade: { challengedAt: 1_700_000_000 }, tradeState: 'CHALLENGED', userRole: 'taker', chainFallback: true });
+    expect(en.primaryAction.label).toBe('Settlement offer');
+    expect(en.primaryAction.description).toBe('The settlement offer is read from the chain; you can propose or accept it in the card below.');
     const normal = buildTradeDecisionModel({ ...base, trade: { challengedAt: 1_700_000_000 }, tradeState: 'CHALLENGED', userRole: 'taker' });
     expect(normal.primaryAction.key).toBe('settlement_guidance');
   });
@@ -166,8 +169,8 @@ describe('CİLA 1-2: yedek odada backend\'e bağlı adımlar yerine gerçek çı
       chainFallback: { active: true, trades: [], loadedAt: 1 },
     });
     render(<div>{views.renderTradeRoom()}</div>);
-    expect(within(screen.getByTestId('trade-primary-guidance')).getByText(/Contract exits remain open/)).toBeInTheDocument();
-    expect(screen.queryByTestId('settlement-proposal-card')).not.toBeInTheDocument();
+    expect(within(screen.getByTestId('trade-primary-guidance')).getByText('The settlement offer is read from the chain; you can propose or accept it in the card below.')).toBeInTheDocument();
+    expect(screen.getByTestId('settlement-proposal-card')).toBeInTheDocument();
   });
 });
 
@@ -197,6 +200,7 @@ describe('CİLA 3: yedek mod açılıp kapanınca 30 sn sınırı atlanmaz', () 
 
 describe('CİLA 4: kapanan işlem bilinen işlemler kaydından çıkar', () => {
   const build = (overrides = {}) => buildTradeRoomActions({
+    chainGuard: vi.fn(async () => {}),
     lang: 'EN',
     activeTrade: { id: null, onchainId: '7', crypto: 'USDT' },
     resolvedTradeState: 'PAID',

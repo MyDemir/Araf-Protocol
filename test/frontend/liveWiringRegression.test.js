@@ -7,6 +7,7 @@ import { decorateContractError, describeContractErrorName } from '../../frontend
 import { getPaymentWindowExpired } from '../../frontend/src/app/contexts/trade-room/tradeRoomPanelActions';
 
 const baseRoomDeps = (overrides = {}) => ({
+  chainGuard: vi.fn(async () => {}),
   lang: 'EN',
   activeTrade: { id: 'db-1', onchainId: '7' },
   activeEscrows: [],

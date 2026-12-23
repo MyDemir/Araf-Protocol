@@ -7,6 +7,10 @@ import { getExpectedChain, switchChainLabel } from '../switchNetwork';
 import { isCriticalStatus, useStatusDismissals } from './statusDismissal';
 import { ENV_ERROR_CODES, envError, envErrorMessage } from '../envErrorCodes';
 import { useInfraHealth } from '../infraHealth';
+import { safeStorage } from '../safeStorage';
+
+const TREASURY_NOTICE_WINDOW_MS = 14 * 24 * 60 * 60 * 1000;
+const treasuryDismissKey = (txHash) => `araf_treasury_dismissed:${txHash}`;
 
 
 const supportedChainNames = (supportedChains) => Object.values(supportedChains || {})
@@ -28,12 +32,15 @@ export const resolveSystemStatuses = ({
   walletAgeRemainingDays = null,
   activeTrade = null,
   ordersFeedError = false,
+  chainId = null,
+  deploymentChainId = null,
   backendUnreachable = false,
   rpcUnreachable = false,
   serviceDegraded = false,
   configStale = false,
   escrowMismatch = false,
   escrowMismatchReason = null,
+  treasuryChanges = [],
   lang = 'EN',
 }) => {
   const statuses = [];
@@ -63,6 +70,25 @@ export const resolveSystemStatuses = ({
         : t(lang, 'Lütfen desteklenen ağa geçin.', 'Please switch to a supported network.'),
       action: 'switch_chain',
       isActionLoading: isSwitchingChain,
+    });
+  }
+
+  // [TR] Backend farklı bir zincir bildiriyorsa yalnız bilgi verilir: işlemler cüzdanın (desteklenen) ağındaki kontrata gider.
+  // [EN] A differing backend chain is informational only: actions go to the contract on the wallet's supported chain.
+  if (isConnected && isSupportedChain !== false && Number(deploymentChainId) > 0 && Number(chainId) > 0
+    && Number(deploymentChainId) !== Number(chainId)) {
+    statuses.push({
+      key: 'backend_chain_notice',
+      tone: 'info',
+      title: t(lang, 'Sunucu farklı bir ağ bildiriyor', 'The server reports a different network'),
+      message: t(
+        lang,
+        `Sunucu farklı bir ağ bildiriyor (Chain ID ${deploymentChainId}). İşlemler yine bu sitenin kontratına (Chain ID ${chainId}) gider; emin değilseniz devam etmeyin.`,
+        `The server reports a different network (Chain ID ${deploymentChainId}). Transactions still go to this site's contract (Chain ID ${chainId}); do not continue if unsure.`,
+      ),
+      signature: Number(deploymentChainId),
+      // [TR] Uyarının gövdesi mobilde de görünür. [EN] The warning body shows on mobile too.
+      showOnMobile: true,
     });
   }
 
@@ -194,6 +220,27 @@ export const resolveSystemStatuses = ({
     });
   }
 
+  // [TR] Son 14 gündeki en yeni hazine değişikliği (liste en yeni önce). Kapatma kalıcıdır (tx hash başına).
+  const treasury = (Array.isArray(treasuryChanges) ? treasuryChanges : [])
+    .find((c) => c?.txHash && Date.now() - Date.parse(c.at) <= TREASURY_NOTICE_WINDOW_MS);
+  if (treasury) {
+    const date = new Date(treasury.at).toLocaleDateString(lang === 'TR' ? 'tr-TR' : 'en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+    const address = `${String(treasury.newTreasury).slice(0, 6)}…${String(treasury.newTreasury).slice(-4)}`;
+    statuses.push({
+      key: 'treasury_changed',
+      tone: 'warning',
+      title: t(lang, 'Hazine adresi değişti', 'Treasury address changed'),
+      message: t(
+        lang,
+        `Protokol hazine adresi ${date} tarihinde değişti (${address}). Ayrıntı: işlem kaydı.`,
+        `The protocol treasury address changed on ${date} (${address}). Details: transaction record.`,
+      ),
+      details: [`tx: ${treasury.txHash}`],
+      persistKey: treasury.txHash,
+      showOnMobile: true,
+    });
+  }
+
   return statuses;
 };
 
@@ -234,6 +281,8 @@ export const SystemStatusBar = ({
   walletAgeRemainingDays = null,
   activeTrade = null,
   ordersFeedError = false,
+  deploymentChainId = null,
+  treasuryChanges = [],
   lang = 'EN',
   children = null,
   isTestnet = isTestnetBuild(),
@@ -258,6 +307,7 @@ export const SystemStatusBar = ({
     isAuthenticated,
     authChecked,
     chainId,
+    deploymentChainId,
     isSupportedChain,
     supportedChains,
     isWalletRegistered,
@@ -267,12 +317,21 @@ export const SystemStatusBar = ({
     walletAgeRemainingDays,
     activeTrade,
     ordersFeedError,
+    treasuryChanges,
     lang,
   });
+  const [dismissedTx, setDismissedTx] = React.useState(null);
+  const shownStatuses = statuses.filter((s) => !s.persistKey
+    || (s.persistKey !== dismissedTx && !safeStorage.get(treasuryDismissKey(s.persistKey))));
+  const dismissPersisted = (status) => {
+    safeStorage.set(treasuryDismissKey(status.persistKey), '1');
+    setDismissedTx(status.persistKey);
+  };
 
   return (
     <SystemStatusBarView
-      statuses={statuses}
+      statuses={shownStatuses}
+      onDismissPersisted={dismissPersisted}
       isTestnet={isTestnet}
       isRegisteringWallet={isRegisteringWallet}
       onRegisterWallet={onRegisterWallet}
@@ -285,7 +344,7 @@ export const SystemStatusBar = ({
   );
 };
 
-const SystemStatusBarView = ({ statuses, isTestnet, isRegisteringWallet, onRegisterWallet, isSwitchingChain, onSwitchChain, lang, children }) => {
+const SystemStatusBarView = ({ statuses, onDismissPersisted, isTestnet, isRegisteringWallet, onRegisterWallet, isSwitchingChain, onSwitchChain, lang, children }) => {
   const { isDismissed, dismiss, restore, forget } = useStatusDismissals();
   const sectionRef = React.useRef(null);
   const pendingFocusRef = React.useRef(null);
@@ -352,7 +411,7 @@ const SystemStatusBarView = ({ statuses, isTestnet, isRegisteringWallet, onRegis
                     {status.title}
                   </p>
                   {/* [TR] Mobilde bant ekranın üçte birini kaplamasın: açıklama masaüstünde görünür. */}
-                  <p className="hidden md:block opacity-90">{status.message}</p>
+                  <p className={status.showOnMobile ? 'opacity-90' : 'hidden md:block opacity-90'}>{status.message}</p>
                   {Array.isArray(status.details) && status.details.length > 0 && (
                     <details className="mt-1 opacity-85">
                       <summary className="cursor-pointer">{lang === 'TR' ? 'Teknik detay' : 'Technical Details'}</summary>
@@ -394,7 +453,11 @@ const SystemStatusBarView = ({ statuses, isTestnet, isRegisteringWallet, onRegis
                     <button
                       type="button"
                       data-dismiss=""
-                      onClick={() => { pendingFocusRef.current = 'restore'; dismiss(status); }}
+                      onClick={() => {
+                        if (status.persistKey) { onDismissPersisted(status); return; }
+                        pendingFocusRef.current = 'restore';
+                        dismiss(status);
+                      }}
                       aria-label={`${dismissLabel}: ${status.title}`}
                       title={dismissLabel}
                       className={`w-10 h-10 -my-1.5 md:-my-2 md:-mr-2 flex items-center justify-center rounded-lg opacity-80 hover:opacity-100 transition motion-reduce:transition-none outline-none focus-visible:opacity-100 focus-visible:ring-2 ${dismissToneClass(status.tone)}`}

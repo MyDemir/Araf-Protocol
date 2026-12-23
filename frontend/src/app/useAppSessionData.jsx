@@ -270,6 +270,10 @@ export function useAppSessionData({
   //      hasPayoutProfile "etkin kayıtlı profil" olarak sunulur: rail kapalıyken false → mevcut kapılar
   //      (emir açma/doldurma) kendiliğinden kapanır; profil verisi silinmez, kullanıcı açık bir yönteme geçebilir.
   const [payoutRailDisabled, setPayoutRailDisabled] = useState(false);
+  // [TR] Kayıtlı ödeme profili imzalı mı (/auth/me.payoutAttested)? Profil yoksa / bilinmiyorsa null (uyarı yok).
+  const [payoutAttested, setPayoutAttested] = useState(null);
+  // [TR] Hazine adresi değişiklikleri (herkese açık uç); hata sessiz geçilir.
+  const [treasuryChanges, setTreasuryChanges] = useState([]);
   const [enabledPaymentRails, setEnabledPaymentRails] = useState(null);
   const adminResolvedWalletRef = React.useRef(null);
   const [authChecked, setAuthChecked] = useState(false);
@@ -394,6 +398,10 @@ export function useAppSessionData({
   // [EN] Distinguish an unreachable feed from an empty market.
   const [ordersFeedError, setOrdersFeedError] = useState(false);
   const [myOrders, setMyOrders] = useState([]);
+  // [TR] orders/my alınamadı mı? Yalnız bu durumda açık emirler zincirden okunur. [EN] orders/my unavailable?
+  const [myOrdersUnavailable, setMyOrdersUnavailable] = useState(false);
+  const [myOrdersRetry, setMyOrdersRetry] = useState(0);
+  const retryMyOrders = React.useCallback(() => setMyOrdersRetry((n) => n + 1), []);
   const [activeEscrows, setActiveEscrowsRaw] = useState([]);
   const setActiveEscrows = React.useCallback((value) => {
     setActiveEscrowsRaw((prev) => {
@@ -440,6 +448,7 @@ export function useAppSessionData({
     setAuthenticatedWallet(null);
     setIsAdmin(null);
     setHasPayoutProfile(null);
+    setPayoutAttested(null);
     adminResolvedWalletRef.current = null;
     authenticatedWalletRef.current = null;
     if (closeModals) {
@@ -998,6 +1007,7 @@ export function useAppSessionData({
         setIsAdmin(typeof data?.isAdmin === 'boolean' ? data.isAdmin : null);
         setPayoutRailDisabled(data?.payoutRailEnabled === false);
         setHasPayoutProfile(typeof data?.hasPayoutProfile === 'boolean' ? (data.hasPayoutProfile && data?.payoutRailEnabled !== false) : null);
+        setPayoutAttested(data?.hasPayoutProfile === true && typeof data?.payoutAttested === 'boolean' ? data.payoutAttested : null);
         adminResolvedWalletRef.current = sessionWallet;
         setAuthChecked(true);
       })
@@ -1028,6 +1038,7 @@ export function useAppSessionData({
         setIsAdmin(typeof data?.isAdmin === 'boolean' ? data.isAdmin : null);
         setPayoutRailDisabled(data?.payoutRailEnabled === false);
         setHasPayoutProfile(typeof data?.hasPayoutProfile === 'boolean' ? (data.hasPayoutProfile && data?.payoutRailEnabled !== false) : null);
+        setPayoutAttested(data?.hasPayoutProfile === true && typeof data?.payoutAttested === 'boolean' ? data.payoutAttested : null);
         adminResolvedWalletRef.current = authenticatedWallet;
       })
       .catch(() => {});
@@ -1210,6 +1221,7 @@ export function useAppSessionData({
   useEffect(() => {
     if (!isAuthenticated || !isConnected) {
       setMyOrders([]);
+      setMyOrdersUnavailable(false);
       return;
     }
 
@@ -1228,6 +1240,7 @@ export function useAppSessionData({
         });
         // [TR] Logout/cüzdan değişimi/yeni istek sonrası gelen yanıt yazılmaz (F10).
         if (cancelled || seq !== myOrdersSeqRef.current || epoch !== sessionEpochRef.current) return;
+        setMyOrdersUnavailable(false);
         setMyOrders(myOrdersPayload.map((o) => mapApiOrderToUi({
           order: o,
           lang,
@@ -1239,14 +1252,27 @@ export function useAppSessionData({
       } catch (err) {
         if (cancelled || err?.name === 'AbortError') return;
         console.error('My orders fetch error:', err);
+        // [TR] 429 (hız sınırı) backend arızası değildir. [EN] A rate limit is not an outage.
+        if (seq === myOrdersSeqRef.current && epoch === sessionEpochRef.current && err?.httpStatus !== 429) setMyOrdersUnavailable(true);
       }
     };
 
     fetchMyOrders();
     return () => { cancelled = true; controller?.abort(); };
-  }, [isAuthenticated, isConnected, authenticatedFetch, lang, onchainBondMap, onchainTokenMap, paymentRiskConfig, formatAddress]);
+  }, [isAuthenticated, isConnected, authenticatedFetch, lang, onchainBondMap, onchainTokenMap, paymentRiskConfig, formatAddress, infraEpoch, myOrdersRetry]);
 
   useEffect(() => { fetchStats(); }, [fetchStats, infraEpoch]);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchWithTimeout(() => buildApiUrl('stats/treasury-changes'))
+      .then(async (res) => {
+        const data = res.ok ? await res.json() : null;
+        if (!cancelled && Array.isArray(data?.changes)) setTreasuryChanges(data.changes);
+      })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, [infraEpoch]);
 
   // [TR] Kayıt okuması: hata = bilinmiyor (null, F20: asla "kayıtsız" sayılmaz) ve geri çekilmeyle yeniden denenir
   //      (5/10/20/40/60 sn); okununca 60 sn; kayıtlı + yaşı dolmuşsa durur. Gizli sekmede istek yok.
@@ -1841,6 +1867,9 @@ export function useAppSessionData({
     setPayoutRailDisabled,
     enabledPaymentRails,
     setHasPayoutProfile,
+    payoutAttested,
+    setPayoutAttested,
+    treasuryChanges,
     isRegisteringWallet,
     setIsRegisteringWallet,
     isLoggingIn,
@@ -1882,6 +1911,8 @@ export function useAppSessionData({
     orders,
     ordersFeedError,
     myOrders,
+    myOrdersUnavailable,
+    retryMyOrders,
     setMyOrders,
     setOrders,
     activeEscrows,

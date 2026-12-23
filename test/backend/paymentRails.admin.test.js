@@ -123,8 +123,10 @@ function build({ profile = null, activeTrade = false, ready = true } = {}) {
   jest.doMock("../../backend/scripts/services/dlqProcessor", () => ({ getDlqMetrics: jest.fn() }));
   jest.doMock("../../backend/scripts/services/eventListener", () => ({ provider: null }));
   jest.doMock("../../backend/scripts/config/redis", () => ({ getRedisClient: jest.fn(() => null), isReady: () => false }));
+  jest.doMock("../../backend/scripts/services/payoutAttestation", () => require("./helpers/payoutAttestationStub").moduleMock);
   jest.doMock("../../backend/scripts/services/encryption", () => ({
     hmacDigest: jest.fn(async (purpose, v) => `h:${purpose}:${String(v).length}`),
+    encryptField: jest.fn(async () => "sig_enc"),
     encryptPayoutProfile: jest.fn().mockResolvedValue({ rail: "TR_IBAN", country: "TR", payout_details_enc: "enc", contact: {}, fingerprint: { version: 1 } }),
     decryptPayoutProfile: jest.fn().mockResolvedValue({
       rail: profile?.rail || "TR_IBAN", country: "TR", contact: { channel: "telegram", value: "tester1" },
@@ -135,6 +137,7 @@ function build({ profile = null, activeTrade = false, ready = true } = {}) {
 
   const app = express();
   app.use(express.json());
+  app.use(require("./helpers/payoutAttestationStub").injectAttestation);
   app.use(cookieParser());
   app.use("/api/auth", require("../../backend/scripts/routes/auth"));
   app.use("/api/admin", require("../../backend/scripts/routes/admin"));

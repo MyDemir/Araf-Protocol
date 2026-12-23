@@ -137,12 +137,12 @@ describe('P4 yedek işlem odası (zincir verisi)', () => {
     expect(screen.queryByTestId('pii-display')).not.toBeInTheDocument();
   });
 
-  it('CHALLENGED: maker release etkin, uzlaşma kartı yok; 240 saat sonra burnExpired etkin', () => {
+  it('CHALLENGED: maker release etkin, uzlaşma kartı ve sunucu notu var; 240 saat sonra burnExpired etkin', () => {
     renderRoom({ state: 'CHALLENGED', paidAt: NOW_SEC - 300 * H, challengedAt: NOW_SEC - 241 * H });
     expect(primary().getByRole('button', { name: /Release Funds/i })).toBeEnabled();
     expect(secondary().getByRole('button', { name: /Expired: send to treasury/i })).toBeEnabled();
     expect(secondary().getByRole('button', { name: /Propose Cancel/i })).toBeEnabled();
-    expect(screen.queryByTestId('settlement-proposal-card')).not.toBeInTheDocument();
+    expect(screen.getByTestId('settlement-proposal-card')).toBeInTheDocument();
     expect(screen.getByTestId('chain-fallback-notice')).toBeInTheDocument();
   });
 
@@ -151,7 +151,7 @@ describe('P4 yedek işlem odası (zincir verisi)', () => {
     expect(screen.queryByRole('button', { name: /Release Funds/i })).not.toBeInTheDocument();
     expect(secondary().getByRole('button', { name: /Propose Cancel/i })).toBeEnabled();
     expect(screen.queryByRole('button', { name: /Expired: send to treasury/i })).not.toBeInTheDocument();
-    expect(screen.queryByTestId('settlement-proposal-card')).not.toBeInTheDocument();
+    expect(screen.getByTestId('settlement-proposal-card')).toBeInTheDocument();
   });
 
   it('LOCKED taker: dekont yüklemesi yok (ödeme bildirimi kapalı); 48 saat sonra kilidi çöz etkin', () => {

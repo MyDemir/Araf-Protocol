@@ -30,7 +30,8 @@ describe('resolveChainMismatch (F11)', () => {
     expect(resolveChainMismatch({ walletChainId: 8453, supportedChains })).toBeNull();
     expect(resolveChainMismatch({ walletChainId: 1, supportedChains })).toContain('Chain ID 1');
     expect(resolveChainMismatch({ walletChainId: undefined, supportedChains })).toContain('Yanlış ağ');
-    expect(resolveChainMismatch({ walletChainId: 84532, expectedChainId: 8453, supportedChains })).toContain('8453');
+    // Backend zinciri artık engel üretmez. / the backend-reported chain no longer gates.
+    expect(resolveChainMismatch({ walletChainId: 84532, expectedChainId: 8453, supportedChains })).toBeNull();
     expect(resolveChainMismatch({ walletChainId: 8453, expectedChainId: 8453, supportedChains })).toBeNull();
   });
 });
@@ -57,12 +58,12 @@ describe('useArafContract wallet-chain guard (F11)', () => {
     expect(walletWriteContract).not.toHaveBeenCalled();
   });
 
-  it('blocks writes when the wallet chain differs from the deployment chain', async () => {
+  it('does not block writes because the backend reports another chain', async () => {
     accountState = { chainId: 31337, address: WALLET };
     const { useArafContract } = await load();
     const { result } = renderHook(() => useArafContract({ expectedChainId: 8453 }));
-    await expect(result.current.releaseFunds(1n)).rejects.toThrow('8453');
-    expect(walletWriteContract).not.toHaveBeenCalled();
+    await result.current.releaseFunds(1n).catch(() => {});
+    expect(walletWriteContract).toHaveBeenCalled();
   });
 
   it('allows writes when wallet chain is supported and matches the deployment', async () => {
@@ -165,5 +166,28 @@ describe('pending tx record cleanup on write failure (F7)', () => {
     const { result } = renderHook(() => useArafContract());
     await expect(result.current.releaseFunds(1n)).rejects.toThrow('rejected');
     expect(localStorage.getItem('araf_pending_tx')).not.toBeNull();
+  });
+});
+
+describe('ER-0001: orderCounter okuması', () => {
+  beforeEach(() => {
+    readContract.mockReset();
+    configChainId = 31337;
+    accountState = { chainId: 31337, address: WALLET };
+  });
+  afterEach(() => vi.unstubAllEnvs());
+
+  it('getOrderCounter kontrattan orderCounter() okur; okunamazsa null döner', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { useArafContract } = await load();
+    const { result } = renderHook(() => useArafContract());
+    let fail = false;
+    readContract.mockImplementation(async ({ functionName, abi }) => {
+      if (functionName !== 'orderCounter' || !abi.some((f) => f.name === 'orderCounter') || fail) throw new Error('rpc');
+      return 12n;
+    });
+    await expect(result.current.getOrderCounter()).resolves.toBe(12n);
+    fail = true;
+    await expect(result.current.getOrderCounter()).resolves.toBeNull();
   });
 });

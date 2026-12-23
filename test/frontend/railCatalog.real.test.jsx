@@ -9,6 +9,9 @@ import AdminRailsPanel from '../../frontend/src/app/contexts/admin/AdminRailsPan
 import { canonicalizePayoutProfileDraft } from '../../frontend/src/app/orderUiModel';
 import { resetRailCatalogState, setRailCatalogState, validateCatalogRail, getCatalogRail } from '../../frontend/src/app/railCatalog';
 
+vi.mock('../../frontend/src/hooks/useArafContract', async (orig) => (await import('./helpers/payoutVerified')).mockChainAccess(orig));
+vi.mock('../../frontend/src/app/payoutAttestation', async (orig) => (await import('./helpers/payoutVerified')).mockVerified(orig));
+
 // [TR] Gerçek backend kataloğu (tek kaynak): sözleşme kayması bu dosyada yakalanır.
 const require = createRequire(import.meta.url);
 const REAL = require('../../backend/scripts/config/paymentRailCatalog.js').getPublicRailCatalog();

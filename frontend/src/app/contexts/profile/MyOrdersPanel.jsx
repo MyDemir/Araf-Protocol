@@ -1,5 +1,5 @@
 import { ListOrdered } from 'lucide-react';
-import { getOrderSideCopy } from '../../orderUiModel';
+import { getOrderSideCopy, STATUS_META } from '../../orderUiModel';
 import { fmtNum, fmtPct } from '../../copy';
 
 const CANCELABLE_STATUSES = new Set(['OPEN', 'PARTIALLY_FILLED']);
@@ -14,19 +14,40 @@ export const MyOrdersPanel = ({
   setConfirmDeleteId = () => {},
   handleDeleteOrder,
   isContractLoading = false,
+  chainFallback = null,
 }) => {
   const isTR = lang === 'TR';
+  // [TR] Backend emir listesi yoksa liste zincirden gelir; yalnız en yeni 200 emir numarası taranır.
+  // [EN] Without the backend list, orders come from the chain; only the newest 200 order ids are scanned.
+  const chain = chainFallback?.orders?.active ? chainFallback.orders : null;
+  const chainNote = chain && (
+    <div data-testid="chain-orders-note" role="status" className="mb-2 rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-sm text-textPrimary max-w-2xl">
+      <p>{isTR ? 'Zincirden okundu (sunucuya ulaşılamadı)' : 'Read from the chain (server unreachable)'}</p>
+      <p className="text-xs text-textSecondary">{isTR ? 'En yeni 200 emir numarası taranır; daha eski emirler listelenmez.' : 'Only the newest 200 order numbers are scanned; older orders are not listed.'}</p>
+      {chain.error && <p className="text-xs text-danger">{isTR ? 'Emirler zincirden okunamadı. Yeniden denenecek.' : 'Orders could not be read from the chain. Retrying.'}</p>}
+      {chain.failedCount > 0 && <p className="text-xs text-warning">{isTR ? `${chain.failedCount} emir okunamadı, liste eksik olabilir.` : `${chain.failedCount} orders could not be read; the list may be incomplete.`}</p>}
+    </div>
+  );
   if (!myOrders.length) {
+    let emptyText = isTR ? 'Henüz emriniz yok.' : 'No orders yet.';
+    if (chain) {
+      if (chain.loading || !chain.loadedAt) emptyText = chain.error ? (isTR ? 'Liste alınamadı.' : 'The list is unavailable.') : (isTR ? 'Zincirden okunuyor…' : 'Reading from the chain…');
+      else emptyText = isTR ? 'Taranan emirler içinde açık emriniz yok.' : 'No open order of yours among the scanned orders.';
+    }
     return (
-      <div className="bg-surface border border-borderSubtle rounded-xl p-6 text-center max-w-2xl">
-        <div className="flex justify-center text-textMuted mb-2"><ListOrdered className="w-8 h-8" strokeWidth={1.8} aria-hidden="true" /></div>
-        <p className="text-sm text-textMuted">{isTR ? 'Henüz emriniz yok.' : 'No orders yet.'}</p>
-      </div>
+      <>
+        {chainNote}
+        <div className="bg-surface border border-borderSubtle rounded-xl p-6 text-center max-w-2xl">
+          <div className="flex justify-center text-textMuted mb-2"><ListOrdered className="w-8 h-8" strokeWidth={1.8} aria-hidden="true" /></div>
+          <p className="text-sm text-textMuted">{emptyText}</p>
+        </div>
+      </>
     );
   }
   const fmt = (value) => fmtNum(value, isTR ? 'TR' : 'EN');
   return (
     <div className="space-y-2 max-w-2xl" data-testid="profile-my-orders">
+      {chainNote}
       {myOrders.map((order) => {
         const canCancel = CANCELABLE_STATUSES.has(order.status) && typeof handleDeleteOrder === 'function';
         const isConfirming = confirmDeleteId === order.id;
@@ -52,7 +73,7 @@ export const MyOrdersPanel = ({
                   {isTR ? 'Min' : 'Min'} {fmt(order.minFillAmount)} {order.crypto} · T{order.tier ?? 0}
                 </p>
               </div>
-              <span className="shrink-0 text-[11px] font-semibold px-2 py-0.5 rounded-md border border-borderSubtle bg-elevated text-textSecondary">{order.statusLabel || order.status}</span>
+              <span className="shrink-0 text-[11px] font-semibold px-2 py-0.5 rounded-md border border-borderSubtle bg-elevated text-textSecondary">{order.statusLabel || STATUS_META[order.status]?.[isTR ? 'TR' : 'EN'] || order.status}</span>
             </div>
             {total > 0 && filledPct > 0 && (
               <div className="mt-2">

@@ -32,10 +32,15 @@ export const createTradeRoomHandlers = ({ scenarioId, appendLog } = {}) => {
   return Object.fromEntries(Object.entries(HANDLER_ACTION_KEYS).map(([handler, key]) => [handler, (...args) => log(key, { args })]));
 };
 
-export const createSettlementContractMocks = ({ scenarioId, appendLog } = {}) => {
+export const createSettlementContractMocks = ({ scenarioId, appendLog, trade = null, tokenAddresses = {} } = {}) => {
   const log = createUiLabActionLogger({ scenarioId, appendLog });
   const fn = (key) => async (...args) => { log(key, { args: args.map(String) }); return { hash: `0xlab-${key}` }; };
+  // [TR] Rol ve imza öncesi doğrulama getTrade'den okunur; lab'da senaryo işlemi sahte zincir kaydıdır.
+  // [EN] Role and pre-sign checks read getTrade; in the lab the scenario trade is the fake chain record.
+  const tokenAddress = tokenAddresses[trade?.crypto || 'USDT'];
   return {
+    supportedTokenAddresses: tokenAddresses,
+    getTrade: async () => (trade ? { maker: trade.makerFull, taker: trade.takerFull, tokenAddress, cryptoAmount: BigInt(trade.cryptoAmountRaw || 0) } : null),
     proposeSettlement: fn('propose_settlement'),
     acceptSettlement: fn('accept_settlement'),
     rejectSettlement: fn('reject_settlement'),

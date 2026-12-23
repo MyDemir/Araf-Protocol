@@ -405,7 +405,7 @@ const STATUS_TONE = {
 const STATUS_LABEL = {
   RESOLVED: { TR: 'Tamamlandı', EN: 'Resolved' },
   CANCELED: { TR: 'İptal', EN: 'Canceled' },
-  BURNED: { TR: 'Yakıldı', EN: 'Burned' },
+  BURNED: { TR: 'Hazineye aktarıldı', EN: 'Sent to treasury' },
 };
 
 // [TR] Geçmiş API satırları ham backend kaydıdır (_id, onchain_escrow_id, financials, timers...).

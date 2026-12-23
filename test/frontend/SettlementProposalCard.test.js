@@ -1,12 +1,20 @@
 import React from 'react';
 import { afterEach, describe, it, expect, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { SETTLEMENT_NEUTRALITY_COPY, safeDate } from '../../frontend/src/components/SettlementProposalCard';
 import { getSettlementActionContext, normalizeSettlementState, toUnixSeconds } from '../../frontend/src/app/contexts/settlement/settlementActionModel';
 
 afterEach(() => cleanup());
 import { getPreviewTotalPool, shortNum } from '../../frontend/src/components/SettlementPreviewModal';
 import SettlementProposalCard from '../../frontend/src/components/SettlementProposalCard';
+
+// [TR] Rol zincirden okunur: taraf kartı testleri getTrade verir; rol gelene kadar beklenir.
+const chainFns = () => ({
+  getTrade: vi.fn().mockResolvedValue({ maker: '0x1111111111111111111111111111111111111111', taker: '0x2222222222222222222222222222222222222222' }),
+  chainGuard: vi.fn(async () => {}),
+  proposeSettlement: vi.fn(), acceptSettlement: vi.fn(), rejectSettlement: vi.fn(), withdrawSettlement: vi.fn(), expireSettlement: vi.fn(),
+});
+const flushRole = () => act(async () => {});
 
 describe('SettlementProposalCard state normalization safety', () => {
   it('maps tuple-like numeric states to explicit labels', () => {
@@ -159,7 +167,7 @@ describe('SettlementProposalCard state normalization safety', () => {
     expect(scope.queryByRole('button', { name: /Mark as Expired/i })).toBeNull();
   });
 
-  it('security_custom_expiry_below_contract_minimum_blocks_preview_with_validation_error', () => {
+  it('security_custom_expiry_below_contract_minimum_blocks_preview_with_validation_error', async () => {
     const view = render(React.createElement(SettlementProposalCard, {
       activeTrade: {
         id: 'db-id',
@@ -172,6 +180,7 @@ describe('SettlementProposalCard state normalization safety', () => {
       userRole: 'maker',
       address: '0x1111111111111111111111111111111111111111',
       lang: 'EN',
+      settlementContractFns: chainFns(),
       authenticatedFetch: vi.fn(),
       proposeSettlement: vi.fn(),
       acceptSettlement: vi.fn(),
@@ -183,6 +192,7 @@ describe('SettlementProposalCard state normalization safety', () => {
       isContractLoading: false,
       setIsContractLoading: vi.fn(),
     }));
+    await flushRole();
 
     fireEvent.change(screen.getByRole('combobox'), { target: { value: 'custom' } });
     fireEvent.change(screen.getByRole('spinbutton', { name: /Custom minutes/i }), { target: { value: '9' } });
@@ -191,7 +201,7 @@ describe('SettlementProposalCard state normalization safety', () => {
     expect(screen.getByText(/Custom expiry must be between 10 minutes and 7 days/i)).toBeInTheDocument();
   });
 
-  it('shows backend preview unavailable and missing on-chain id warnings in create flow', () => {
+  it('shows the missing on-chain id warning and no create form', () => {
     const view = render(React.createElement(SettlementProposalCard, {
       activeTrade: {
         id: null,
@@ -218,9 +228,9 @@ describe('SettlementProposalCard state normalization safety', () => {
       setIsContractLoading: vi.fn(),
     }));
     const scope = within(view.container);
-    expect(scope.getByText(/Settlement preview is unavailable until backend trade record is ready/i)).toBeInTheDocument();
+    // [TR] Zincir id'si yoksa rol doğrulanamaz: form hiç açılmaz, neden yazılır.
     expect(scope.getByText(/Missing on-chain trade ID/i)).toBeInTheDocument();
-    expect(scope.getByRole('button', { name: /Preview/i })).toBeDisabled();
+    expect(scope.queryByRole('button', { name: /Preview/i })).toBeNull();
   });
 
 
@@ -252,9 +262,7 @@ describe('SettlementProposalCard state normalization safety', () => {
 
     const scope = within(view.container);
     expect(scope.getAllByText(/Missing on-chain trade ID/i).length).toBeGreaterThan(0);
-    const previewButton = scope.getByRole('button', { name: /Preview/i });
-    expect(previewButton).toBeDisabled();
-    fireEvent.click(previewButton);
+    expect(scope.queryByRole('button', { name: /Preview/i })).toBeNull();
     expect(proposeSettlement).not.toHaveBeenCalled();
   });
 
@@ -413,26 +421,27 @@ describe('settlement re-proposal after a closed offer (contract only blocks a li
     expect(ctx(offer('PROPOSED', NOW), NOW + 1).canExpire).toBe(true);
   });
 
-  const renderCard = (proposal) => render(React.createElement(SettlementProposalCard, {
+  const renderCard = async (proposal) => { render(React.createElement(SettlementProposalCard, {
     activeTrade: trade(proposal), userRole: 'maker', address: MAKER, lang: 'EN', authenticatedFetch: vi.fn(),
     proposeSettlement: vi.fn(), acceptSettlement: vi.fn(), rejectSettlement: vi.fn(), withdrawSettlement: vi.fn(), expireSettlement: vi.fn(),
     fetchMyTrades: vi.fn(), showToast: vi.fn(), isContractLoading: false, setIsContractLoading: vi.fn(),
-  }));
+    settlementContractFns: chainFns(),
+  })); await flushRole(); };
 
-  it('card: a rejected offer shows its outcome and reopens the new-offer form', () => {
-    renderCard(offer('REJECTED'));
+  it('card: a rejected offer shows its outcome and reopens the new-offer form', async () => {
+    await renderCard(offer('REJECTED'));
     expect(screen.getByText('The last offer was rejected.')).toBeInTheDocument();
     expect(screen.getByText('You can make a new offer')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Preview offer/i })).toBeEnabled();
   });
 
-  it('card: a live offer does not show a competing new-offer form', () => {
-    renderCard(offer('PROPOSED', Math.floor(Date.now() / 1000) + 3600));
+  it('card: a live offer does not show a competing new-offer form', async () => {
+    await renderCard(offer('PROPOSED', Math.floor(Date.now() / 1000) + 3600));
     expect(screen.queryByRole('button', { name: /Preview offer/i })).not.toBeInTheDocument();
   });
 
-  it('card: an expired PROPOSED offer offers both "mark expired" and a new offer', () => {
-    renderCard(offer('PROPOSED', Math.floor(Date.now() / 1000) - 60));
+  it('card: an expired PROPOSED offer offers both "mark expired" and a new offer', async () => {
+    await renderCard(offer('PROPOSED', Math.floor(Date.now() / 1000) - 60));
     expect(screen.getByRole('button', { name: /Mark as Expired/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Preview offer/i })).toBeInTheDocument();
   });

@@ -88,7 +88,7 @@ export const createLabRuntime = ({ categoryKey: category, scenario = {}, appendL
     tradeRoom: category === 'tradeRoom' ? {
       input: scenario.decisionInput || {},
       handlers: createTradeRoomHandlers({ scenarioId, appendLog }),
-      settlementFns: createSettlementContractMocks({ scenarioId, appendLog }),
+      settlementFns: createSettlementContractMocks({ scenarioId, appendLog, trade: scenario.decisionInput?.trade, tokenAddresses: LAB_TOKEN_ADDRESSES }),
       cancelStatus: scenario.cancelStatus ?? null,
       takerName: 'Ay*** Yıl***',
     } : null,

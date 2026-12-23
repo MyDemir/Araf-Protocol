@@ -5,6 +5,9 @@ import userEvent from '@testing-library/user-event';
 import { buildAppViews } from '../../frontend/src/app/AppViews';
 import { resolveNewTxGate } from '../../frontend/src/app/txGate';
 
+const chainAccess = vi.hoisted(() => ({ expectedChainId: 8453, getChainTrade: vi.fn(), verifyMessage: vi.fn(async () => true) }));
+vi.mock('../../frontend/src/hooks/useArafContract', async (orig) => ({ ...(await orig()), usePayoutChainAccess: () => chainAccess }));
+
 afterEach(() => { cleanup(); vi.unstubAllEnvs(); });
 
 const baseCtx = {
@@ -724,6 +727,20 @@ describe('item 6: SELL fill button and the order owner ban (K6)', () => {
 describe('item 9: trade room fee is unknown, not 0', () => {
   const trade = { id: 'trade-1', onchainId: 1, max: 100, fiat: 'TRY', crypto: 'USDT', rate: 10, maker: '0xmaker', makerFull: '0x' + '1'.repeat(40) };
   const roomCtx = (over) => ({ ...baseCtx, currentView: 'tradeRoom', resolvedTradeState: 'PAID', tradeState: 'PAID', userRole: 'maker', activeTrade: trade, ...over });
+
+  it('passes the trade id, connected wallet and on-screen trade to the payment details', async () => {
+    const [viewer, seller, token] = ['a', '1', '3'].map((c) => `0x${c.repeat(40)}`);
+    chainAccess.getChainTrade.mockClear().mockResolvedValue({ maker: seller, taker: viewer, tokenAddress: token, cryptoAmount: 5n, state: 2 });
+    const authenticatedFetch = vi.fn()
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ piiToken: 't' }) })
+      .mockResolvedValue({ ok: true, json: async () => ({ payoutProfile: { fields: {} }, attestation: null }) });
+    const activeTrade = { ...trade, id: 'db-1', onchainId: '42', cryptoAmountRaw: '5' };
+    render(<div>{buildAppViews(roomCtx({ userRole: 'taker', address: viewer, SUPPORTED_TOKEN_ADDRESSES: { USDT: token }, activeTrade, authenticatedFetch })).renderTradeRoom()}</div>);
+    await userEvent.setup().click(screen.getByRole('button', { name: /Reveal secure payment details/i }));
+    // [TR] "İmzalanmamış" uyarısı ancak cüzdan, tutar, token ve satıcı zincirle eşleşince çıkar.
+    expect(await screen.findByRole('alert')).toHaveTextContent('has not signed the payout info');
+    expect(chainAccess.getChainTrade).toHaveBeenCalledWith('42');
+  });
 
   it('shows "Fee unknown" when neither the trade snapshot nor the contract fee is readable', () => {
     render(<div>{buildAppViews(roomCtx({ takerFeeBps: null })).renderTradeRoom()}</div>);

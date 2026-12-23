@@ -46,6 +46,8 @@ describe('archiveRetention', () => {
     for (const [query] of calls) expect(JSON.stringify(query)).not.toMatch(/status/);
     const [, snapUpdate] = calls[1];
     expect(snapUpdate.$set['payout_snapshot.maker.payout_details_enc']).toBeNull();
+    expect(snapUpdate.$set['payout_snapshot.maker.attestation.signature_enc']).toBeNull();
+    expect(snapUpdate.$set['payout_snapshot.maker.attestation.chain_id']).toBeNull();
     expect(snapUpdate.$set['payout_snapshot.taker.reputation_context_at_lock.risk_points']).toBeNull();
     expect(snapUpdate.$unset).toEqual({ 'payout_snapshot.snapshot_delete_at': '' });
     expect(calls[0][1].$set).toEqual({

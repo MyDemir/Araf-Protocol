@@ -52,6 +52,14 @@ const userSchema = new mongoose.Schema(
         value_enc: { type: String, default: null },
       },
       payout_details_enc: { type: String, default: null },
+      // [TR] Satıcının ödeme bilgisi beyanı imzası (services/payoutAttestation.js). Beyan metni saklanmaz
+      //      (düz PII olurdu); şifreli alanlardan ve chain_id'den birebir yeniden kurulur.
+      // [EN] Seller's payout statement signature; the message (plaintext PII) is rebuilt, never stored.
+      attestation: {
+        signature_enc: { type: String, default: null },
+        chain_id: { type: Number, default: null },
+        signed_at: { type: Date, default: null },
+      },
       fingerprint: {
         hash: { type: String, default: null },
         // [TR] Hash şeması: eksik/"sha256" = eski tuzsuz SHA-256, "hmac-v1" = master-key HMAC.

@@ -48,7 +48,11 @@ const {
   encryptPayoutProfile,
   decryptPayoutProfile,
   buildPayoutFingerprintHmac,
+  encryptField,
 } = require("../services/encryption");
+const { buildPayoutPayload, buildPayoutAttestationMessage, verifyPayoutAttestation } = require("../services/payoutAttestation");
+const { getSignatureProvider } = require("../services/signatureVerifier");
+const { resolveExpectedChainIdOrThrow } = require("../services/expectedChain");
 const User = require("../models/User");
 const Trade = require("../models/Trade");
 const Order = require("../models/Order");
@@ -242,6 +246,26 @@ const PROFILE_SCHEMA = Joi.object({
   return value;
 });
 
+// [TR] SIWE ile aynı beklenen zincir; tanımsızsa (yalnız geliştirme) beyan doğrulanamaz.
+function _expectedChainId() {
+  return resolveExpectedChainIdOrThrow({
+    isProduction: process.env.NODE_ENV === "production",
+    rpcUrl: process.env.BASE_RPC_URL,
+    surface: "payout-attestation",
+  });
+}
+
+/** [TR] Doğrulanmış gövdeden imzalanacak yük; /profile/attestation-message ve PUT /profile ortak kullanır. */
+function _attestationPayload({ rail, country, contact, fields }) {
+  return buildPayoutPayload({
+    rail,
+    country,
+    details: _buildCanonicalDetailsByRail(rail, fields),
+    contactChannel: contact.channel,
+    contactValue: contact.value,
+  });
+}
+
 function _isExpectedAuthError(err) {
   return Boolean(err) && err.isAuthError === true;
 }
@@ -281,7 +305,8 @@ router.post("/verify", authLimiter, asyncHandler(async (req, res) => {
   try {
     const schema = Joi.object({
       message: Joi.string().max(2000).required(),
-      signature: Joi.string().pattern(/^0x[a-fA-F0-9]{130}$/).required(),
+      // [TR] 65 bayt (EOA) ile ERC-6492/EIP-1271 akıllı cüzdan imzaları: en az 130, en fazla 20000 hex.
+      signature: Joi.string().min(132).max(20002).pattern(/^0x[a-fA-F0-9]+$/).required(),
     });
 
     const { error, value } = schema.validate(req.body);
@@ -390,6 +415,10 @@ router.post("/verify", authLimiter, asyncHandler(async (req, res) => {
     if (_isExpectedAuthError(err)) {
       logger.warn(`[Auth] SIWE başarısız: ${err.message}`);
       return res.status(401).json({ error: `Kimlik doğrulama başarısız: ${err.message}` });
+    }
+    if (err?.isVerifierUnavailable) {
+      logger.error(`[Auth] /verify imza doğrulama RPC hatası: ${err.rpcCode || "?"} ${err.rpcMessage || ""}`);
+      return res.status(503).json({ error: "Kimlik doğrulama servisi geçici olarak kullanılamıyor." });
     }
     logger.error(`[Auth] /verify beklenmeyen hata: ${err?.stack || err?.message || err}`);
     return res.status(500).json({ error: "Kimlik doğrulama sırasında sunucu hatası oluştu. Lütfen tekrar deneyin." });
@@ -579,6 +608,19 @@ router.get("/me", requireAuth, asyncHandler(async (req, res) => {
     }
   }
 
+  // [TR] Ödeme profilinde satıcı beyanı var mı? Arayüz yoksa yeniden imza ister.
+  let payoutAttested = false;
+  if (hasPayoutProfile) {
+    try {
+      payoutAttested = Boolean(await User.exists({
+        wallet_address: req.wallet,
+        "payout_profile.attestation.signature_enc": { $exists: true, $nin: [null, ""] },
+      }));
+    } catch (err) {
+      logger.warn(`[Auth] /me payoutAttested lookup failed: ${err.message}`);
+    }
+  }
+
   return res.json({
     wallet: req.wallet,
     authenticated: true,
@@ -586,6 +628,33 @@ router.get("/me", requireAuth, asyncHandler(async (req, res) => {
     hasPayoutProfile,
     payoutRail,
     payoutRailEnabled,
+    payoutAttested,
+  });
+}));
+
+/**
+ * POST /api/auth/profile/attestation-message
+ * [TR] Satıcının imzalayacağı beyan metni: PUT /profile ile aynı normalizasyon ve doğrulama; hiçbir şey yazmaz.
+ * [EN] The statement the seller signs, built exactly as PUT /profile will verify it; writes nothing.
+ */
+router.post("/profile/attestation-message", requireAuth, requireSessionWalletMatch, authLimiter, asyncHandler(async (req, res) => {
+  const { error, value } = PROFILE_SCHEMA.validate(_normalizePayoutProfileBody(req.body));
+  // [TR] Gövde düz PII taşır: hata loglarına girmesin.
+  req.body = {};
+  if (error) {
+    return res.status(400).json({ error: error.message });
+  }
+  const chainId = _expectedChainId();
+  if (!chainId) {
+    return res.status(400).json({ error: "Ödeme bilgisi beyanı doğrulanamadı." });
+  }
+  res.set("Cache-Control", "no-store, max-age=0");
+  return res.json({
+    message: buildPayoutAttestationMessage({
+      wallet: req.wallet,
+      chainId,
+      payload: _attestationPayload(value.payoutProfile),
+    }),
   });
 }));
 
@@ -605,6 +674,31 @@ router.put("/profile", requireAuth, requireSessionWalletMatch, authLimiter, asyn
 
     if (error) {
       return res.status(400).json({ error: error.message });
+    }
+
+    // [TR] Beyan düz PII içerir: gövdeden çıkarılır ki hata loglarına girmesin.
+    const attestation = req.body?.payout_attestation;
+    if (req.body) delete req.body.payout_attestation;
+
+    // [TR] Gövde her zaman tam ödeme profilini taşır, bu yüzden beyan her yazımda zorunludur. İmzalanan yük,
+    //      normalize edilip şifrelenecek değerlerin kendisidir.
+    const chainId = _expectedChainId();
+    let attested;
+    try {
+      attested = await verifyPayoutAttestation({
+        wallet: req.wallet,
+        chainId,
+        payload: _attestationPayload(value.payoutProfile),
+        attestation,
+        provider: getSignatureProvider(),
+      });
+    } catch (verifyErr) {
+      if (!verifyErr?.isVerifierUnavailable) throw verifyErr;
+      logger.error(`[Auth] /profile beyan doğrulama RPC hatası: ${verifyErr.rpcCode || "?"} ${verifyErr.rpcMessage || ""}`);
+      return res.status(503).json({ error: "Kimlik doğrulama servisi geçici olarak kullanılamıyor." });
+    }
+    if (!attested) {
+      return res.status(400).json({ error: "Ödeme bilgisi beyanı doğrulanamadı." });
     }
 
     let user = await User.findOne({ wallet_address: req.wallet })
@@ -729,6 +823,12 @@ router.put("/profile", requireAuth, requireSessionWalletMatch, authLimiter, asyn
       },
       req.wallet
     );
+
+    genericProfile.attestation = {
+      signature_enc: await encryptField(attestation.signature, req.wallet),
+      chain_id: chainId,
+      signed_at: now,
+    };
 
     user.payout_profile = genericProfile;
 
@@ -862,6 +962,7 @@ router.delete("/profile", requireAuth, requireSessionWalletMatch, authLimiter, a
             country: null,
             contact: { channel: null, value_enc: null },
             payout_details_enc: null,
+            attestation: { signature_enc: null, chain_id: null, signed_at: null },
             fingerprint: { hash: null, hash_scheme: null, version: fingerprintVersion, last_changed_at: now },
             updated_at: now,
           },

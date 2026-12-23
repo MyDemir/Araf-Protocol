@@ -33,6 +33,15 @@ describe('cleanupSensitiveData terminal-state guards', () => {
     });
   });
 
+  it('nulls the maker payout attestation signature and chain id during snapshot cleanup', async () => {
+    await runPIISnapshotCleanup(new Date('2026-01-01T00:00:00Z'));
+    const [, update] = Trade.updateMany.mock.calls[1];
+    expect(update.$set).toMatchObject({
+      'payout_snapshot.maker.attestation.signature_enc': null,
+      'payout_snapshot.maker.attestation.chain_id': null,
+    });
+  });
+
   it('unsets snapshot_delete_at (sparse index) instead of writing null', async () => {
     await runPIISnapshotCleanup(new Date('2026-01-01T00:00:00Z'));
     const [query, update] = Trade.updateMany.mock.calls[1];

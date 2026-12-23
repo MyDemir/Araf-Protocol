@@ -3,9 +3,10 @@ import React from 'react';
 import { buildSettlementPreviewUrl } from '../app/apiConfig';
 import SettlementPreviewModal, { formatTokenUnits } from './SettlementPreviewModal';
 import { useSettlementActions } from '../app/contexts/settlement/useSettlementActions';
-import { normalizeSettlementState, toUnixSeconds } from '../app/contexts/settlement/settlementActionModel';
+import { normalizeLiveProposal, normalizeSettlementState, toUnixSeconds } from '../app/contexts/settlement/settlementActionModel';
 import { fmtBps } from '../app/copy';
 import { fmtDateTime } from '../app/format';
+import { CHAIN_FALLBACK_REFRESH_MS } from '../app/chainFallback';
 
 const ACTIVE_ROOM_STATES = ['CHALLENGED'];
 const TERMINAL_ROOM_STATES = ['RESOLVED', 'CANCELED', 'BURNED'];
@@ -44,8 +45,61 @@ const CLOSED_PROPOSAL_COPY = {
   EXPIRED: { TR: 'Son teklifin süresi doldu.', EN: 'The last offer expired.' },
 };
 
+// [TR] Yedek oda (_chainFallback): backend teklif kopyası yok, teklif kontrattan okunur ve 30 sn'de bir yenilenir.
+//      Okuma başarısızsa son okunan teklif korunur ve uyarı gösterilir; eylemlerde son söz yine kontratındır.
+// [EN] Fallback room: there is no backend copy, so the offer is read from the contract and refreshed every 30s.
+//      A failed read keeps the last known offer and warns; the contract still has the final say on actions.
+const useChainSettlementProposal = (trade, reader) => {
+  const enabled = Boolean(trade?._chainFallback);
+  const tradeId = String(trade?.onchainId ?? '');
+  const [result, setResult] = React.useState({ tradeId: null, proposal: null, failed: false });
+  const readerRef = React.useRef(reader);
+  readerRef.current = reader;
+  const seqRef = React.useRef(0);
+
+  const refresh = React.useCallback(async () => {
+    if (!enabled || !tradeId) return;
+    seqRef.current += 1;
+    const seq = seqRef.current;
+    let proposal = null;
+    try {
+      proposal = normalizeLiveProposal(await readerRef.current?.(BigInt(tradeId)));
+    } catch {
+      proposal = null;
+    }
+    if (seq !== seqRef.current) return;
+    setResult((prev) => (proposal
+      ? { tradeId, proposal, failed: false }
+      : { tradeId, proposal: prev.tradeId === tradeId ? prev.proposal : null, failed: true }));
+  }, [enabled, tradeId]);
+
+  React.useEffect(() => {
+    if (!enabled) return undefined;
+    refresh();
+    const timer = setInterval(() => {
+      if (!document.hidden) refresh();
+    }, CHAIN_FALLBACK_REFRESH_MS);
+    return () => clearInterval(timer);
+  }, [enabled, refresh]);
+
+  const current = result.tradeId === tradeId ? result : null;
+  const proposal = current?.proposal ?? null;
+  const effectiveTrade = React.useMemo(
+    () => (enabled ? { ...trade, settlementProposal: proposal } : trade),
+    [enabled, trade, proposal],
+  );
+
+  return {
+    enabled,
+    trade: effectiveTrade,
+    loading: enabled && Boolean(tradeId) && !current,
+    failed: enabled && Boolean(current?.failed),
+    refresh,
+  };
+};
+
 export default function SettlementProposalCard({
-  activeTrade,
+  activeTrade: roomTrade,
   userRole,
   address,
   lang,
@@ -71,9 +125,21 @@ export default function SettlementProposalCard({
   const [previewError, setPreviewError] = React.useState('');
   const [previewData, setPreviewData] = React.useState(null);
   const [previewMode, setPreviewMode] = React.useState('create');
+  // [TR] Sunucu önizlemesi alınamadı: 'create' | 'accept' | null. Önizlemesiz düğme yalnız uyarıyla birlikte görünür.
+  // [EN] Server preview failed; the no-preview button only ever renders together with the warning.
+  const [previewFallback, setPreviewFallback] = React.useState(null);
   // [TR] Zincir saati farkı (işlem odasından). [EN] Chain-time offset supplied by the trade room.
   const chainNowSec = React.useCallback(() => Math.floor((Date.now() + (Number(nowOffsetMs) || 0)) / 1000), [nowOffsetMs]);
   const [nowTs, setNowTs] = React.useState(chainNowSec);
+
+  const chain = useChainSettlementProposal(roomTrade, settlementContractFns?.getSettlementProposal);
+  const activeTrade = chain.trade;
+  const refreshAfterTx = chain.enabled
+    ? async () => {
+      try { await fetchMyTrades?.(); } catch { /* yedek odada teklif zincirden yenilenir */ }
+      await chain.refresh();
+    }
+    : fetchMyTrades;
 
   const proposal = activeTrade?.settlementProposal || null;
   const proposalState = normalizeSettlementState(proposal?.state);
@@ -116,7 +182,7 @@ export default function SettlementProposalCard({
     address,
     lang,
     contractFns,
-    fetchMyTrades,
+    fetchMyTrades: refreshAfterTx,
     showToast,
     isContractLoading,
     setIsContractLoading,
@@ -138,7 +204,7 @@ export default function SettlementProposalCard({
   const showTerminalProposedHistory = proposalIsRenderable && isProposedState && isTerminalRoom;
   // [TR] Reddedilen, geri çekilen ya da süresi dolan tekliften sonra yeni teklif formu açılır (kontrat izin verir).
   // [EN] A new offer form opens after a rejected/withdrawn/expired offer (the contract allows overwriting it).
-  const canOpenNewOffer = isActionableRoom && (!proposalIsRenderable || CLOSED_PROPOSAL_STATES.includes(proposalState) || (isProposedState && isExpired));
+  const canOpenNewOffer = isActionableRoom && !chain.loading && (!proposalIsRenderable || CLOSED_PROPOSAL_STATES.includes(proposalState) || (isProposedState && isExpired));
 
   React.useEffect(() => {
     if (!proposal || proposalState !== 'PROPOSED' || !expiresAt) return undefined;
@@ -194,15 +260,38 @@ export default function SettlementProposalCard({
     }
   }, [activeTrade?.id, authenticatedFetch, hasBackendTradeId, lang, normalizedMakerShareBps, previewUnavailableMessage]);
 
+  // [TR] Teklif ya da işlem değişince eski uyarı/düğme kalmaz.
+  React.useEffect(() => {
+    setPreviewFallback(null);
+  }, [onchainTradeId, proposalState, proposal?.id, proposal?.makerShareBps, proposal?.maker_share_bps]);
+
   const onPreviewCreate = async () => {
     if (!validateInput()) return;
-    if (!hasBackendTradeId) {
-      setPreviewError(previewUnavailableMessage);
-      return;
-    }
+    setPreviewFallback(null);
     setPreviewMode('create');
     const ok = await loadPreview(normalizedMakerShareBps);
     if (ok) setPreviewOpen(true);
+    else setPreviewFallback('create');
+  };
+
+  // [TR] Önizlemesiz gönderim: tutarları kontrat hesaplar; yalnız backend önizlemesi atlanır.
+  const onSendWithoutPreview = async () => {
+    if (!validateInput()) return;
+    const ok = await settlementActions.propose({
+      makerShareBps: normalizedMakerShareBps,
+      expiresAt: computeSettlementExpiresAt(chainNowSec(), computedExpiryMinutes),
+    });
+    if (ok) setPreviewFallback(null);
+  };
+
+  // [TR] accept() zincirdeki canlı teklifi yeniden kontrol eder. Teklif değiştiyse ilk tık yalnız güncel değeri onaylar.
+  const onAcceptWithoutPreview = async () => {
+    if (settlementActions.acceptReview?.reason === 'CHANGED') {
+      settlementActions.confirmAcceptReview();
+      return;
+    }
+    const ok = await settlementActions.accept();
+    if (ok) { setPreviewFallback(null); settlementActions.resetAccept?.(); }
   };
 
   const onConfirmCreate = async () => {
@@ -219,6 +308,7 @@ export default function SettlementProposalCard({
   const onPreviewAccept = async () => {
     setPreviewMode('accept');
     setPreviewError('');
+    setPreviewFallback(null);
     const prepared = await settlementActions.prepareAccept();
     if (!prepared.ok) {
       // Değişiklik varsa kullanıcı güncel değerleri görüp onaylayabilsin diye modal açılır.
@@ -228,6 +318,7 @@ export default function SettlementProposalCard({
     }
     const ok = await loadPreview(prepared.live.makerShareBps);
     if (ok) setPreviewOpen(true);
+    else setPreviewFallback('accept');
   };
 
   const onConfirmAccept = async () => {
@@ -254,11 +345,21 @@ export default function SettlementProposalCard({
 
   // [TR] Kontrat maker payını (bps) ister; kullanıcı ise "bana / karşı tarafa yüzde kaç" diye düşünür.
   // [EN] The contract takes the maker share (bps); users think in "me / counterparty percent".
-  const isMakerView = String(userRole || '').toLowerCase() === 'maker';
+  // [TR] Rol zincirden; çözülemezse "Siz" gösterilmez. [EN] Role comes from the chain; without it there is no "You".
+  const chainRole = settlementActions.chainRole;
+  const isMakerView = chainRole === 'maker';
   const myShareBps = Number.isFinite(normalizedMakerShareBps) ? (isMakerView ? normalizedMakerShareBps : 10000 - normalizedMakerShareBps) : 5000;
   const setMyShareBps = (bps) => setMakerShareBps(String(isMakerView ? bps : 10000 - Number(bps)));
   const pct = (bps) => fmtBps(bps, lang);
   const inputClass = 'mt-1 w-full bg-elevated border border-borderStrong rounded-lg px-3 py-2 text-sm text-textPrimary';
+  const previewWarning = (
+    <p role="alert" data-testid="settlement-preview-warning" className="rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-sm text-textPrimary">
+      {lang === 'TR'
+        ? 'Sunucu önizlemesi alınamadı. Tutarları kontrat kuralına göre kendiniz kontrol edin; işlem yine kontrat tarafından hesaplanır.'
+        : 'The server preview could not be loaded. Check the amounts yourself against the contract rule; the contract still calculates the outcome.'}
+    </p>
+  );
+  const secondaryClass = 'w-full py-2.5 rounded-lg text-sm font-bold border border-warning/50 text-warning hover:bg-warning hover:text-white transition disabled:opacity-50';
 
   return (
     <div className="mt-2 mb-2 bg-surface border border-borderStrong rounded-xl p-4" data-testid="settlement-proposal-card">
@@ -266,6 +367,17 @@ export default function SettlementProposalCard({
         {/* [TR] Tarafsızlık notu işlem özetinde zaten var; kartta tekrar edilmez. */}
         <h3 className="text-sm font-bold text-textPrimary flex items-center gap-2" title={lang === 'TR' ? SETTLEMENT_NEUTRALITY_COPY.TR : SETTLEMENT_NEUTRALITY_COPY.EN}><Handshake className="w-4 h-4" strokeWidth={1.8} aria-hidden="true" />{lang === 'TR' ? 'Uzlaşma teklifi' : 'Settlement offer'}</h3>
       </div>
+
+      {chain.loading && (
+        <p className="text-sm text-textMuted">{lang === 'TR' ? 'Teklif zincirden okunuyor…' : 'Reading the offer from the chain…'}</p>
+      )}
+      {chain.failed && (
+        <p role="status" data-testid="settlement-chain-read-failed" className="mb-3 text-sm text-warning">
+          {lang === 'TR'
+            ? 'Teklif zincirden okunamadı; gösterilen bilgi eksik ya da eski olabilir.'
+            : 'The offer could not be read from the chain; what you see may be incomplete or outdated.'}
+        </p>
+      )}
 
       {!isActionableRoom && !isTerminalRoom && (
         <p className="text-sm text-textMuted">
@@ -279,19 +391,42 @@ export default function SettlementProposalCard({
         <p className="text-sm text-textMuted">{lang === 'TR' ? 'İşlem sonlandı. Uzlaşma yalnız geçmiş bilgi olarak gösterilir.' : 'Trade is terminal. Settlement is shown only as history.'}</p>
       )}
 
+      {isActionableRoom && !chainRole && (
+        <div role="status" data-testid="settlement-role-unverified" className="mb-3 text-sm text-warning">
+          {!hasOnchainTradeId ? (
+            <p>{missingOnchainIdMessage}</p>
+          ) : settlementActions.roleLoading ? (
+            <p>{lang === 'TR' ? 'Rolünüz zincirden doğrulanıyor…' : 'Verifying your role on-chain…'}</p>
+          ) : (
+            <>
+              <p>{lang === 'TR' ? 'Rolünüz zincirden doğrulanamadı' : 'Your role could not be verified on-chain'}</p>
+              <button type="button" onClick={settlementActions.retryRole} className="mt-1 underline">{lang === 'TR' ? 'Tekrar dene' : 'Try again'}</button>
+            </>
+          )}
+        </div>
+      )}
+
       {proposalIsRenderable && proposalState === 'PROPOSED' && (
         <div className="space-y-3">
           {(() => {
             const offerMakerBps = Number(proposal?.makerShareBps ?? proposal?.maker_share_bps);
-            const offerMine = Number.isFinite(offerMakerBps) ? (isMakerView ? offerMakerBps : 10000 - offerMakerBps) : null;
+            const offerMine = chainRole && Number.isFinite(offerMakerBps) ? (isMakerView ? offerMakerBps : 10000 - offerMakerBps) : null;
             return (
               <div className="rounded-lg bg-elevated border border-borderSubtle p-3">
                 <p className="text-xs text-textMuted">{isProposer ? (lang === 'TR' ? 'Gönderdiğiniz teklif' : 'Your offer') : (lang === 'TR' ? 'Karşı tarafın teklifi' : 'Counterparty offer')}</p>
-                <p className="mt-1 text-sm text-textPrimary">
-                  {lang === 'TR' ? 'Size' : 'You'} <strong>{offerMine == null ? '—' : pct(offerMine)}</strong>
-                  <span className="text-textMuted"> · </span>
-                  {lang === 'TR' ? 'Karşı tarafa' : 'Counterparty'} <strong>{offerMine == null ? '—' : pct(10000 - offerMine)}</strong>
-                </p>
+                {chainRole ? (
+                  <p className="mt-1 text-sm text-textPrimary">
+                    {lang === 'TR' ? 'Size' : 'You'} <strong>{offerMine == null ? '—' : pct(offerMine)}</strong>
+                    <span className="text-textMuted"> · </span>
+                    {lang === 'TR' ? 'Karşı tarafa' : 'Counterparty'} <strong>{offerMine == null ? '—' : pct(10000 - offerMine)}</strong>
+                  </p>
+                ) : (
+                  <p className="mt-1 text-sm text-textPrimary">
+                    {lang === 'TR' ? 'Satıcıya' : 'Maker'} <strong>{Number.isFinite(offerMakerBps) ? pct(offerMakerBps) : '—'}</strong>
+                    <span className="text-textMuted"> · </span>
+                    {lang === 'TR' ? 'Alıcıya' : 'Taker'} <strong>{Number.isFinite(offerMakerBps) ? pct(10000 - offerMakerBps) : '—'}</strong>
+                  </p>
+                )}
                 <p className={`mt-1 text-xs ${isExpired ? 'text-danger' : 'text-textMuted'}`}>
                   {isExpired
                     ? (lang === 'TR' ? 'Teklif süresi doldu.' : 'Proposal is expired.')
@@ -327,7 +462,7 @@ export default function SettlementProposalCard({
                 <>
                   <button
                     onClick={onPreviewAccept}
-                    disabled={isContractLoading || !hasOnchainTradeId || !hasBackendTradeId || !settlementActions.canAccept}
+                    disabled={isContractLoading || previewLoading || !hasOnchainTradeId || !settlementActions.canAccept}
                     className="px-3 py-2 text-sm rounded-lg bg-brand text-black hover:opacity-90 transition disabled:opacity-50"
                   >
                     {lang === 'TR' ? 'Kabul Et (Önizleme)' : 'Accept (Preview)'}
@@ -352,6 +487,30 @@ export default function SettlementProposalCard({
               )}
             </div>
           )}
+
+          {showActionableProposedControls && !isExpired && isCounterparty && previewFallback === 'accept' && (
+            <div className="space-y-2">
+              {previewWarning}
+              {acceptShown && (
+                <p className="text-sm text-textPrimary" data-testid="settlement-live-offer">
+                  {lang === 'TR' ? 'Zincirdeki güncel teklif, size' : 'Live on-chain offer, you'} <strong>{pct(isMakerView ? acceptShown.makerShareBps : acceptShown.takerShareBps)}</strong>
+                  <span className="text-textMuted"> · </span>
+                  {lang === 'TR' ? 'karşı tarafa' : 'counterparty'} <strong>{pct(isMakerView ? acceptShown.takerShareBps : acceptShown.makerShareBps)}</strong>
+                </p>
+              )}
+              {settlementActions.acceptReviewMessage && <p className="text-sm text-danger">{settlementActions.acceptReviewMessage}</p>}
+              <button
+                type="button"
+                onClick={onAcceptWithoutPreview}
+                disabled={isContractLoading || !hasOnchainTradeId || !settlementActions.canAccept || (Boolean(settlementActions.acceptReview) && !acceptReviewChanged)}
+                className={secondaryClass}
+              >
+                {acceptReviewChanged
+                  ? (lang === 'TR' ? 'Güncel teklifi onayla' : 'Confirm updated offer')
+                  : (lang === 'TR' ? 'Önizlemesiz kabul et' : 'Accept without preview')}
+              </button>
+            </div>
+          )}
         </div>
       )}
 
@@ -369,7 +528,7 @@ export default function SettlementProposalCard({
         <p className="text-sm text-textMuted">{CLOSED_PROPOSAL_COPY[proposalState][lang === 'TR' ? 'TR' : 'EN']}</p>
       )}
 
-      {canOpenNewOffer && (
+      {canOpenNewOffer && chainRole && (
         <div className={`space-y-3${proposalIsRenderable ? ' mt-4 pt-3 border-t border-borderSubtle' : ''}`}>
           {proposalIsRenderable && (
             <p className="text-xs font-semibold text-textPrimary">{lang === 'TR' ? 'Yeni teklif verebilirsiniz' : 'You can make a new offer'}</p>
@@ -438,11 +597,20 @@ export default function SettlementProposalCard({
 
           <button
             onClick={onPreviewCreate}
-            disabled={isContractLoading || !hasBackendTradeId || !hasOnchainTradeId}
+            disabled={isContractLoading || previewLoading || !hasOnchainTradeId}
             className={`w-full py-2.5 rounded-lg text-sm font-bold transition ${isContractLoading ? 'bg-elevated text-textMuted border border-borderStrong cursor-not-allowed' : 'bg-brand hover:opacity-90 text-black disabled:opacity-50'}`}
           >
             {lang === 'TR' ? 'Teklifi önizle' : 'Preview offer'}
           </button>
+
+          {previewFallback === 'create' && (
+            <div className="space-y-2">
+              {previewWarning}
+              <button type="button" onClick={onSendWithoutPreview} disabled={isContractLoading || !hasOnchainTradeId} className={secondaryClass}>
+                {lang === 'TR' ? 'Önizlemesiz gönder' : 'Send without preview'}
+              </button>
+            </div>
+          )}
         </div>
       )}
 
@@ -467,7 +635,7 @@ export default function SettlementProposalCard({
           : (lang === 'TR' ? 'Teklifi zincire gönder' : 'Submit proposal on-chain')}
         disableConfirm={previewLoading || (Boolean(previewError) && !acceptReviewChanged) || !hasOnchainTradeId
           || (previewMode === 'accept' && Boolean(settlementActions.acceptReview) && !acceptReviewChanged)}
-        userRole={userRole}
+        userRole={chainRole}
         tokenSymbol={activeTrade?.crypto || 'USDT'}
         decimals={activeTrade?.tokenDecimals ?? 6}
       />

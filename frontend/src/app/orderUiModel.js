@@ -533,6 +533,8 @@ export const mapApiOrderToUi = ({ order, lang = 'TR', bondMap = {}, tokenMap = {
     tokenDecimals,
     minFillAmount,
     remainingAmount,
+    // [TR] Ekranda gösterilen kalan miktarın ham birimi; fill öncesi zincirle karşılaştırılır.
+    remainingAmountRaw: remainingAmountRaw != null ? String(remainingAmountRaw) : null,
     totalAmount,
     limitLabel,
     bondLabel: sideBondPct != null && sideBondPct > 0 ? `${sideBondPct}%` : '—',

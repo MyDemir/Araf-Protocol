@@ -8,7 +8,7 @@ const labels = {
     CHALLENGED: { TR: 'İtiraz Süreci', EN: 'Challenge Phase' },
     RESOLVED: { TR: 'Tamamlandı', EN: 'Completed' },
     CANCELED: { TR: 'İptal Edildi', EN: 'Canceled' },
-    BURNED: { TR: 'Yakıldı', EN: 'Burned' },
+    BURNED: { TR: 'Hazineye aktarıldı', EN: 'Sent to treasury' },
   },
   role: {
     taker: { TR: 'Alıcı', EN: 'Taker' },
@@ -137,7 +137,7 @@ const decisionCopy = {
 const terminalCopy = {
   RESOLVED: { headline: { TR: 'İşlem tamamlandı', EN: 'Trade completed' }, subheadline: { TR: 'Fonlar kontrat tarafından dağıtıldı.', EN: 'Funds were distributed by the contract.' } },
   CANCELED: { headline: { TR: 'İşlem iptal edildi', EN: 'Trade canceled' }, subheadline: { TR: 'Kilit çözüldü; fonlar kontrat kurallarına göre iade edildi.', EN: 'The lock was released; funds were returned under contract rules.' } },
-  BURNED: { headline: { TR: 'İşlem yakıldı', EN: 'Trade burned' }, subheadline: { TR: '240 saatlik süre dolduğu için kalan değer yakıldı.', EN: 'The 240h window ran out, so the remaining value was burned.' } },
+  BURNED: { headline: { TR: 'Hazineye aktarıldı', EN: 'Sent to treasury' }, subheadline: { TR: '240 saatlik süre dolduğu için kalan değer hazineye aktarıldı.', EN: 'The 240h window ran out, so the remaining value was sent to the treasury.' } },
 };
 export const TERMINAL_TRADE_STATES = Object.freeze(['RESOLVED', 'CANCELED', 'BURNED']);
 
@@ -167,7 +167,7 @@ export function buildTradeDecisionModel({
   paymentWindowExpired = false,
   cancelStatus = null,
   nowMs = Date.now(),
-  // [TR] P4 yedek oda: backend'e bağlı adımlar (dekont, uzlaşma) yerine gerçek çıkış yolları anlatılır.
+  // [TR] P4 yedek oda: dekont cihazda özetlenir, uzlaşma teklifi zincirden okunur.
   chainFallback = false,
 }) {
   const normalizedState = String(tradeState || trade?.state || 'LOCKED').toUpperCase();
@@ -282,9 +282,9 @@ export function buildTradeDecisionModel({
         'Ödemeyi onaylarsanız itirazınızdan vazgeçmiş olursunuz: işlem "itirazlı serbest bırakma" olarak kapanır ve itibar kaydınıza işlenir. Göndermeden önce onay penceresi açılır.',
         'Releasing abandons your challenge: the trade closes as a disputed release and is recorded in your reputation. A confirmation step opens before anything is sent.'))
       : chainFallback
-        ? action('waiting', 'chain_fallback_exits', t(lang, 'Uzlaşma teklifleri şu an gösterilemiyor', 'Settlement offers cannot be shown right now'), t(lang,
-          'Sunucuya ulaşılamıyor. Kontrattaki çıkışlar açık: karşılıklı iptal teklif edebilirsiniz; satıcı her an serbest bırakabilir; 240 saatlik süre dolunca kalanın hazineye aktarımını herkes tetikleyebilir.',
-          'The server is unreachable. Contract exits remain open: you can propose a mutual cancel; the maker can release at any time; after 240 hours anyone can send the rest to the treasury.'))
+        ? action('waiting', 'chain_fallback_exits', t(lang, 'Uzlaşma teklifi', 'Settlement offer'), t(lang,
+          'Uzlaşma teklifi zincirden okunuyor; aşağıdaki karttan teklif verebilir ya da kabul edebilirsiniz.',
+          'The settlement offer is read from the chain; you can propose or accept it in the card below.'))
         : action('settlement', 'settlement_guidance', t(lang, 'Uzlaşma teklifi', 'Settlement offer'), t(lang, 'Aşağıdaki uzlaşma kartından teklif verin veya yanıtlayın.', 'Propose or answer in the settlement card below.'));
   }
 

@@ -6,6 +6,8 @@ import { RAIL_LABELS, getRailLabel } from '../../railLabels';
 import {
   aliasTypeKey, getCatalogRail, groupRailsByRegion, isBlockedFreeCountry, isLegacyRail, regionLabel, useRailCatalogState, validateCatalogRail,
 } from '../../railCatalog';
+import { useFillConfirm } from '../../useFillConfirm';
+import PayoutSignConfirm from './PayoutSignConfirm';
 
 const identity = (draft) => draft;
 
@@ -27,7 +29,16 @@ export const PaymentProfilePanel = ({
   isContractLoading = false,
   paymentRiskConfig = null,
   paymentRailCatalog = null,
+  payoutAttested = null,
 }) => {
+  const saveButtonRef = useRef(null);
+  // [TR] İmza öncesi onay; vazgeçiş, süre dolumu ve sayfadan ayrılma "hayır" sayılır.
+  // [EN] Pre-signature confirmation; dismissal, timeout and unmount all count as "no".
+  const { confirmFill, fillConfirmSummary: statement, settleFillConfirm } = useFillConfirm();
+  const goToSave = () => {
+    saveButtonRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+    saveButtonRef.current?.focus();
+  };
   const draft = payoutProfileDraft || {};
   const fields = draft.fields || {};
   const rail = draft.rail || 'TR_IBAN';
@@ -80,7 +91,7 @@ export const PaymentProfilePanel = ({
       setAttempted(true);
       return;
     }
-    handleUpdatePII(e);
+    handleUpdatePII(e, confirmFill);
   };
   // [TR] Alias alanı + `<anahtar>_type` enum kardeşi tek grup (tür seçimi, sonra değer); kardeş ayrıca çizilmez.
   const aliasTypeKeys = new Set((dynamicRail?.fields || []).filter((f) => f.kind === 'alias').map(aliasTypeKey));
@@ -138,6 +149,19 @@ export const PaymentProfilePanel = ({
 
   return (
     <form onSubmit={handleSubmit} className="space-y-3 bg-surface border border-borderSubtle rounded-xl p-4 max-w-xl">
+      {/* [TR] Silinen profil için eski "imzasız" bayrağı uyarı üretmez. / [EN] No unsigned warning once the profile is gone. */}
+      {payoutAttested === false && (hasPayoutProfile !== false || payoutRailDisabled) && (
+        <div role="alert" className="p-3 bg-warning/10 border border-warning/40 rounded-lg text-sm text-textPrimary">
+          <p className="leading-relaxed">
+            {isTR
+              ? 'Ödeme bilginiz imzalı değil. Alıcılar doğrulayamaz; profilinizi yeniden kaydedip imzalayın.'
+              : 'Your payout info is not signed. Buyers cannot verify it; save your profile again and sign.'}
+          </p>
+          <button type="button" onClick={goToSave} className="mt-1 text-xs font-bold underline underline-offset-2">
+            {isTR ? 'Kaydet düğmesine git' : 'Go to the Save button'}
+          </button>
+        </div>
+      )}
       <div className="grid grid-cols-2 gap-3">
         <div>
           <label className={labelClass} htmlFor="payout-rail">{isTR ? 'Ödeme yöntemi' : 'Payment method'}</label>
@@ -242,10 +266,20 @@ export const PaymentProfilePanel = ({
         </div>
       </div>
 
-      <button type="submit" disabled={isContractLoading} className="w-full bg-brand hover:opacity-90 disabled:opacity-50 text-black text-sm font-bold px-4 py-2.5 rounded-lg">
+      <button ref={saveButtonRef} type="submit" disabled={isContractLoading} className="w-full bg-brand hover:opacity-90 disabled:opacity-50 text-black text-sm font-bold px-4 py-2.5 rounded-lg">
         {isContractLoading ? (isTR ? 'Kaydediliyor…' : 'Saving…') : (isTR ? 'Kaydet' : 'Save')}
       </button>
       <p className="text-xs text-textMuted flex items-center justify-center gap-1.5"><Lock className="w-3.5 h-3.5" strokeWidth={1.8} aria-hidden="true" />{isTR ? 'Şifreli saklanır, zincire yazılmaz.' : 'Stored encrypted, never on-chain.'}</p>
+      {statement && (
+        <PayoutSignConfirm
+          key={statement.seq}
+          lang={lang}
+          statement={statement}
+          catalogRail={getCatalogRail(statement.payload.rail, catalog || [])}
+          onConfirm={() => settleFillConfirm(true)}
+          onCancel={() => settleFillConfirm(false)}
+        />
+      )}
 
       {hasSavedProfile && handleDeletePII && (confirmingDelete ? (
         <div data-testid="payout-delete-confirm" className="bg-danger/10 border border-danger/40 rounded-lg p-3">

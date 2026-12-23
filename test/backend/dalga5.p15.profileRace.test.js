@@ -94,7 +94,9 @@ function build() {
       generateNonce: jest.fn(), verifySiweSignature: jest.fn(), getSiweConfig: jest.fn(), issueJWT: jest.fn(),
       issueRefreshToken: jest.fn(), rotateRefreshToken: jest.fn(), revokeRefreshToken: jest.fn(), blacklistJWT: jest.fn(),
     }));
+    jest.doMock("../../backend/scripts/services/payoutAttestation", () => require("./helpers/payoutAttestationStub").moduleMock);
     jest.doMock("../../backend/scripts/services/encryption", () => ({
+      encryptField: jest.fn(async () => "sig_enc"),
       encryptPayoutProfile: jest.fn(async () => {
         encSeq += 1;
         return { rail: "TR_IBAN", country: "TR", contact: { channel: "telegram", value_enc: "c" }, payout_details_enc: `enc-new-${encSeq}`, fingerprint: { version: 1, hash: "h" } };
@@ -111,6 +113,7 @@ function build() {
     const router = require("../../backend/scripts/routes/auth");
     app = express();
     app.use(express.json());
+    app.use(require("./helpers/payoutAttestationStub").injectAttestation);
     app.use("/api/auth", router);
     app.use((err, _req, res, _next) => res.status(500).json({ error: err.message }));
   });

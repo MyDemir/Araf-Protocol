@@ -15,9 +15,11 @@ import { ME, OTHER, THIRD, USDT, chainTrade } from './chainTradeFixture';
 
 
 describe('P4 zincir yedek görünümü — saf yardımcılar', () => {
-  it('yalnız backend listesi alınamadığında ve cüzdan bağlıyken açılır', () => {
-    expect(shouldUseChainFallback({ backendTradesUnavailable: true, isConnected: true, address: ME })).toBe(true);
-    expect(shouldUseChainFallback({ backendTradesUnavailable: false, isConnected: true, address: ME })).toBe(false);
+  it('cüzdan bağlıyken backend listesi alınamadığında ya da oturum yokken açılır', () => {
+    expect(shouldUseChainFallback({ backendTradesUnavailable: true, isAuthenticated: true, isConnected: true, address: ME })).toBe(true);
+    expect(shouldUseChainFallback({ backendTradesUnavailable: false, isAuthenticated: false, isConnected: true, address: ME })).toBe(true);
+    expect(shouldUseChainFallback({ backendTradesUnavailable: false, isAuthenticated: true, isConnected: true, address: ME })).toBe(false);
+    expect(shouldUseChainFallback({ isAuthenticated: false, isConnected: false, address: ME })).toBe(false);
     expect(shouldUseChainFallback({ backendTradesUnavailable: true, isConnected: false, address: ME })).toBe(false);
     expect(shouldUseChainFallback({ backendTradesUnavailable: true, isConnected: true, address: null })).toBe(false);
     expect(shouldUseChainFallback({ backendTradesUnavailable: true, isConnected: true, address: ME, devScenarioActive: true })).toBe(false);

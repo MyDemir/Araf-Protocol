@@ -117,7 +117,8 @@ Errors: `400` (schema), `401 { code: "TERMS_NOT_ACCEPTED", reason: "UNSUPPORTED_
 ### `GET /api/auth/me`
 Middleware: `requireAuth` (the `x-wallet-address` header is optional here; if present and different from the cookie wallet, refresh families are revoked, cookies are cleared (the JWT is not blacklisted) and `409 SESSION_WALLET_MISMATCH` is returned).
 
-Response: `{ wallet, authenticated: true, isAdmin, hasPayoutProfile, payoutRail, payoutRailEnabled }`.
+Response: `{ wallet, authenticated: true, isAdmin, hasPayoutProfile, payoutRail, payoutRailEnabled, payoutAttested }`.
+- `payoutAttested`: whether the saved payout profile carries the seller's statement signature (boolean). When `false` the UI asks for a new signature.
 - `isAdmin`: whether the wallet is in `ADMIN_WALLETS` (same logic as `requireAdminWallet`).
 - `hasPayoutProfile`: whether the user has a SAVED payout profile on the backend (boolean only, no PII). If the lookup fails it is `null`; clients treat `null` as "unknown" and keep order creation/filling blocked (fail-closed).
 - `payoutRail` / `payoutRailEnabled`: the saved profile's rail code (any catalog code, e.g. `TR_IBAN`, `GB_FPS`, `BR_PIX`) and whether an admin has that rail open. Both are `null` when there is no profile or it could not be read; `payoutRailEnabled: false` when the rail is closed (`hasPayoutProfile` keeps meaning "data exists").
@@ -136,6 +137,11 @@ Middleware: `authLimiter` (deliberately **no** `requireAuth`).
 
 Works with a validly-signed but expired JWT, or with the `araf_refresh` cookie alone. The identity is still cryptographically resolved: JWT signature first, otherwise the server-side refresh record. If a signed JWT is present it is blacklisted; all refresh families of the resolved wallet are revoked; both cookies are cleared. When no identity can be resolved only the cookies are cleared. On success it returns `{ success: true, message }`. If the JWT blacklist write fails (a stolen JWT could stay valid until its TTL ends) the cookies are still cleared but the response is `503 { code: "LOGOUT_REVOKE_INCOMPLETE" }`, so the client knows logout did not fully complete and retries.
 
+### `POST /api/auth/profile/attestation-message`
+Middleware: `requireAuth`, `requireSessionWalletMatch`, `authLimiter`.
+
+Same body as `PUT /api/auth/profile` (without `payout_attestation`). Applies the same normalization and validation, writes nothing, and returns the text the seller signs as `200 { message }`. Invalid input gets the same `400` as PUT.
+
 ### `PUT /api/auth/profile`
 Middleware: `requireAuth`, `requireSessionWalletMatch`, `authLimiter`.
 
@@ -145,9 +151,20 @@ Key behavior:
 - Payout-profile writes are blocked while an active trade exists (`LOCKED/PAID/CHALLENGED`, as maker or taker), including first-ever creation: `409 { code: "BANK_PROFILE_LOCKED_DURING_ACTIVE_TRADE" }`. The snapshot is taken when the trade locks and must not change for the trade's lifetime (fraud prevention). Contact-only changes are not treated as a bank-profile change.
 - Whether the bank profile changed is decided by comparing HMAC fingerprints (`hmac-v1`) of the old and new details plus rail/country; only a real change bumps `profileVersion` and the 7d/30d change counters.
 
+**Payout statement (required).** Next to `payoutProfile` the body carries `payout_attestation: { message, signature }`. `message` must equal, byte for byte, the following text signed by the session wallet with EIP-191 `personal_sign` (line breaks `\n`, no trailing newline; the text itself is Turkish and fixed):
+```
+Araf Protocol ödeme bilgisi beyanı
+Cüzdan: <lowercase 0x address>
+Zincir: <EXPECTED_CHAIN_ID>
+Sürüm: 1
+Bilgi: <canonicalPayoutJson(payload)>
+```
+`payload = { rail, country, payout_details, contact: { channel, value } }`, using the values as the server normalizes and stores them. `payout_details` is the stored canonical details object: for the 3 legacy rails `account_holder_name, iban, routing_number, account_number, account_type, bic, bank_name` (unused ones `null`), for other rails `account_holder_name, bank_name` plus the rail's catalog fields. `canonicalPayoutJson`: keys sorted at every level, no whitespace; `undefined` omitted, `null` written. EOA, EIP-1271 and ERC-6492 signatures are accepted. Missing or mismatching: `400 { error: "Ödeme bilgisi beyanı doğrulanamadı." }`; `503` when a contract wallet cannot be checked.
+
 Accepted request body:
 ```json
 {
+  "payout_attestation": { "message": "Araf Protocol ödeme bilgisi beyanı\n...", "signature": "0x..." },
   "payoutProfile": {
     "rail": "TR_IBAN | US_ACH | SEPA_IBAN | GB_FPS | ... (paymentRailCatalog codes)",
     "country": "TR | US | DE | ...",
@@ -365,7 +382,7 @@ Errors: `400` (bad id / state not active / closed on-chain), `403` (caller is no
 Limiter: `piiTokenRequestLimiter` (5 / 10 min per trade). Taker-only. Issues a short-lived trade-scoped PII token: `{ piiToken }`. Errors: `400` (bad id / state), `403` (not the taker), `404`.
 
 ### `GET /api/pii/:tradeId`
-Middleware order: `requireAuth`, `requireSessionWalletMatch`, `requirePIIToken`, `piiFetchLimiter` (5 / 10 min per trade). Returns the maker payout info from the lock-time snapshot: `{ payoutProfile: { rail, country, contact: { channel, value }, fields }, notice }`.
+Middleware order: `requireAuth`, `requireSessionWalletMatch`, `requirePIIToken`, `piiFetchLimiter` (5 / 10 min per trade). Returns the maker payout info from the lock-time snapshot: `{ payoutProfile: { rail, country, contact: { channel, value }, fields }, attestation: { message, signature } | null, notice }`. `attestation` is the seller's statement as of lock time (`null` for unsigned legacy records); the buyer's UI verifies the signature against the on-chain maker address.
 
 Errors: `403` (not the taker, trade no longer active, closed on-chain), `404`, `409 { code: "SNAPSHOT_UNAVAILABLE" }` (snapshot missing or not `is_complete`), `503 { code: "ONCHAIN_STATE_UNAVAILABLE" }`, `500` on decrypt failure (generic message). `requirePIIToken` errors (including `TOKEN_EXPIRED` / `TOKEN_INVALID`) also apply.
 
@@ -408,6 +425,9 @@ Middleware: `requireAuth`, `requireSessionWalletMatch`, `feedbackLimiter`.
 
 ### `GET /api/stats`
 Middleware: `statsReadLimiter`. Public protocol statistics: `{ stats }` from the latest `HistoricalStat` row plus `changes_30d` and `meta` (`cache_ttl_seconds`, `open_order_semantics`, `numeric_fields_are_approximate`). Cached in Redis for 300 s. `{ stats: {} }` when no snapshot exists yet.
+
+### `GET /api/stats/treasury-changes`
+Middleware: `statsReadLimiter`, no authentication. Mirror of on-chain `TreasuryUpdated` events: `{ changes: [{ newTreasury, blockNumber, txHash, at }] }`, newest first, at most 10 (`at` is the block time, ISO 8601).
 
 ### `POST /api/logs/client-error`
 Middleware: `clientLogLimiter`. Client-side non-blocking error telemetry used by the frontend runtime. Body: `message` (required string, max 500 kept), optional `stack` (2000), `componentStack` (1000), `url` (200) and diagnostic fields `diag` (`^[A-Za-z0-9:_-]{1,64}$`), `rpcCode` (integer, |n| ≤ 99999), `selector` (`0x` + 8 hex); diagnostic fields are logged only when they match these strict patterns. Control characters and PII-looking tokens (IBAN, wallet, e-mail, bearer/JWT) are redacted before logging. Response `204`; `400` when `message` is missing.

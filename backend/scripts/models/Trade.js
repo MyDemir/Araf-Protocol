@@ -243,6 +243,12 @@ const tradeSchema = new mongoose.Schema(
         contact_channel: { type: String, default: null },
         contact_value_enc: { type: String, default: null },
         payout_details_enc: { type: String, default: null },
+        // [TR] Lock anındaki beyan imzası (beyan metni alıcıya dönerken yeniden kurulur).
+        // [EN] Seller's payout statement signature as of lock time.
+        attestation: {
+          signature_enc: { type: String, default: null },
+          chain_id: { type: Number, default: null },
+        },
         fingerprint_hash_at_lock: { type: String, default: null },
         profile_version_at_lock: { type: Number, default: 0, min: 0 },
         bank_change_count_7d_at_lock: { type: Number, default: null, min: 0 },

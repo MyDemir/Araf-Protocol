@@ -25,6 +25,7 @@ function loadApp({ cookies = {}, siwe = {}, user = null, tradeExists = false } =
   };
   const Trade = { exists: jest.fn().mockResolvedValue(tradeExists) };
   const enc = {
+    encryptField: jest.fn(async () => "sig_enc"),
     encryptPayoutProfile: jest.fn().mockResolvedValue({
       rail: "TR_IBAN", country: "TR", contact: { channel: null, value_enc: null },
       payout_details_enc: "enc", fingerprint: { version: 0, hash: "h" },
@@ -51,6 +52,7 @@ function loadApp({ cookies = {}, siwe = {}, user = null, tradeExists = false } =
       requireSessionWalletMatch: (_req, _res, next) => next(),
     }));
     jest.doMock("../../backend/scripts/services/siwe", () => siweMock);
+    jest.doMock("../../backend/scripts/services/payoutAttestation", () => require("./helpers/payoutAttestationStub").moduleMock);
     jest.doMock("../../backend/scripts/services/encryption", () => enc);
     jest.doMock("../../backend/scripts/models/TermsAcceptance", () => ({
       updateOne: jest.fn().mockResolvedValue({}),
@@ -73,6 +75,7 @@ function loadApp({ cookies = {}, siwe = {}, user = null, tradeExists = false } =
   });
   const app = express();
   app.use(express.json());
+  app.use(require("./helpers/payoutAttestationStub").injectAttestation);
   app.use((req, _res, next) => { req.cookies = cookies; next(); });
   app.use("/api/auth", router);
   app.use((err, _req, res, _next) => res.status(500).json({ error: "internal" }));

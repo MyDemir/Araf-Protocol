@@ -5,10 +5,21 @@ import {
   buildProfileActions,
   buildTradeRoomActions,
 } from '../../frontend/src/app/actions/contractLifecycleActions';
+import fixture from './fixtures/payoutAttestation.fixture.json';
+
+// [TR] Kayıt akışı: önce imzalanacak metin alınır, imzalanır, sonra PUT yanıtı döner.
+const signedSave = (putResponse) => ({
+  address: fixture.wallet,
+  signMessageAsync: vi.fn().mockResolvedValue('0xsig'),
+  authenticatedFetch: vi.fn()
+    .mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ message: fixture.message }) })
+    .mockResolvedValue(putResponse),
+});
 
 const baseTrade = { id: 'db-trade', onchainId: '9' };
 
 const makeTradeRoomDeps = (overrides = {}) => ({
+  chainGuard: vi.fn(async () => {}),
   lang: 'EN',
   activeTrade: baseTrade,
   activeEscrows: [],
@@ -134,7 +145,9 @@ describe('contract lifecycle action builders', () => {
       isWalletRegistered: false,
       payoutProfileDraft: { rail: 'TR_IBAN' },
       requireSignedSessionForActiveWallet: vi.fn(() => true),
-      authenticatedFetch: vi.fn().mockResolvedValue({ ok: true, status: 200, json: vi.fn().mockResolvedValue({}) }),
+      address: fixture.wallet,
+      signMessageAsync: vi.fn().mockResolvedValue('0xsig'),
+      authenticatedFetch: vi.fn().mockResolvedValue({ ok: true, status: 200, json: vi.fn().mockResolvedValue({ message: fixture.message }) }),
       canonicalizePayoutProfileDraft: vi.fn(() => ({ rail: 'TR_IBAN', fields: {} })),
       registerWallet: vi.fn().mockResolvedValue(undefined),
       showToast: vi.fn(),
@@ -144,7 +157,7 @@ describe('contract lifecycle action builders', () => {
     };
     const actions = buildProfileActions(deps);
 
-    await actions.handleUpdatePII({ preventDefault: vi.fn() });
+    await actions.handleUpdatePII({ preventDefault: vi.fn() }, async () => true);
     await actions.handleRegisterWallet();
 
     expect(deps.authenticatedFetch).toHaveBeenCalledWith(expect.stringContaining('/auth/profile'), expect.objectContaining({ method: 'PUT' }));
@@ -261,12 +274,12 @@ describe('contract lifecycle action builders', () => {
     const deps = {
       lang: 'EN', isContractLoading: false, isRegisteringWallet: false, isWalletRegistered: false, payoutProfileDraft: {},
       requireSignedSessionForActiveWallet: vi.fn(() => true),
-      authenticatedFetch: vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => ({}) }),
+      ...signedSave({ ok: true, status: 200, json: async () => ({}) }),
       canonicalizePayoutProfileDraft: vi.fn(() => ({})),
       registerWallet: vi.fn(), showToast: vi.fn(), setIsContractLoading: vi.fn(), setIsRegisteringWallet: vi.fn(), setIsWalletRegistered: vi.fn(),
       setHasPayoutProfile,
     };
-    await buildProfileActions(deps).handleUpdatePII({ preventDefault: vi.fn() });
+    await buildProfileActions(deps).handleUpdatePII({ preventDefault: vi.fn() }, async () => true);
     expect(setHasPayoutProfile).toHaveBeenCalledWith(true);
   });
 
@@ -274,21 +287,21 @@ describe('contract lifecycle action builders', () => {
     const make = (res) => ({
       lang: 'EN', isContractLoading: false, isRegisteringWallet: false, isWalletRegistered: false, payoutProfileDraft: {},
       requireSignedSessionForActiveWallet: vi.fn(() => true),
-      authenticatedFetch: vi.fn().mockResolvedValue(res),
+      ...signedSave(res),
       canonicalizePayoutProfileDraft: vi.fn(() => ({})),
       registerWallet: vi.fn(), showToast: vi.fn(), setIsContractLoading: vi.fn(), setIsRegisteringWallet: vi.fn(), setIsWalletRegistered: vi.fn(),
     });
     vi.spyOn(console, 'error').mockImplementation(() => {});
     const locked = make({ ok: false, status: 409, json: async () => ({ code: 'BANK_PROFILE_LOCKED_DURING_ACTIVE_TRADE' }) });
-    await buildProfileActions(locked).handleUpdatePII({ preventDefault: vi.fn() });
+    await buildProfileActions(locked).handleUpdatePII({ preventDefault: vi.fn() }, async () => true);
     expect(locked.showToast).toHaveBeenCalledWith('Payout profile cannot be created or changed during active trades.', 'error');
 
     const mismatch = make({ ok: false, status: 409, json: async () => ({ code: 'SESSION_WALLET_MISMATCH' }) });
-    await buildProfileActions(mismatch).handleUpdatePII({ preventDefault: vi.fn() });
+    await buildProfileActions(mismatch).handleUpdatePII({ preventDefault: vi.fn() }, async () => true);
     expect(mismatch.showToast).not.toHaveBeenCalled();
 
     const badJson = make({ ok: false, status: 500, json: async () => { throw new Error('html'); } });
-    await buildProfileActions(badJson).handleUpdatePII({ preventDefault: vi.fn() });
+    await buildProfileActions(badJson).handleUpdatePII({ preventDefault: vi.fn() }, async () => true);
     expect(badJson.showToast).toHaveBeenCalledWith('Update failed.', 'error');
   });
 
@@ -308,6 +321,7 @@ describe('contract lifecycle action builders', () => {
       setOrders: vi.fn(),
       setMyOrders: vi.fn(),
       setConfirmDeleteId: vi.fn(),
+      isConnected: true,
     };
 
     await buildOrderActions(deps).handleDeleteOrder({ onchainId: '11', side: 'SELL_CRYPTO' });
@@ -316,5 +330,30 @@ describe('contract lifecycle action builders', () => {
     expect(deps.setOrders).toHaveBeenCalledWith(expect.any(Function));
     expect(deps.setMyOrders).toHaveBeenCalledWith(expect.any(Function));
     expect(deps.setConfirmDeleteId).toHaveBeenCalledWith(null);
+  });
+
+  // [TR] ER-0001: iptal kontrat çıkışıdır; imzalı backend oturumu istenmez, yalnız bağlı cüzdan gerekir.
+  it.each([
+    ['cancels without a signed backend session when the wallet is connected', true, 1],
+    ['does not cancel when no wallet is connected', false, 0],
+  ])('%s', async (_name, isConnected, calls) => {
+    const requireSignedSessionForActiveWallet = vi.fn(() => false);
+    const deps = {
+      lang: 'EN',
+      isContractLoading: false,
+      isConnected,
+      requireSignedSessionForActiveWallet,
+      cancelSellOrder: vi.fn().mockResolvedValue(undefined),
+      showToast: vi.fn(),
+      setIsContractLoading: vi.fn(),
+      setOrders: vi.fn(),
+      setMyOrders: vi.fn(),
+      setConfirmDeleteId: vi.fn(),
+    };
+
+    await buildOrderActions(deps).handleDeleteOrder({ onchainId: '11', side: 'SELL_CRYPTO' });
+
+    expect(deps.cancelSellOrder).toHaveBeenCalledTimes(calls);
+    expect(requireSignedSessionForActiveWallet).not.toHaveBeenCalled();
   });
 });

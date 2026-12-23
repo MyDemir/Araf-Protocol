@@ -132,7 +132,7 @@ describe('frontend migration scaffold baseline', () => {
     expect(appSource).toContain('buildProfileActions({');
     expect(appSource).toContain('buildOrderActions({');
     expect(contractLifecycleActionsSource).toContain('_pendingBackendSync: true');
-    expect(contractLifecycleActionsSource).toContain('setActiveTrade({ ...order, id: realTradeId, onchainId: onchainTradeId })');
+    expect(contractLifecycleActionsSource).toContain('setActiveTrade({ ...childTrade, id: realTradeId, onchainId: onchainTradeId })');
   });
 
   it('keeps all contract methods sourced from the single App.jsx useArafContract instance', () => {
@@ -164,7 +164,7 @@ describe('frontend migration scaffold baseline', () => {
       'antiSybilCheck',
     ];
 
-    expect(appSource).toContain('} = useArafContract({ expectedChainId: deploymentChainId });');
+    expect(appSource).toContain('} = useArafContract();');
     requiredContractMethods.forEach((method) => {
       expect(appSource, `${method} must remain destructured in App.jsx`).toMatch(new RegExp(`\\b${method}\\b`));
     });

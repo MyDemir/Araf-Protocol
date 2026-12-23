@@ -3,9 +3,10 @@ import { buildProfileActions, buildTradeRoomActions } from '../../frontend/src/a
 import { parseAppHashRoute } from '../../frontend/src/app/actions/tradeNavigationActions';
 import { diagnoseWriteError } from '../../frontend/src/app/walletRpcDiagnosis';
 import { setClockOffset } from '../../frontend/src/app/clock';
+import fixture from './fixtures/payoutAttestation.fixture.json';
 
 const tradeDeps = (o = {}) => ({
-  lang: 'EN', activeTrade: { id: 'db', onchainId: '9' }, activeEscrows: [], paymentIpfsHash: 'h',
+  chainGuard: vi.fn(async () => {}), lang: 'EN', activeTrade: { id: 'db', onchainId: '9' }, activeEscrows: [], paymentIpfsHash: 'h',
   resolvedTradeState: 'PAID', chargebackAccepted: true, isContractLoading: false,
   canMakerStartChallengeFlow: true, canMakerChallenge: true,
   reportPayment: vi.fn().mockResolvedValue(undefined), releaseFunds: vi.fn().mockResolvedValue(undefined),
@@ -85,14 +86,17 @@ describe('P19 F2-10 bekleyen cüzdan isteği', () => {
 });
 
 describe('P19 PROFILE_UPDATE_CONFLICT', () => {
+  const ME = fixture.wallet;
+  const statement = { status: 200, ok: true, json: async () => ({ message: fixture.message }) };
   const run = async (lang, body = { code: 'PROFILE_UPDATE_CONFLICT' }) => {
     const res = { status: 409, ok: false, json: async () => body };
     const deps = {
       lang, isContractLoading: false, requireSignedSessionForActiveWallet: () => true,
-      authenticatedFetch: vi.fn().mockResolvedValue(res), canonicalizePayoutProfileDraft: (x) => x, payoutProfileDraft: {},
+      address: ME, signMessageAsync: vi.fn().mockResolvedValue('0xsig'),
+      authenticatedFetch: vi.fn().mockResolvedValueOnce(statement).mockResolvedValue(res), canonicalizePayoutProfileDraft: (x) => x, payoutProfileDraft: {},
       showToast: vi.fn(), setIsContractLoading: vi.fn(),
     };
-    await buildProfileActions(deps).handleUpdatePII({ preventDefault: vi.fn() });
+    await buildProfileActions(deps).handleUpdatePII({ preventDefault: vi.fn() }, async () => true);
     return deps.showToast.mock.calls.at(-1);
   };
   it('TR', async () => expect(await run('TR')).toEqual(['Profil başka bir oturumda güncellendi, lütfen yeniden deneyin.', 'error']));

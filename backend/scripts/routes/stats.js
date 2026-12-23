@@ -15,6 +15,8 @@ const router = express.Router();
 const { statsReadLimiter } = require("../middleware/rateLimiter");
 const { getRedisClient } = require("../config/redis");
 const HistoricalStat = require("../models/HistoricalStat");
+const ProtocolEvent = require("../models/ProtocolEvent");
+const { escrowScopeFilter } = require("../services/escrowScope");
 const logger = require("../utils/logger");
 
 const STATS_CACHE_KEY = "cache:protocol_stats:v3";
@@ -106,6 +108,23 @@ router.get("/", statsReadLimiter, asyncHandler(async (_req, res, next) => {
     }
     return res.json({ stats: finalStats });
   } catch (err) { next(err); }
+}));
+
+// [TR] Hazine adresi değişiklikleri (zincir aynası): en yeniden eskiye en fazla 10 kayıt.
+// [EN] Treasury changes mirrored from chain, newest first, at most 10.
+router.get("/treasury-changes", statsReadLimiter, asyncHandler(async (_req, res) => {
+  const rows = await ProtocolEvent.find({ ...escrowScopeFilter(), kind: "TREASURY_UPDATED" })
+    .sort({ block_number: -1, log_index: -1 })
+    .limit(10)
+    .lean();
+  return res.json({
+    changes: rows.map((row) => ({
+      newTreasury: row.new_treasury,
+      blockNumber: row.block_number,
+      txHash: row.tx_hash,
+      at: new Date(row.block_timestamp).toISOString(),
+    })),
+  });
 }));
 
 module.exports = router;

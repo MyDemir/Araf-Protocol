@@ -35,6 +35,8 @@ const makeDeps = (overrides = {}) => ({
   address: maker,
   lang: 'EN',
   contractFns: {
+    getTrade: vi.fn().mockResolvedValue({ maker, taker }),
+    chainGuard: vi.fn(async () => {}),
     proposeSettlement: vi.fn().mockResolvedValue(undefined),
     acceptSettlement: vi.fn().mockResolvedValue(undefined),
     rejectSettlement: vi.fn().mockResolvedValue(undefined),
@@ -53,20 +55,22 @@ const makeDeps = (overrides = {}) => ({
   ...overrides,
 });
 
-const renderSettlementActions = (deps) => {
+const renderSettlementActions = async (deps) => {
   let latest;
   const Harness = () => {
     latest = useSettlementActions(deps);
     return null;
   };
   render(React.createElement(Harness));
+  // [TR] Rol zincirden (getTrade) okunur; eylemden önce beklenir.
+  await act(async () => {});
   return () => latest;
 };
 
 describe('settlement action module', () => {
   it('propose settlement cannot run without onchainId', async () => {
     const deps = makeDeps({ activeTrade: makeTrade({ onchainId: null }) });
-    const getActions = renderSettlementActions(deps);
+    const getActions = await renderSettlementActions(deps);
 
     await act(async () => {
       await getActions().propose({ makerShareBps: 5000, expiresAt: Math.floor(Date.now() / 1000) + 3600 });
@@ -78,7 +82,7 @@ describe('settlement action module', () => {
 
   it('propose settlement cannot run without valid share and expiry', async () => {
     const deps = makeDeps();
-    const getActions = renderSettlementActions(deps);
+    const getActions = await renderSettlementActions(deps);
 
     await act(async () => {
       await getActions().propose({ makerShareBps: 10001, expiresAt: Math.floor(Date.now() / 1000) + 3600 });
@@ -95,7 +99,7 @@ describe('settlement action module', () => {
   it('propose settlement passes BigInt trade id, validated share, expiry and refreshes trades', async () => {
     const deps = makeDeps();
     const expiresAt = Math.floor(Date.now() / 1000) + 3600;
-    const getActions = renderSettlementActions(deps);
+    const getActions = await renderSettlementActions(deps);
 
     await act(async () => {
       await getActions().propose({ makerShareBps: 6000, expiresAt });
@@ -108,7 +112,7 @@ describe('settlement action module', () => {
 
   it('accept/reject/withdraw/expire call contracts with correct BigInt trade id', async () => {
     const counterpartyDeps = makeDeps({ activeTrade: makeProposedTrade(), userRole: 'taker', address: taker });
-    const getCounterpartyActions = renderSettlementActions(counterpartyDeps);
+    const getCounterpartyActions = await renderSettlementActions(counterpartyDeps);
 
     await act(async () => {
       await getCounterpartyActions().accept();
@@ -116,7 +120,7 @@ describe('settlement action module', () => {
     });
 
     const proposerDeps = makeDeps({ activeTrade: makeProposedTrade(), userRole: 'maker', address: maker });
-    const getProposerActions = renderSettlementActions(proposerDeps);
+    const getProposerActions = await renderSettlementActions(proposerDeps);
     await act(async () => {
       await getProposerActions().withdraw();
     });
@@ -134,7 +138,7 @@ describe('settlement action module', () => {
       userRole: 'maker',
       address: maker,
     });
-    const getExpiredActions = renderSettlementActions(expiredDeps);
+    const getExpiredActions = await renderSettlementActions(expiredDeps);
     await act(async () => {
       await getExpiredActions().expire();
     });
@@ -151,20 +155,20 @@ describe('settlement action module', () => {
   it('settlement actions fail closed for zero on-chain trade id before contract calls', async () => {
     const expiresAt = Math.floor(Date.now() / 1000) + 3600;
     const proposeDeps = makeDeps({ activeTrade: makeTrade({ onchainId: '0' }) });
-    const getProposeActions = renderSettlementActions(proposeDeps);
+    const getProposeActions = await renderSettlementActions(proposeDeps);
     await act(async () => {
       await getProposeActions().propose({ makerShareBps: 5000, expiresAt });
     });
 
     const counterpartyDeps = makeDeps({ activeTrade: makeProposedTrade({ onchainId: '0' }), userRole: 'taker', address: taker });
-    const getCounterpartyActions = renderSettlementActions(counterpartyDeps);
+    const getCounterpartyActions = await renderSettlementActions(counterpartyDeps);
     await act(async () => {
       await getCounterpartyActions().accept();
       await getCounterpartyActions().reject();
     });
 
     const proposerDeps = makeDeps({ activeTrade: makeProposedTrade({ onchainId: '0' }), userRole: 'maker', address: maker });
-    const getProposerActions = renderSettlementActions(proposerDeps);
+    const getProposerActions = await renderSettlementActions(proposerDeps);
     await act(async () => {
       await getProposerActions().withdraw();
     });
@@ -183,7 +187,7 @@ describe('settlement action module', () => {
       userRole: 'maker',
       address: maker,
     });
-    const getExpiredActions = renderSettlementActions(expiredDeps);
+    const getExpiredActions = await renderSettlementActions(expiredDeps);
     await act(async () => {
       await getExpiredActions().expire();
     });
@@ -218,7 +222,7 @@ describe('settlement action module', () => {
       userRole: 'taker',
       address: taker,
     });
-    const getFinalizedActions = renderSettlementActions(finalizedDeps);
+    const getFinalizedActions = await renderSettlementActions(finalizedDeps);
     await act(async () => {
       await getFinalizedActions().accept();
     });
@@ -228,7 +232,7 @@ describe('settlement action module', () => {
       userRole: 'taker',
       address: taker,
     });
-    const getExpiredActions = renderSettlementActions(expiredDeps);
+    const getExpiredActions = await renderSettlementActions(expiredDeps);
     await act(async () => {
       await getExpiredActions().accept();
     });
