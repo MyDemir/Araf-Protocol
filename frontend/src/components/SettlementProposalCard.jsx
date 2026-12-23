@@ -345,7 +345,9 @@ export default function SettlementProposalCard({
 
   // [TR] Kontrat maker payını (bps) ister; kullanıcı ise "bana / karşı tarafa yüzde kaç" diye düşünür.
   // [EN] The contract takes the maker share (bps); users think in "me / counterparty percent".
-  const isMakerView = String(userRole || '').toLowerCase() === 'maker';
+  // [TR] Rol zincirden; çözülemezse "Siz" gösterilmez. [EN] Role comes from the chain; without it there is no "You".
+  const chainRole = settlementActions.chainRole;
+  const isMakerView = chainRole === 'maker';
   const myShareBps = Number.isFinite(normalizedMakerShareBps) ? (isMakerView ? normalizedMakerShareBps : 10000 - normalizedMakerShareBps) : 5000;
   const setMyShareBps = (bps) => setMakerShareBps(String(isMakerView ? bps : 10000 - Number(bps)));
   const pct = (bps) => fmtBps(bps, lang);
@@ -389,19 +391,42 @@ export default function SettlementProposalCard({
         <p className="text-sm text-textMuted">{lang === 'TR' ? 'İşlem sonlandı. Uzlaşma yalnız geçmiş bilgi olarak gösterilir.' : 'Trade is terminal. Settlement is shown only as history.'}</p>
       )}
 
+      {isActionableRoom && !chainRole && (
+        <div role="status" data-testid="settlement-role-unverified" className="mb-3 text-sm text-warning">
+          {!hasOnchainTradeId ? (
+            <p>{missingOnchainIdMessage}</p>
+          ) : settlementActions.roleLoading ? (
+            <p>{lang === 'TR' ? 'Rolünüz zincirden doğrulanıyor…' : 'Verifying your role on-chain…'}</p>
+          ) : (
+            <>
+              <p>{lang === 'TR' ? 'Rolünüz zincirden doğrulanamadı' : 'Your role could not be verified on-chain'}</p>
+              <button type="button" onClick={settlementActions.retryRole} className="mt-1 underline">{lang === 'TR' ? 'Tekrar dene' : 'Try again'}</button>
+            </>
+          )}
+        </div>
+      )}
+
       {proposalIsRenderable && proposalState === 'PROPOSED' && (
         <div className="space-y-3">
           {(() => {
             const offerMakerBps = Number(proposal?.makerShareBps ?? proposal?.maker_share_bps);
-            const offerMine = Number.isFinite(offerMakerBps) ? (isMakerView ? offerMakerBps : 10000 - offerMakerBps) : null;
+            const offerMine = chainRole && Number.isFinite(offerMakerBps) ? (isMakerView ? offerMakerBps : 10000 - offerMakerBps) : null;
             return (
               <div className="rounded-lg bg-elevated border border-borderSubtle p-3">
                 <p className="text-xs text-textMuted">{isProposer ? (lang === 'TR' ? 'Gönderdiğiniz teklif' : 'Your offer') : (lang === 'TR' ? 'Karşı tarafın teklifi' : 'Counterparty offer')}</p>
-                <p className="mt-1 text-sm text-textPrimary">
-                  {lang === 'TR' ? 'Size' : 'You'} <strong>{offerMine == null ? '—' : pct(offerMine)}</strong>
-                  <span className="text-textMuted"> · </span>
-                  {lang === 'TR' ? 'Karşı tarafa' : 'Counterparty'} <strong>{offerMine == null ? '—' : pct(10000 - offerMine)}</strong>
-                </p>
+                {chainRole ? (
+                  <p className="mt-1 text-sm text-textPrimary">
+                    {lang === 'TR' ? 'Size' : 'You'} <strong>{offerMine == null ? '—' : pct(offerMine)}</strong>
+                    <span className="text-textMuted"> · </span>
+                    {lang === 'TR' ? 'Karşı tarafa' : 'Counterparty'} <strong>{offerMine == null ? '—' : pct(10000 - offerMine)}</strong>
+                  </p>
+                ) : (
+                  <p className="mt-1 text-sm text-textPrimary">
+                    {lang === 'TR' ? 'Satıcıya' : 'Maker'} <strong>{Number.isFinite(offerMakerBps) ? pct(offerMakerBps) : '—'}</strong>
+                    <span className="text-textMuted"> · </span>
+                    {lang === 'TR' ? 'Alıcıya' : 'Taker'} <strong>{Number.isFinite(offerMakerBps) ? pct(10000 - offerMakerBps) : '—'}</strong>
+                  </p>
+                )}
                 <p className={`mt-1 text-xs ${isExpired ? 'text-danger' : 'text-textMuted'}`}>
                   {isExpired
                     ? (lang === 'TR' ? 'Teklif süresi doldu.' : 'Proposal is expired.')
@@ -503,7 +528,7 @@ export default function SettlementProposalCard({
         <p className="text-sm text-textMuted">{CLOSED_PROPOSAL_COPY[proposalState][lang === 'TR' ? 'TR' : 'EN']}</p>
       )}
 
-      {canOpenNewOffer && (
+      {canOpenNewOffer && chainRole && (
         <div className={`space-y-3${proposalIsRenderable ? ' mt-4 pt-3 border-t border-borderSubtle' : ''}`}>
           {proposalIsRenderable && (
             <p className="text-xs font-semibold text-textPrimary">{lang === 'TR' ? 'Yeni teklif verebilirsiniz' : 'You can make a new offer'}</p>
@@ -610,7 +635,7 @@ export default function SettlementProposalCard({
           : (lang === 'TR' ? 'Teklifi zincire gönder' : 'Submit proposal on-chain')}
         disableConfirm={previewLoading || (Boolean(previewError) && !acceptReviewChanged) || !hasOnchainTradeId
           || (previewMode === 'accept' && Boolean(settlementActions.acceptReview) && !acceptReviewChanged)}
-        userRole={userRole}
+        userRole={chainRole}
         tokenSymbol={activeTrade?.crypto || 'USDT'}
         decimals={activeTrade?.tokenDecimals ?? 6}
       />

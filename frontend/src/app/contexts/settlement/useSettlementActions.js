@@ -7,6 +7,7 @@ import {
   validateSettlementTradeId,
 } from './settlementActionModel';
 import { getChainNowMs } from '../../clock';
+import { assertTradeMatchesChain, buildDisplayedTrade, resolveChainRole } from '../../chainGuards';
 
 const getErrorMessage = (err, lang) => (
   err?.shortMessage || err?.reason || err?.message || (lang === 'TR' ? 'Settlement işlemi başarısız.' : 'Settlement transaction failed.')
@@ -76,10 +77,54 @@ export const useSettlementActions = ({
     return true;
   }, [lang, refreshTradesAfterTx, setIsContractLoading, showToast]);
 
+  // [TR] "Siz" kim: yalnız zincirdeki getTrade maker/taker'dan. Backend/ekran rolü kullanılmaz.
+  // [EN] "You" comes only from the on-chain getTrade maker/taker, never from the backend role.
+  const getTradeRef = React.useRef(contractFns.getTrade);
+  getTradeRef.current = contractFns.getTrade;
+  const hasTradeReader = typeof contractFns.getTrade === 'function';
+  const roleTradeId = validateSettlementTradeId({ tradeId: context.onchainTradeId, lang }) ? null : String(context.onchainTradeId);
+  const roleKey = `${roleTradeId ?? ''}:${String(address || '').toLowerCase()}`;
+  const [roleState, setRoleState] = React.useState({ key: null, role: null });
+  const [roleAttempt, setRoleAttempt] = React.useState(0);
+  React.useEffect(() => {
+    let alive = true;
+    (async () => {
+      let role = null;
+      if (hasTradeReader && roleTradeId && address) {
+        try { role = resolveChainRole(await getTradeRef.current(BigInt(roleTradeId)), address); } catch { role = null; }
+      }
+      if (alive) setRoleState({ key: roleKey, role });
+    })();
+    return () => { alive = false; };
+  }, [roleKey, roleTradeId, address, hasTradeReader, roleAttempt]);
+  const chainRole = roleState.key === roleKey ? roleState.role : null;
+  const roleLoading = roleState.key !== roleKey;
+  const retryRole = React.useCallback(() => {
+    setRoleState({ key: null, role: null });
+    setRoleAttempt((n) => n + 1);
+  }, []);
+  const canPropose = context.canPropose && Boolean(chainRole);
+  const canAccept = context.canAccept && Boolean(chainRole);
+
+  // [TR] İmzadan önce zincir doğrulaması; hata runTx tarafından gösterilir ve imza istenmez.
+  // [EN] Chain check before signing; runTx surfaces the error and nothing is signed.
+  const verifyOnChain = React.useCallback((tradeId, expectedRole) => (
+    (contractFns.chainGuard || assertTradeMatchesChain)({
+      getTrade: contractFns.getTrade,
+      onchainId: tradeId,
+      viewer: address,
+      expectedRole,
+      displayed: buildDisplayedTrade(activeTrade, expectedRole, contractFns.supportedTokenAddresses),
+      lang,
+    })
+  ), [activeTrade, address, contractFns, lang]);
+
   const block = React.useCallback((message) => {
     showToast(message, 'error');
     return false;
   }, [showToast]);
+
+  const roleBlockedMessage = lang === 'TR' ? 'Rolünüz zincirden doğrulanamadı.' : 'Your role could not be verified on-chain.';
 
   const requireTradeId = React.useCallback(() => {
     const error = validateSettlementTradeId({ tradeId: context.onchainTradeId, lang });
@@ -100,11 +145,15 @@ export const useSettlementActions = ({
       lang,
     });
     if (validationError) return block(validationError);
+    if (!chainRole) return block(roleBlockedMessage);
     return runTx(
-      () => contractFns.proposeSettlement(BigInt(context.onchainTradeId), Number(makerShareBps), Number(expiresAt)),
+      async () => {
+        await verifyOnChain(BigInt(context.onchainTradeId), chainRole);
+        await contractFns.proposeSettlement(BigInt(context.onchainTradeId), Number(makerShareBps), Number(expiresAt));
+      },
       lang === 'TR' ? 'Settlement teklifi zincire gönderildi.' : 'Settlement proposal submitted on-chain.',
     );
-  }, [block, context.canPropose, context.onchainTradeId, contractFns, isContractLoading, lang, runTx]);
+  }, [block, chainRole, context.canPropose, context.onchainTradeId, roleBlockedMessage, contractFns, isContractLoading, lang, runTx, verifyOnChain]);
 
   const reviewMessage = React.useCallback((reason) => {
     const tr = lang === 'TR';
@@ -159,6 +208,7 @@ export const useSettlementActions = ({
     if (!context.canAccept) return block(lang === 'TR' ? 'Settlement teklifi kabul edilemez.' : 'Settlement proposal cannot be accepted.');
     const { tradeId, error } = requireTradeId();
     if (error) return block(error);
+    if (!chainRole) return block(roleBlockedMessage);
     // [TR] Kabul edilecek değer: önizlemede sabitlenen; yoksa ekrandaki (backend) teklif.
     const expected = acceptSnapshot || (context.proposal
       ? { id: context.proposal.id ?? context.proposal.proposal_id ?? null, makerShareBps: context.proposal.makerShareBps ?? context.proposal.maker_share_bps }
@@ -172,10 +222,13 @@ export const useSettlementActions = ({
     }
     setAcceptReview(null);
     return runTx(
-      () => contractFns.acceptSettlement(tradeId, check.live.id),
+      async () => {
+        await verifyOnChain(tradeId, chainRole);
+        await contractFns.acceptSettlement(tradeId, check.live.id);
+      },
       lang === 'TR' ? 'Settlement kabul edildi ve işlem on-chain kapanacak.' : 'Settlement accepted; trade will close on-chain.',
     );
-  }, [acceptSnapshot, block, context.canAccept, context.proposal, contractFns, isContractLoading, lang, readLiveProposal, requireTradeId, reviewMessage, runTx]);
+  }, [acceptSnapshot, block, chainRole, context.canAccept, context.proposal, roleBlockedMessage, contractFns, isContractLoading, lang, readLiveProposal, requireTradeId, reviewMessage, runTx, verifyOnChain]);
 
   const reject = React.useCallback(async () => {
     if (isContractLoading) return false;
@@ -183,10 +236,13 @@ export const useSettlementActions = ({
     const { tradeId, error } = requireTradeId();
     if (error) return block(error);
     return runTx(
-      () => contractFns.rejectSettlement(tradeId),
+      async () => {
+        await verifyOnChain(tradeId, chainRole || 'party');
+        await contractFns.rejectSettlement(tradeId);
+      },
       lang === 'TR' ? 'Settlement teklifi reddedildi.' : 'Settlement proposal rejected.',
     );
-  }, [block, context.canReject, contractFns, isContractLoading, lang, requireTradeId, runTx]);
+  }, [block, chainRole, context.canReject, contractFns, isContractLoading, lang, requireTradeId, runTx, verifyOnChain]);
 
   const withdraw = React.useCallback(async () => {
     if (isContractLoading) return false;
@@ -194,10 +250,13 @@ export const useSettlementActions = ({
     const { tradeId, error } = requireTradeId();
     if (error) return block(error);
     return runTx(
-      () => contractFns.withdrawSettlement(tradeId),
+      async () => {
+        await verifyOnChain(tradeId, chainRole || 'party');
+        await contractFns.withdrawSettlement(tradeId);
+      },
       lang === 'TR' ? 'Settlement teklifi geri çekildi.' : 'Settlement proposal withdrawn.',
     );
-  }, [block, context.canWithdraw, contractFns, isContractLoading, lang, requireTradeId, runTx]);
+  }, [block, chainRole, context.canWithdraw, contractFns, isContractLoading, lang, requireTradeId, runTx, verifyOnChain]);
 
   const expire = React.useCallback(async () => {
     if (isContractLoading) return false;
@@ -205,13 +264,21 @@ export const useSettlementActions = ({
     const { tradeId, error } = requireTradeId();
     if (error) return block(error);
     return runTx(
-      () => contractFns.expireSettlement(tradeId),
+      async () => {
+        await verifyOnChain(tradeId, null);
+        await contractFns.expireSettlement(tradeId);
+      },
       lang === 'TR' ? 'Settlement teklifi süresi doldu olarak işaretlendi.' : 'Settlement proposal marked expired.',
     );
-  }, [block, context.canExpire, contractFns, isContractLoading, lang, requireTradeId, runTx]);
+  }, [block, context.canExpire, contractFns, isContractLoading, lang, requireTradeId, runTx, verifyOnChain]);
 
   return React.useMemo(() => ({
     ...context,
+    canPropose,
+    canAccept,
+    chainRole,
+    roleLoading,
+    retryRole,
     propose,
     accept,
     prepareAccept,
@@ -223,7 +290,7 @@ export const useSettlementActions = ({
     reject,
     withdraw,
     expire,
-  }), [accept, acceptReview, acceptSnapshot, confirmAcceptReview, resetAccept, context, expire, prepareAccept, propose, reject, reviewMessage, withdraw]);
+  }), [canPropose, canAccept, chainRole, roleLoading, retryRole, accept, acceptReview, acceptSnapshot, confirmAcceptReview, resetAccept, context, expire, prepareAccept, propose, reject, reviewMessage, withdraw]);
 };
 
 export default useSettlementActions;

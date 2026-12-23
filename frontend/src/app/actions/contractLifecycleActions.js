@@ -1,5 +1,6 @@
 import { enforceTxGate } from '../txGate';
 import { keccak256, stringToHex } from 'viem';
+import { assertOrderMatchesChain, assertTradeMatchesChain, buildDisplayedTrade, ChainGuardError } from '../chainGuards';
 import { buildApiUrl } from '../apiConfig';
 import { resolveValidatedFillAmountRaw } from '../fillAmountPolicy';
 import { hashLocalReceipt } from '../localReceiptHash';
@@ -223,8 +224,9 @@ export const buildStartTradeAction = ({
     //      gösterilen ile approve/fill'in kullanacağı değer aynı kaynaktan gelir. Dönüş null = işlem durdu (mesaj verildi).
     // [EN] Chain reads + math in one place: after the sheet closes the SAME function runs again, so what was shown and
     //      what approve/fill use come from the same source. null = stopped (toast already shown).
-    const readFillState = async () => {
+    const readFillState = async ({ compareWithScreen = false } = {}) => {
       const onchainOrder = await getOrder(BigInt(order.onchainId));
+      if (!onchainOrder) throw new ChainGuardError('UNREADABLE', lang);
       const orderRemaining = getOnchainOrderField(onchainOrder, 'remainingAmount', 5) ?? 0n;
       const tokenFromChain = getOnchainOrderField(onchainOrder, 'tokenAddress', 3) ?? null;
 
@@ -255,6 +257,20 @@ export const buildStartTradeAction = ({
       if (side === 'UNKNOWN') {
         throw new Error(lang === 'TR' ? 'Geçersiz order side. İşlem başlatılamadı.' : 'Invalid order side. Cannot start trade.');
       }
+      // [TR] Karar mercii kontrat: sahip/yön/token/durum ve (ilk okumada) ekranda görülen miktar uyuşmalı.
+      //      Sonraki turlarda kullanıcının gördüğü miktar onay penceresindekidir (parmak izi döngüsü).
+      // [EN] Owner/side/token/state and, on the first read, the on-screen amount must match the chain. Later rounds
+      //      are covered by the confirmation sheet fingerprint loop.
+      const hasEnteredAmount = order.fillAmountRaw !== undefined && order.fillAmountRaw !== null && String(order.fillAmountRaw).trim() !== '';
+      assertOrderMatchesChain({
+        onchainOrder,
+        order,
+        side,
+        tokenAddress,
+        fillAmountRaw,
+        shownAmountRaw: compareWithScreen ? (hasEnteredAmount ? order.fillAmountRaw : order.remainingAmountRaw ?? null) : undefined,
+        lang,
+      });
 
       // [TR] Approve tutarı kontratın çekeceği tam miktardır (fill + teminat ya da yalnız teminat; tier + itibara
       //      göre, aşağı yuvarlı). Eski "fill * 2" gereğinden çok büyük izin istiyordu. İtibar okunamazsa
@@ -276,7 +292,7 @@ export const buildStartTradeAction = ({
       return { side, tokenFromChain, fillAmountRaw, reputation, requiredAllowance, tier, takerFeeBpsSnapshot, makerFeeBpsSnapshot, fingerprint };
     };
 
-    let current = await readFillState();
+    let current = await readFillState({ compareWithScreen: true });
     if (!current) return;
 
     if (useSheet) {
@@ -374,6 +390,19 @@ export const buildStartTradeAction = ({
     let realTradeId = null;
     // [TR] Buy emrini dolduran maker, sell emrini dolduran taker olur (kontrat: fillBuyOrder → maker = msg.sender).
     const myRole = side === 'BUY_CRYPTO' ? 'maker' : 'taker';
+    // [TR] Oda kaydı child trade'i anlatır: taraflar ve tutar bu dolumdan gelir (emir kaydındaki makerFull emir
+    //      sahibidir; buy emrinde emir sahibi taker olur). Yanlış olsaydı imza öncesi doğrulama meşru işlemi durdururdu.
+    // [EN] The room record describes the child trade: parties and amount come from this fill.
+    const makerFull = side === 'BUY_CRYPTO' ? address : order.ownerAddress;
+    const takerFull = side === 'BUY_CRYPTO' ? order.ownerAddress : address;
+    const childTrade = {
+      ...order,
+      makerFull,
+      takerFull,
+      maker: `${String(makerFull).slice(0, 6)}…${String(makerFull).slice(-4)}`,
+      crypto: order.crypto || 'USDT',
+      cryptoAmountRaw: fillAmountRaw.toString(),
+    };
 
     // [TR] Trade odası state'i order id ile değil child trade id ile açılmalıdır. Tx zincire yazıldıysa ama olaydan
     //      id okunamadıysa "tekrar dene" çifte doldurma riskidir: trade backend kaydından bulunur.
@@ -420,7 +449,7 @@ export const buildStartTradeAction = ({
       );
 
       setActiveTrade({
-        ...order,
+        ...childTrade,
         id: null,
         onchainId: onchainTradeId,
         _pendingBackendSync: true,
@@ -433,7 +462,7 @@ export const buildStartTradeAction = ({
       return;
     }
 
-    setActiveTrade({ ...order, id: realTradeId, onchainId: onchainTradeId });
+    setActiveTrade({ ...childTrade, id: realTradeId, onchainId: onchainTradeId });
     if (typeof setUserRole === 'function') setUserRole(myRole);
     setTradeState('LOCKED');
     setCancelStatus(null);
@@ -543,6 +572,13 @@ export const buildTradeRoomActions = ({
   // [TR] Tx sonrası durumu kontrattan okumak (getTrade) ve backend aynası yetişene kadar pin'lemek için.
   getTrade = null,
   pinTradeState = null,
+  // [TR] İmza öncesi zincir doğrulaması için: bağlı cüzdan, ekrandaki rol ve yapılandırılmış token adresleri.
+  //      chainGuard yalnız UI Lab'de (kontrat yazımı olmayan sahte akış) değiştirilir.
+  // [EN] Inputs for the pre-signature chain check; chainGuard is only overridden by the UI Lab.
+  address = null,
+  userRole = null,
+  supportedTokenAddresses = {},
+  chainGuard = assertTradeMatchesChain,
   // [TR] P4: kapanan işlem bilinen işlemler kaydından çıkarılır (yedek görünüm onu bir daha okumaz).
   onTradeFinished = null,
   fetchFn = fetch,
@@ -609,6 +645,32 @@ export const buildTradeRoomActions = ({
     return false;
   };
 
+  // [TR] Ekrandaki kayıt: id açık odayla aynıysa odadaki kayıt, değilse o id'nin listedeki kaydı.
+  // [EN] The on-screen record for an id: the open room if it matches, otherwise that id's list entry.
+  const recordFor = (tradeId) => {
+    if (isSameTrade(activeTrade, tradeId)) return activeTrade;
+    const escrow = activeEscrows.find((e) => String(e?.onchainId ?? '') === String(tradeId));
+    return escrow?.rawTrade || null;
+  };
+  const partyRole = () => (userRole === 'maker' || userRole === 'taker' ? userRole : 'party');
+  const verifyOnChain = async (onchainId, expectedRole) => {
+    try {
+      await chainGuard({
+        getTrade,
+        onchainId,
+        viewer: address,
+        expectedRole,
+        displayed: buildDisplayedTrade(recordFor(onchainId), expectedRole, supportedTokenAddresses),
+        lang,
+      });
+      return true;
+    } catch (err) {
+      console.error('chain verification blocked the signature:', err?.code || err?.message);
+      showToast(err instanceof ChainGuardError ? err.message : new ChainGuardError('UNREADABLE', lang).message, 'error');
+      return false;
+    }
+  };
+
   const handleFileUpload = async (e) => {
     const file = e.target.files[0];
     if (!file) return;
@@ -673,6 +735,7 @@ export const buildTradeRoomActions = ({
     if (isContractLoading) return;
     try {
       setIsContractLoading(true);
+      if (!(await verifyOnChain(activeTrade.onchainId, 'taker'))) return;
       showToast(lang === 'TR' ? 'Ödeme bildirimi gönderiliyor... Cüzdanınızdan onaylayın.' : 'Reporting payment... Confirm in wallet.', 'info');
       await reportPayment(BigInt(activeTrade.onchainId), paymentIpfsHash.trim());
       await applyConfirmedState(activeTrade.onchainId, 'PAID');
@@ -692,6 +755,7 @@ export const buildTradeRoomActions = ({
     if (isContractLoading) return;
     try {
       setIsContractLoading(true);
+      if (!(await verifyOnChain(activeTrade.onchainId, partyRole()))) return;
       showToast(lang === 'TR' ? 'İptal onayı gönderiliyor... Cüzdanınızdan onaylayın.' : 'Sending cancel consent... Confirm in wallet.', 'info');
       // [TR] İptal tamamen on-chain: her taraf kendi tx'ini gönderir, ikinci onay iptali yürütür.
       //      Ayrı imza/backend rölesi yok; karşı tarafın onayı mirror'daki CancelProposed'dan bilinir.
@@ -739,6 +803,7 @@ export const buildTradeRoomActions = ({
     if (typeof revokeCancel !== 'function') return;
     try {
       setIsContractLoading(true);
+      if (!(await verifyOnChain(activeTrade.onchainId, partyRole()))) return;
       showToast(lang === 'TR' ? 'İptal onayı geri çekiliyor... Cüzdanınızdan onaylayın.' : 'Withdrawing cancel consent... Confirm in wallet.', 'info');
       await revokeCancel(activeTrade.onchainId);
       setCancelStatus(null);
@@ -759,6 +824,7 @@ export const buildTradeRoomActions = ({
     if (isContractLoading || !requireActiveOnchainId()) return;
     try {
       setIsContractLoading(true);
+      if (!(await verifyOnChain(activeTrade.onchainId, partyRole()))) return;
       showToast(lang === 'TR' ? 'Kilit çözülüyor... Cüzdanınızdan onaylayın.' : 'Unlocking... Confirm in wallet.', 'info');
       await expirePaymentWindow(activeTrade.onchainId);
       await finishTrade('CANCELED');
@@ -783,6 +849,7 @@ export const buildTradeRoomActions = ({
     if (isContractLoading) return;
     try {
       setIsContractLoading(true);
+      if (!(await verifyOnChain(activeTrade.onchainId, 'maker'))) return;
       // [TR] Backend kaydı (id) henüz yoksa (_pendingBackendSync) istek "trades/null/..." olurdu; atlanır.
       if (activeTrade.id) {
         try {
@@ -823,6 +890,7 @@ export const buildTradeRoomActions = ({
     if (!challengePingedAt) {
       try {
         setIsContractLoading(true);
+        if (!(await verifyOnChain(activeTrade.onchainId, 'maker'))) return;
         showToast(lang === 'TR' ? 'Alıcıya uyarı gönderiliyor...' : 'Pinging taker...', 'info');
         const onchainId = activeTrade.onchainId;
         await pingTakerForChallenge(BigInt(onchainId));
@@ -841,6 +909,7 @@ export const buildTradeRoomActions = ({
     }
     try {
       setIsContractLoading(true);
+      if (!(await verifyOnChain(activeTrade.onchainId, 'maker'))) return;
       showToast(lang === 'TR' ? 'İtiraz işlemi cüzdanınıza gönderildi...' : 'Challenge transaction sent to wallet...', 'info');
       const onchainId = activeTrade.onchainId;
       await challengeTrade(BigInt(onchainId));
@@ -860,6 +929,7 @@ export const buildTradeRoomActions = ({
     if (!requireOnchainIdValue(tradeId) || isContractLoading) return;
     try {
       setIsContractLoading(true);
+      if (!(await verifyOnChain(tradeId, 'taker'))) return;
       showToast(lang === 'TR' ? 'Uyarı işlemi cüzdanınıza gönderiliyor...' : 'Pinging maker, please confirm in wallet...', 'info');
       await pingMaker(BigInt(tradeId));
       const pingedAt = new Date(getChainNowMs()).toISOString();
@@ -882,6 +952,7 @@ export const buildTradeRoomActions = ({
     if (!requireOnchainIdValue(tradeId) || isContractLoading) return;
     try {
       setIsContractLoading(true);
+      if (!(await verifyOnChain(tradeId, 'taker'))) return;
       showToast(lang === 'TR' ? 'Otomatik serbest bırakma işlemi cüzdanınıza gönderiliyor...' : 'Auto-release transaction sent to wallet...', 'info');
       await autoRelease(BigInt(tradeId));
       await finishTrade('RESOLVED', tradeId);
@@ -900,6 +971,7 @@ export const buildTradeRoomActions = ({
     if (isContractLoading || !requireActiveOnchainId()) return;
     try {
       setIsContractLoading(true);
+      if (!(await verifyOnChain(activeTrade.onchainId, null))) return;
       showToast(lang === 'TR' ? 'Hazineye aktarım işlemi gönderiliyor... Cüzdanınızdan onaylayın.' : 'Treasury transfer transaction sent... Confirm in wallet.', 'info');
       await burnExpired(BigInt(activeTrade.onchainId));
       await finishTrade('BURNED');
