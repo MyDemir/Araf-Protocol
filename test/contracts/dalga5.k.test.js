@@ -54,7 +54,7 @@ async function eventArg(tx, contract, name, key) {
 
 async function sellTrade(c, amount, tier = 0, maker = c.maker, taker = c.taker) {
   const oid = await eventArg(
-    await c.escrow.connect(maker).createSellOrder(await c.token.getAddress(), amount, amount, tier, R(), 0),
+    await c.escrow.connect(maker).createSellOrder(await c.token.getAddress(), amount, amount, tier, R(), 0, 2000),
     c.escrow, "OrderCreated", "orderId"
   );
   return eventArg(await c.escrow.connect(taker).fillSellOrder(oid, amount, R()), c.escrow, "OrderFilled", "tradeId");

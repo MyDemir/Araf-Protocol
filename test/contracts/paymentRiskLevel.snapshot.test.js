@@ -71,13 +71,13 @@ describe("ArafEscrow payment risk level snapshot", function () {
   it("test_createSellOrder_high_risk_is_stored_on_order_snapshot", async () => {
     const { escrow, token, maker } = await loadFixture(deployFixture);
 
-    const tx = await escrow.connect(maker)["createSellOrder(address,uint256,uint256,uint8,bytes32,uint8)"](
+    const tx = await escrow.connect(maker)["createSellOrder(address,uint256,uint256,uint8,bytes32,uint8,uint16)"](
       await token.getAddress(),
       TRADE_AMOUNT,
       MIN_FILL,
       0,
       makeRef("sell-high-risk"),
-      PAYMENT_RISK_LEVEL.HIGH
+      PAYMENT_RISK_LEVEL.HIGH, 2000
     );
     const args = await firstEventArgs(await tx.wait(), escrow.interface, "OrderCreated");
     const order = await escrow.getOrder(args.orderId);
@@ -88,13 +88,13 @@ describe("ArafEscrow payment risk level snapshot", function () {
   it("test_fillSellOrder_copies_order_payment_risk_to_trade_snapshot", async () => {
     const { escrow, token, maker, taker } = await loadFixture(deployFixture);
 
-    const createTx = await escrow.connect(maker)["createSellOrder(address,uint256,uint256,uint8,bytes32,uint8)"](
+    const createTx = await escrow.connect(maker)["createSellOrder(address,uint256,uint256,uint8,bytes32,uint8,uint16)"](
       await token.getAddress(),
       TRADE_AMOUNT,
       MIN_FILL,
       0,
       makeRef("sell-fill-high-risk"),
-      PAYMENT_RISK_LEVEL.HIGH
+      PAYMENT_RISK_LEVEL.HIGH, 2000
     );
     const orderCreated = await firstEventArgs(await createTx.wait(), escrow.interface, "OrderCreated");
 
@@ -113,13 +113,13 @@ describe("ArafEscrow payment risk level snapshot", function () {
   it("test_createBuyOrder_restricted_risk_is_stored_on_order_snapshot", async () => {
     const { escrow, token, taker } = await loadFixture(deployFixture);
 
-    const tx = await escrow.connect(taker)["createBuyOrder(address,uint256,uint256,uint8,bytes32,uint8)"](
+    const tx = await escrow.connect(taker)["createBuyOrder(address,uint256,uint256,uint8,bytes32,uint8,uint16)"](
       await token.getAddress(),
       TRADE_AMOUNT,
       MIN_FILL,
       0,
       makeRef("buy-restricted-risk"),
-      PAYMENT_RISK_LEVEL.RESTRICTED
+      PAYMENT_RISK_LEVEL.RESTRICTED, 2000
     );
     const args = await firstEventArgs(await tx.wait(), escrow.interface, "OrderCreated");
     const order = await escrow.getOrder(args.orderId);
@@ -130,13 +130,13 @@ describe("ArafEscrow payment risk level snapshot", function () {
   it("test_fillBuyOrder_copies_order_payment_risk_to_trade_snapshot", async () => {
     const { escrow, token, maker, taker } = await loadFixture(deployFixture);
 
-    const createTx = await escrow.connect(taker)["createBuyOrder(address,uint256,uint256,uint8,bytes32,uint8)"](
+    const createTx = await escrow.connect(taker)["createBuyOrder(address,uint256,uint256,uint8,bytes32,uint8,uint16)"](
       await token.getAddress(),
       TRADE_AMOUNT,
       MIN_FILL,
       0,
       makeRef("buy-fill-restricted-risk"),
-      PAYMENT_RISK_LEVEL.RESTRICTED
+      PAYMENT_RISK_LEVEL.RESTRICTED, 2000
     );
     const orderCreated = await firstEventArgs(await createTx.wait(), escrow.interface, "OrderCreated");
 
@@ -156,7 +156,7 @@ describe("ArafEscrow payment risk level snapshot", function () {
     const { escrow } = await loadFixture(deployFixture);
     // [TR] Risk sınıfı artık her emirde açıkça seçilir; sessiz MEDIUM varsayımı yapan eski overload'lar kaldırıldı.
     // [EN] The risk class is now always explicit; the legacy overloads with a silent MEDIUM default were removed.
-    expect(escrow.interface.getFunction("createSellOrder").inputs.length).to.equal(6);
-    expect(escrow.interface.getFunction("createBuyOrder").inputs.length).to.equal(6);
+    expect(escrow.interface.getFunction("createSellOrder").inputs.length).to.equal(7);
+    expect(escrow.interface.getFunction("createBuyOrder").inputs.length).to.equal(7);
   });
 });

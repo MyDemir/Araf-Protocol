@@ -568,7 +568,8 @@ contract ArafEscrow is IArafEscrowErrors, ReentrancyGuard, Ownable, Pausable {
         uint256 _minFillAmount,
         uint8   _tier,
         bytes32 _orderRef,
-        PaymentRiskLevel _paymentRiskLevel
+        PaymentRiskLevel _paymentRiskLevel,
+        uint16  _maxFeeBps
     ) external nonReentrant whenNotPaused returns (uint256 orderId) {
         if (!_isTokenAllowedForSellOrder(_token)) revert TokenDirectionNotAllowed();
         // [TR] Sell order sahibi child trade'lerde maker olur: yalnız aktif ban kontrol edilir.
@@ -576,7 +577,7 @@ contract ArafEscrow is IArafEscrowErrors, ReentrancyGuard, Ownable, Pausable {
         _enforceNotBanned(msg.sender, true);
 
         uint256 makerBondTotal = (_totalAmount * _getMakerBondBps(msg.sender, _tier)) / BPS_DENOMINATOR;
-        orderId = _createOrder(OrderSide.SELL_CRYPTO, _token, _totalAmount, _minFillAmount, _tier, _orderRef, _paymentRiskLevel, makerBondTotal, 0);
+        orderId = _createOrder(OrderSide.SELL_CRYPTO, _token, _totalAmount, _minFillAmount, _tier, _orderRef, _paymentRiskLevel, makerBondTotal, 0, _maxFeeBps);
 
         _safeTransferExactIn(IERC20(_token), msg.sender, _totalAmount + makerBondTotal);
     }
@@ -638,7 +639,8 @@ contract ArafEscrow is IArafEscrowErrors, ReentrancyGuard, Ownable, Pausable {
         uint256 _minFillAmount,
         uint8   _tier,
         bytes32 _orderRef,
-        PaymentRiskLevel _paymentRiskLevel
+        PaymentRiskLevel _paymentRiskLevel,
+        uint16  _maxFeeBps
     ) external nonReentrant whenNotPaused returns (uint256 orderId) {
         if (!_isTokenAllowedForBuyOrder(_token)) revert TokenDirectionNotAllowed();
         // [TR] Buy order sahibi child trade'de taker olacağı için create'te ban, kayıt, DUST ve
@@ -652,7 +654,7 @@ contract ArafEscrow is IArafEscrowErrors, ReentrancyGuard, Ownable, Pausable {
         _enforceTakerDustAndCooldown(msg.sender, _tier);
 
         uint256 takerBondTotal = (_totalAmount * _getTakerBondBps(msg.sender, _tier)) / BPS_DENOMINATOR;
-        orderId = _createOrder(OrderSide.BUY_CRYPTO, _token, _totalAmount, _minFillAmount, _tier, _orderRef, _paymentRiskLevel, 0, takerBondTotal);
+        orderId = _createOrder(OrderSide.BUY_CRYPTO, _token, _totalAmount, _minFillAmount, _tier, _orderRef, _paymentRiskLevel, 0, takerBondTotal, _maxFeeBps);
 
         _safeTransferExactIn(IERC20(_token), msg.sender, takerBondTotal);
     }
@@ -715,7 +717,8 @@ contract ArafEscrow is IArafEscrowErrors, ReentrancyGuard, Ownable, Pausable {
         bytes32 _orderRef,
         PaymentRiskLevel _paymentRiskLevel,
         uint256 _makerBondReserve,
-        uint256 _takerBondReserve
+        uint256 _takerBondReserve,
+        uint16  _maxFeeBps
     ) internal returns (uint256 orderId) {
         if (_totalAmount == 0) revert ZeroAmount();
         if (_minFillAmount == 0 || _minFillAmount > _totalAmount) revert InvalidMinFill();
@@ -725,6 +728,14 @@ contract ArafEscrow is IArafEscrowErrors, ReentrancyGuard, Ownable, Pausable {
 
         uint256 tierMax = _getTierMaxAmount(_token, _tier);
         if (tierMax > 0 && _totalAmount > tierMax) revert AmountExceedsTierLimit();
+
+        // [TR] Kullanıcının imzaladığı ücret üst sınırı: owner emir zincire girmeden hemen önce
+        //      setFeeConfig ile ücreti yükseltirse snapshot alınmaz, işlem revert eder.
+        // [EN] User-signed fee ceiling: if the owner raises fees via setFeeConfig right before the
+        //      order lands, no snapshot is taken and the tx reverts.
+        uint256 takerFee = takerFeeBps;
+        uint256 makerFee = makerFeeBps;
+        if (takerFee > _maxFeeBps || makerFee > _maxFeeBps) revert FeeAboveMax();
 
         orderId = ++orderCounter;
         Order storage o = orders[orderId];
@@ -737,10 +748,10 @@ contract ArafEscrow is IArafEscrowErrors, ReentrancyGuard, Ownable, Pausable {
         o.minFillAmount             = _minFillAmount;
         o.remainingMakerBondReserve = _makerBondReserve;
         o.remainingTakerBondReserve = _takerBondReserve;
-        o.takerFeeBpsSnapshot       = uint16(takerFeeBps);
+        o.takerFeeBpsSnapshot       = uint16(takerFee);
         // [TR] Tier 0'da maker fee bilinçli olarak 0'dır; yeni kullanıcılar için sürtünme düşük tutulur.
         // [EN] Tier 0 deliberately uses makerFee = 0 so new users stay friction-light.
-        o.makerFeeBpsSnapshot       = _tier == 0 ? 0 : uint16(makerFeeBps);
+        o.makerFeeBpsSnapshot       = _tier == 0 ? 0 : uint16(makerFee);
         o.tier                      = _tier;
         o.paymentRiskLevel          = _paymentRiskLevel;
         o.state                     = OrderState.OPEN;

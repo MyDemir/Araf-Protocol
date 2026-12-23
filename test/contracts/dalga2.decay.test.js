@@ -44,7 +44,7 @@ async function base() {
 
 async function sell(c, amount, maker, taker) {
   const oid = await eventArg(
-    await c.escrow.connect(maker).createSellOrder(await c.token.getAddress(), amount, amount, 0, R(), 0),
+    await c.escrow.connect(maker).createSellOrder(await c.token.getAddress(), amount, amount, 0, R(), 0, 2000),
     c.escrow, "OrderCreated", "orderId"
   );
   return eventArg(await c.escrow.connect(taker).fillSellOrder(oid, amount, R()), c.escrow, "OrderFilled", "tradeId");

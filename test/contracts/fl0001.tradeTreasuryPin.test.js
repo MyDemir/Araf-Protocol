@@ -75,7 +75,7 @@ describe("BLG-FL-0001: işlem başına sabit hazine (tradeTreasury)", function (
 
   async function openTrade(c, amount, tier, m = c.maker, t = c.taker) {
     const oid = await eventArg(
-      await c.escrow.connect(m).createSellOrder(await c.token.getAddress(), amount, amount, tier, ref(), 0),
+      await c.escrow.connect(m).createSellOrder(await c.token.getAddress(), amount, amount, tier, ref(), 0, 2000),
       c.escrow, "OrderCreated", "orderId"
     );
     return eventArg(await c.escrow.connect(t).fillSellOrder(oid, amount, ref()), c.escrow, "OrderFilled", "tradeId");

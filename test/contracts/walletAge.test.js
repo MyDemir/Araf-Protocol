@@ -17,7 +17,7 @@ describe("ArafEscrow wallet age gate", function () {
     }
     await escrow.connect(taker).registerWallet();
     const ref = (s) => ethers.keccak256(ethers.toUtf8Bytes(s));
-    const createTx = await escrow.connect(maker).createSellOrder(await token.getAddress(), u(100), u(50), 0, ref("age-o"), 1);
+    const createTx = await escrow.connect(maker).createSellOrder(await token.getAddress(), u(100), u(50), 0, ref("age-o"), 1, 2000);
     const orderId = (await createTx.wait()).logs.map((l) => { try { return escrow.interface.parseLog(l); } catch (_) { return null; } })
       .find((p) => p && p.name === "OrderCreated").args.orderId;
 

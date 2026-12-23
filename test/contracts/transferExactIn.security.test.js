@@ -78,7 +78,7 @@ describe("ArafEscrow exact in-transfer security", function () {
         TRADE_AMOUNT,
         MIN_FILL,
         0,
-        makeRef("fee-create-sell"), 1
+        makeRef("fee-create-sell"), 1, 2000
       )
     ).to.be.revertedWithCustomError(escrow, "InvalidTransferAmount");
   });
@@ -91,7 +91,7 @@ describe("ArafEscrow exact in-transfer security", function () {
       TRADE_AMOUNT,
       MIN_FILL,
       0,
-      makeRef("fee-buy-order"), 1
+      makeRef("fee-buy-order"), 1, 2000
     );
     const createBuyArgs = await firstEventArgs(await createBuyTx.wait(), escrow.interface, "OrderCreated");
 
@@ -108,7 +108,7 @@ describe("ArafEscrow exact in-transfer security", function () {
       TRADE_AMOUNT,
       MIN_FILL,
       0,
-      makeRef("exact-sell-order"), 1
+      makeRef("exact-sell-order"), 1, 2000
     );
     const createSellArgs = await firstEventArgs(await createSellTx.wait(), escrow.interface, "OrderCreated");
 
@@ -135,7 +135,7 @@ describe("ArafEscrow exact in-transfer security", function () {
       TRADE_AMOUNT,
       MIN_FILL,
       0,
-      makeRef("warmup-order"), 1
+      makeRef("warmup-order"), 1, 2000
     );
     const warmupOrderArgs = await firstEventArgs(await warmupOrderTx.wait(), escrow.interface, "OrderCreated");
     const warmupFillTx = await escrow.connect(taker).fillSellOrder(
@@ -154,7 +154,7 @@ describe("ArafEscrow exact in-transfer security", function () {
         TRADE_AMOUNT,
         MIN_FILL,
         1,
-        makeRef("fee-create-buy-tier1"), 1
+        makeRef("fee-create-buy-tier1"), 1, 2000
       )
     ).to.be.revertedWithCustomError(escrow, "InvalidTransferAmount");
   });

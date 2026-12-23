@@ -98,7 +98,7 @@ describe("ArafEscrow token decimals and token-specific tier limits", function ()
         TIER_LIMITS_6[0],
         TIER_LIMITS_6[0],
         0,
-        makeRef("tier6-ok"), 1
+        makeRef("tier6-ok"), 1, 2000
       )
     ).to.not.be.reverted;
   });
@@ -112,7 +112,7 @@ describe("ArafEscrow token decimals and token-specific tier limits", function ()
         TIER_LIMITS_18[0],
         TIER_LIMITS_18[0],
         0,
-        makeRef("tier18-ok"), 1
+        makeRef("tier18-ok"), 1, 2000
       )
     ).to.not.be.reverted;
   });
@@ -126,7 +126,7 @@ describe("ArafEscrow token decimals and token-specific tier limits", function ()
         TIER_LIMITS_18[0] + 1n,
         TIER_LIMITS_18[0],
         0,
-        makeRef("tier18-over"), 1
+        makeRef("tier18-over"), 1, 2000
       )
     ).to.be.revertedWithCustomError(escrow, "AmountExceedsTierLimit");
   });

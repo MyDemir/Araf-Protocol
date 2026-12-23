@@ -42,7 +42,7 @@ describe("ArafEscrow economic invariants", function () {
 
   async function cleanTrade({ escrow, tokenAddress, maker, taker, amount, label }) {
     const created = await eventArgs(
-      await escrow.connect(maker).createSellOrder(tokenAddress, amount, amount, 0, ref(`${label}-o`), 1),
+      await escrow.connect(maker).createSellOrder(tokenAddress, amount, amount, 0, ref(`${label}-o`), 1, 2000),
       escrow.interface, "OrderCreated"
     );
     const filled = await eventArgs(
@@ -84,7 +84,7 @@ describe("ArafEscrow economic invariants", function () {
       const escrowAddress = await escrow.getAddress();
       const balanceBefore = await token.balanceOf(escrowAddress);
       const created = await eventArgs(
-        await escrow.connect(maker).createSellOrder(tokenAddress, total, 1, 1, ref(`sell-${n}`), 1),
+        await escrow.connect(maker).createSellOrder(tokenAddress, total, 1, 1, ref(`sell-${n}`), 1, 2000),
         escrow.interface, "OrderCreated"
       );
       const initial = await escrow.getOrder(created.orderId);
@@ -121,7 +121,7 @@ describe("ArafEscrow economic invariants", function () {
       const escrowAddress = await escrow.getAddress();
       const balanceBefore = await token.balanceOf(escrowAddress);
       const created = await eventArgs(
-        await escrow.connect(taker).createBuyOrder(tokenAddress, total, 1, 1, ref(`buy-${n}`), 1),
+        await escrow.connect(taker).createBuyOrder(tokenAddress, total, 1, 1, ref(`buy-${n}`), 1, 2000),
         escrow.interface, "OrderCreated"
       );
       const initial = await escrow.getOrder(created.orderId);

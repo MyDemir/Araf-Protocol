@@ -53,7 +53,7 @@ describe("ArafEscrow partial settlement core", () => {
   }
 
   async function openLockedTrade({ escrow, maker, taker, token, label, tier = 0 }) {
-    const orderTx = await escrow.connect(maker).createSellOrder(token, TRADE_AMOUNT, MIN_FILL, tier, makeRef(`${label}-order`), 1);
+    const orderTx = await escrow.connect(maker).createSellOrder(token, TRADE_AMOUNT, MIN_FILL, tier, makeRef(`${label}-order`), 1, 2000);
     const orderArgs = await firstEventArgs(await orderTx.wait(), escrow.interface, "OrderCreated");
     const fillTx = await escrow.connect(taker).fillSellOrder(orderArgs.orderId, TRADE_AMOUNT, makeRef(`${label}-child`));
     const fillArgs = await firstEventArgs(await fillTx.wait(), escrow.interface, "OrderFilled");
