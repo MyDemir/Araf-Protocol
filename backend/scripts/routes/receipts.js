@@ -227,7 +227,7 @@ router.post("/upload", requireAuth, requireSessionWalletMatch, receiptUploadLimi
             "evidence.receipt_delete_at": new Date(Date.now() + 30 * 24 * 3600 * 1000),
           },
         },
-        { new: false }
+        { returnDocument: 'before' }
       );
     } catch (writeErr) {
       // [TR] B3-04: BSON 16MB sınırı aşımı 500 yerine 413 (RECEIPT_TOO_LARGE) olarak bildirilir.

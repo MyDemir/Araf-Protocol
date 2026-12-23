@@ -260,7 +260,7 @@ async function runStatsSnapshot() {
     await HistoricalStat.findOneAndUpdate(
       { date: today },
       { $set: stats },
-      { upsert: true, new: true }
+      { upsert: true, returnDocument: 'after' }
     );
 
     logger.info(
