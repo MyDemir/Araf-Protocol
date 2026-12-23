@@ -12,6 +12,13 @@ jest.mock("../../backend/scripts/middleware/rateLimiter", () => ({
 jest.mock("../../backend/scripts/services/encryption", () => ({ encryptField: jest.fn(async () => "enc") }));
 jest.mock("../../backend/scripts/models/Trade", () => ({ findOneAndUpdate: jest.fn(), findOne: jest.fn() }));
 jest.mock("../../backend/scripts/utils/logger", () => ({ info: jest.fn(), warn: jest.fn(), error: jest.fn() }));
+// Geçici dizin bu dosyaya özel: paylaşılan /tmp/araf-receipts'e paralel worker'lar da yazar,
+// newFiles() onların dosyalarını da sayardı.
+jest.mock("os", () => {
+  const os = jest.requireActual("os");
+  const dir = jest.requireActual("fs").mkdtempSync(jest.requireActual("path").join(os.tmpdir(), "araf-abort-test-"));
+  return { ...os, tmpdir: () => dir };
+});
 
 const fs = require("fs");
 const os = require("os");
@@ -40,7 +47,10 @@ beforeAll((done) => {
   app.use(globalErrorHandler);
   server = app.listen(0, "127.0.0.1", () => { port = server.address().port; done(); });
 });
-afterAll((done) => { server.closeAllConnections(); server.close(done); });
+afterAll((done) => {
+  server.closeAllConnections();
+  server.close(() => { fs.rmSync(os.tmpdir(), { recursive: true, force: true }); done(); });
+});
 beforeEach(() => { before = new Set(fs.readdirSync(tmpDir)); });
 
 const newFiles = () => fs.readdirSync(tmpDir).filter((n) => !before.has(n));
@@ -100,11 +110,18 @@ describe("BLG-KD-0001: yarım dekont yüklemesi", () => {
   });
 
   it("eksik gövde (kapanış sınırı yok) hata döner; dosya ve fd kalmaz", async () => {
+    // Yanıt, geçici dosya açılmadan/silinmeden önce gelebilir; "henüz oluşmadı" hali temizlik sayılmasın
+    // diye route'un yazma akışı izlenir ve kapanması beklenir.
+    const spy = jest.spyOn(fs, "createWriteStream");
     const body = Buffer.concat([HEAD, CONTENT]);
     const req = startUpload(body.length);
     const status = new Promise((resolve) => req.on("response", (res) => { res.resume(); resolve(res.statusCode); }));
     req.end(body);
     expect(await status).toBeGreaterThanOrEqual(400);
+    const streams = spy.mock.results.map((r) => r.value);
+    spy.mockRestore();
+    expect(streams).toHaveLength(1);
+    expect(await waitFor(() => streams[0].closed)).toBe(true);
     await waitFor(() => newFiles().length === 0 && openTmpFds().length === 0);
     expect(newFiles()).toEqual([]);
     expect(openTmpFds()).toEqual([]);
