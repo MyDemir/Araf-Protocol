@@ -167,7 +167,7 @@ describe('CİLA 1-2: yedek odada backend\'e bağlı adımlar yerine gerçek çı
     });
     render(<div>{views.renderTradeRoom()}</div>);
     expect(within(screen.getByTestId('trade-primary-guidance')).getByText(/Contract exits remain open/)).toBeInTheDocument();
-    expect(screen.queryByTestId('settlement-proposal-card')).not.toBeInTheDocument();
+    expect(screen.getByTestId('settlement-proposal-card')).toBeInTheDocument();
   });
 });
 

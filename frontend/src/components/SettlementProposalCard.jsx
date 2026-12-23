@@ -3,9 +3,10 @@ import React from 'react';
 import { buildSettlementPreviewUrl } from '../app/apiConfig';
 import SettlementPreviewModal, { formatTokenUnits } from './SettlementPreviewModal';
 import { useSettlementActions } from '../app/contexts/settlement/useSettlementActions';
-import { normalizeSettlementState, toUnixSeconds } from '../app/contexts/settlement/settlementActionModel';
+import { normalizeLiveProposal, normalizeSettlementState, toUnixSeconds } from '../app/contexts/settlement/settlementActionModel';
 import { fmtBps } from '../app/copy';
 import { fmtDateTime } from '../app/format';
+import { CHAIN_FALLBACK_REFRESH_MS } from '../app/chainFallback';
 
 const ACTIVE_ROOM_STATES = ['CHALLENGED'];
 const TERMINAL_ROOM_STATES = ['RESOLVED', 'CANCELED', 'BURNED'];
@@ -44,8 +45,61 @@ const CLOSED_PROPOSAL_COPY = {
   EXPIRED: { TR: 'Son teklifin süresi doldu.', EN: 'The last offer expired.' },
 };
 
+// [TR] Yedek oda (_chainFallback): backend teklif kopyası yok, teklif kontrattan okunur ve 30 sn'de bir yenilenir.
+//      Okuma başarısızsa son okunan teklif korunur ve uyarı gösterilir; eylemlerde son söz yine kontratındır.
+// [EN] Fallback room: there is no backend copy, so the offer is read from the contract and refreshed every 30s.
+//      A failed read keeps the last known offer and warns; the contract still has the final say on actions.
+const useChainSettlementProposal = (trade, reader) => {
+  const enabled = Boolean(trade?._chainFallback);
+  const tradeId = String(trade?.onchainId ?? '');
+  const [result, setResult] = React.useState({ tradeId: null, proposal: null, failed: false });
+  const readerRef = React.useRef(reader);
+  readerRef.current = reader;
+  const seqRef = React.useRef(0);
+
+  const refresh = React.useCallback(async () => {
+    if (!enabled || !tradeId) return;
+    seqRef.current += 1;
+    const seq = seqRef.current;
+    let proposal = null;
+    try {
+      proposal = normalizeLiveProposal(await readerRef.current?.(BigInt(tradeId)));
+    } catch {
+      proposal = null;
+    }
+    if (seq !== seqRef.current) return;
+    setResult((prev) => (proposal
+      ? { tradeId, proposal, failed: false }
+      : { tradeId, proposal: prev.tradeId === tradeId ? prev.proposal : null, failed: true }));
+  }, [enabled, tradeId]);
+
+  React.useEffect(() => {
+    if (!enabled) return undefined;
+    refresh();
+    const timer = setInterval(() => {
+      if (!document.hidden) refresh();
+    }, CHAIN_FALLBACK_REFRESH_MS);
+    return () => clearInterval(timer);
+  }, [enabled, refresh]);
+
+  const current = result.tradeId === tradeId ? result : null;
+  const proposal = current?.proposal ?? null;
+  const effectiveTrade = React.useMemo(
+    () => (enabled ? { ...trade, settlementProposal: proposal } : trade),
+    [enabled, trade, proposal],
+  );
+
+  return {
+    enabled,
+    trade: effectiveTrade,
+    loading: enabled && Boolean(tradeId) && !current,
+    failed: enabled && Boolean(current?.failed),
+    refresh,
+  };
+};
+
 export default function SettlementProposalCard({
-  activeTrade,
+  activeTrade: roomTrade,
   userRole,
   address,
   lang,
@@ -77,6 +131,15 @@ export default function SettlementProposalCard({
   // [TR] Zincir saati farkı (işlem odasından). [EN] Chain-time offset supplied by the trade room.
   const chainNowSec = React.useCallback(() => Math.floor((Date.now() + (Number(nowOffsetMs) || 0)) / 1000), [nowOffsetMs]);
   const [nowTs, setNowTs] = React.useState(chainNowSec);
+
+  const chain = useChainSettlementProposal(roomTrade, settlementContractFns?.getSettlementProposal);
+  const activeTrade = chain.trade;
+  const refreshAfterTx = chain.enabled
+    ? async () => {
+      try { await fetchMyTrades?.(); } catch { /* yedek odada teklif zincirden yenilenir */ }
+      await chain.refresh();
+    }
+    : fetchMyTrades;
 
   const proposal = activeTrade?.settlementProposal || null;
   const proposalState = normalizeSettlementState(proposal?.state);
@@ -119,7 +182,7 @@ export default function SettlementProposalCard({
     address,
     lang,
     contractFns,
-    fetchMyTrades,
+    fetchMyTrades: refreshAfterTx,
     showToast,
     isContractLoading,
     setIsContractLoading,
@@ -141,7 +204,7 @@ export default function SettlementProposalCard({
   const showTerminalProposedHistory = proposalIsRenderable && isProposedState && isTerminalRoom;
   // [TR] Reddedilen, geri çekilen ya da süresi dolan tekliften sonra yeni teklif formu açılır (kontrat izin verir).
   // [EN] A new offer form opens after a rejected/withdrawn/expired offer (the contract allows overwriting it).
-  const canOpenNewOffer = isActionableRoom && (!proposalIsRenderable || CLOSED_PROPOSAL_STATES.includes(proposalState) || (isProposedState && isExpired));
+  const canOpenNewOffer = isActionableRoom && !chain.loading && (!proposalIsRenderable || CLOSED_PROPOSAL_STATES.includes(proposalState) || (isProposedState && isExpired));
 
   React.useEffect(() => {
     if (!proposal || proposalState !== 'PROPOSED' || !expiresAt) return undefined;
@@ -302,6 +365,17 @@ export default function SettlementProposalCard({
         {/* [TR] Tarafsızlık notu işlem özetinde zaten var; kartta tekrar edilmez. */}
         <h3 className="text-sm font-bold text-textPrimary flex items-center gap-2" title={lang === 'TR' ? SETTLEMENT_NEUTRALITY_COPY.TR : SETTLEMENT_NEUTRALITY_COPY.EN}><Handshake className="w-4 h-4" strokeWidth={1.8} aria-hidden="true" />{lang === 'TR' ? 'Uzlaşma teklifi' : 'Settlement offer'}</h3>
       </div>
+
+      {chain.loading && (
+        <p className="text-sm text-textMuted">{lang === 'TR' ? 'Teklif zincirden okunuyor…' : 'Reading the offer from the chain…'}</p>
+      )}
+      {chain.failed && (
+        <p role="status" data-testid="settlement-chain-read-failed" className="mb-3 text-sm text-warning">
+          {lang === 'TR'
+            ? 'Teklif zincirden okunamadı; gösterilen bilgi eksik ya da eski olabilir.'
+            : 'The offer could not be read from the chain; what you see may be incomplete or outdated.'}
+        </p>
+      )}
 
       {!isActionableRoom && !isTerminalRoom && (
         <p className="text-sm text-textMuted">

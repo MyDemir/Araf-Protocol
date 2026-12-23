@@ -191,3 +191,16 @@ describe('App zincir yedek bağlantıları', () => {
     expect(ctx().myOrders).toEqual([]);
   });
 });
+
+// [TR] ER-0002: yedek metin nedeni App'ten bayrakla gelir; sunucu arızası oturumsuzluktan önceliklidir.
+describe('App yedek metin bayrağı (signedOut)', () => {
+  it.each([
+    ['oturum yok, backend sağlıklı', { isAuthenticated: false, authChecked: true }, true],
+    ['backend arızası + oturum yok', { isAuthenticated: false, authChecked: true, tradesBackendUnavailable: true }, false],
+    ['backend arızası + oturum var', { isAuthenticated: true, authChecked: true, tradesBackendUnavailable: true }, false],
+  ])('%s → signedOut %s', (_name, session, signedOut) => {
+    Object.assign(h.session, session);
+    render(<App />);
+    expect(ctx().chainFallback.signedOut).toBe(signedOut);
+  });
+});

@@ -404,6 +404,8 @@ function App() {
   }, [setActiveTrade, setUserRole, setTradeState, setCancelStatus, setChargebackAccepted]);
   const chainFallback = React.useMemo(() => ({
     active: chainFallbackEnabled,
+    // [TR] Metin seçimi: sunucu arızası önceliklidir. [EN] Copy choice: a server outage takes precedence.
+    signedOut: !tradesBackendUnavailable && !isAuthenticated,
     trades: chainFallbackState.trades,
     loading: chainFallbackState.loading,
     loadedAt: chainFallbackState.loadedAt,
@@ -411,7 +413,7 @@ function App() {
     submitManualId: chainFallbackState.submitManualId,
     openTrade: openChainFallbackTrade,
     orders: { active: chainOrders.active, loading: chainOrders.loading, loadedAt: chainOrders.loadedAt, failedCount: chainOrders.failedCount, error: chainOrders.error },
-  }), [chainFallbackEnabled, chainFallbackState.trades, chainFallbackState.loading, chainFallbackState.loadedAt, chainFallbackState.failedIds, chainFallbackState.submitManualId, openChainFallbackTrade, chainOrders.active, chainOrders.loading, chainOrders.loadedAt, chainOrders.failedCount, chainOrders.error]);
+  }), [chainFallbackEnabled, tradesBackendUnavailable, isAuthenticated, chainFallbackState.trades, chainFallbackState.loading, chainFallbackState.loadedAt, chainFallbackState.failedIds, chainFallbackState.submitManualId, openChainFallbackTrade, chainOrders.active, chainOrders.loading, chainOrders.loadedAt, chainOrders.failedCount, chainOrders.error]);
 
   // [TR] Açık yedek odayı zincirle eşitler; cüzdan değişip görüntüleyen artık aynı rolde taraf değilse odayı kapatır.
   useChainFallbackRoomSync({

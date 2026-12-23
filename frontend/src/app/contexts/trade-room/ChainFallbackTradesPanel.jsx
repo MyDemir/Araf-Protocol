@@ -3,11 +3,17 @@ import { getStateLabel } from '../../copy/states';
 import { formatTokenAmount } from '../../orderUiModel';
 import { tx as t } from '../../copy';
 
+// [TR] Yedek mod iki nedenle açılır: sunucuya ulaşılamıyor (varsayılan) ya da imzalı oturum yok (signedOut).
+// [EN] The fallback opens for two reasons: server unreachable (default) or no signed session (signedOut).
+const signedOutText = (lang) => t(lang,
+  'Oturum açmadınız. İşlemleriniz zincirden okunuyor; çıkış düğmeleri kontrata gider. Sohbet ve dekont için oturum açın.',
+  'You are not signed in. Your trades are read from the chain; the exit buttons go to the contract. Sign in for chat and receipts.');
+
 // [TR] Backend'e bağlı parçaların (ödeme bilgisi, sohbet, dekont) yerine gösterilen tek not.
 // [EN] The single note shown in place of backend-bound parts (payment details, chat, receipt).
-export const ChainFallbackNotice = ({ lang = 'EN', className = 'mb-4' }) => (
+export const ChainFallbackNotice = ({ lang = 'EN', className = 'mb-4', signedOut = false }) => (
   <p data-testid="chain-fallback-notice" role="status" className={`${className} rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-sm text-textPrimary`}>
-    {t(lang,
+    {signedOut ? signedOutText(lang) : t(lang,
       'Sunucuya ulaşılamıyor; ödeme bilgileri gösterilemiyor. Kontrat işlemleri çalışır.',
       'The server is unreachable; payment details cannot be shown. Contract actions still work.')}
   </p>
@@ -18,8 +24,8 @@ export const ChainFallbackNotice = ({ lang = 'EN', className = 'mb-4' }) => (
 // [EN] Backup-mode payment report: the receipt is hashed on-device; only the digest goes on-chain.
 export const ChainFallbackReceiptPicker = ({ lang = 'EN', hash = '', onSelect }) => (
   <div data-testid="chain-fallback-receipt">
-    <input type="file" onChange={onSelect} accept="image/*,.pdf" className="hidden" id="receipt-local" />
-    <label htmlFor="receipt-local" className={`w-full px-4 py-3 rounded-lg border text-sm flex items-center justify-center gap-2 cursor-pointer transition ${hash ? 'border-success/40 bg-success/10 text-success' : 'border-dashed border-borderStrong bg-elevated text-textPrimary hover:border-brand'}`}>
+    <input type="file" onChange={onSelect} accept="image/*,.pdf" className="peer sr-only" id="receipt-local" />
+    <label htmlFor="receipt-local" className={`peer-focus-visible:ring-2 peer-focus-visible:ring-brand w-full px-4 py-3 rounded-lg border text-sm flex items-center justify-center gap-2 cursor-pointer transition ${hash ? 'border-success/40 bg-success/10 text-success' : 'border-dashed border-borderStrong bg-elevated text-textPrimary hover:border-brand'}`}>
       {hash
         ? t(lang, 'Dekont özeti hazır (değiştirmek için dokun)', 'Receipt digest ready (tap to change)')
         : t(lang, 'Dekont seç (cihazda özetlenir)', 'Select receipt (hashed on this device)')}
@@ -55,7 +61,7 @@ export const ChainFallbackTradesPanel = ({ lang = 'EN', chainFallback, compact =
   const [pending, setPending] = React.useState(false);
   const [message, setMessage] = React.useState(null);
   if (!chainFallback?.active) return null;
-  const { trades = [], loading = false, loadedAt = 0, failedIds = [], submitManualId, openTrade } = chainFallback;
+  const { signedOut = false, trades = [], loading = false, loadedAt = 0, failedIds = [], submitManualId, openTrade } = chainFallback;
   const failedCount = Array.isArray(failedIds) ? failedIds.length : 0;
 
   const onSubmit = async (e) => {
@@ -80,7 +86,7 @@ export const ChainFallbackTradesPanel = ({ lang = 'EN', chainFallback, compact =
     <section data-testid="chain-fallback-panel" className={`${compact ? 'mb-6' : 'mb-4'} min-w-0 rounded-2xl border border-warning/40 bg-surface p-4`}>
       <h2 className="text-sm font-bold text-textPrimary">{t(lang, 'Zincirden okunan işlemleriniz', 'Your trades read from the chain')}</h2>
       <p className="mt-1 text-sm text-textSecondary">
-        {t(lang,
+        {signedOut ? signedOutText(lang) : t(lang,
           'Sunucu işlem listesini veremiyor. Bu cihazda bilinen işlem numaraları doğrudan kontrattan okunur; kontrat son söz sahibidir.',
           'The server cannot provide your trade list. Trade numbers known on this device are read directly from the contract, which has the final say.')}
       </p>
