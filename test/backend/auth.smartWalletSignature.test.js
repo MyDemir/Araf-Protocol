@@ -229,6 +229,49 @@ describe("smart wallet SIWE signatures (BLG-ER-0003)", () => {
     expect(res.status).toBe(401);
   });
 
+  it("EIP-1271: a contract echoing the calldata is rejected (magic value must fill the whole word)", async () => {
+    const provider = fakeProvider();
+    provider.call.mockImplementation(async (tx) => tx.data);
+    const { app, redis } = loadApp(provider);
+    const res = await post(app, buildMessage(redis, SMART_WALLET), CONTRACT_SIG);
+    expect(provider.call.mock.calls[0][0].data.startsWith("0x1626ba7e")).toBe(true);
+    expect(res.status).toBe(401);
+    expect(nonceAlive(redis, SMART_WALLET)).toBe(true);
+  });
+
+  it("allows 4 concurrent contract wallet checks, answers 503 to the 5th and frees the slots", async () => {
+    const provider = fakeProvider();
+    let release;
+    const gate = new Promise((resolve) => { release = resolve; });
+    provider.getCode.mockImplementation(async () => { await gate; return "0x6001"; });
+    const { app, redis } = loadApp(provider);
+    const message = buildMessage(redis, SMART_WALLET);
+    const pending = [1, 2, 3, 4].map(() => post(app, message, CONTRACT_SIG).then((r) => r));
+    while (provider.getCode.mock.calls.length < 4) await new Promise((r) => setTimeout(r, 5));
+
+    const fifth = await post(app, message, CONTRACT_SIG);
+    expect(fifth.status).toBe(503);
+    expect(fifth.body).toEqual({ error: UNAVAILABLE });
+    expect(provider.getCode).toHaveBeenCalledTimes(4);
+    // The EOA path needs no slot.
+    const eoaMessage = buildMessage(redis, owner.address);
+    expect((await post(app, eoaMessage, await owner.signMessage(eoaMessage))).status).toBe(200);
+
+    release();
+    await Promise.all(pending);
+    expect((await post(app, buildMessage(redis, SMART_WALLET), CONTRACT_SIG)).status).toBe(200);
+  });
+
+  it("a wrong 65-byte signature is 401 even when getCode fails; a longer one is 503", async () => {
+    const provider = fakeProvider();
+    provider.getCode.mockRejectedValue(Object.assign(new Error("ECONNRESET"), { code: "NETWORK_ERROR" }));
+    const { app, redis } = loadApp(provider);
+    const message = buildMessage(redis, SMART_WALLET);
+    expect((await post(app, message, await owner.signMessage(message))).status).toBe(401);
+    expect((await post(app, message, CONTRACT_SIG)).status).toBe(503);
+    expect(nonceAlive(redis, SMART_WALLET)).toBe(true);
+  });
+
   it("accepts up to 20000 hex and rejects longer, shorter or non-hex signatures with 400", async () => {
     const provider = fakeProvider();
     const { app, redis } = loadApp(provider);

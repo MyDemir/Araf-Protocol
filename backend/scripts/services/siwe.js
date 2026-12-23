@@ -14,7 +14,7 @@ const crypto = require("crypto");
 const redisConfig = require("../config/redis");
 const { getRedisClient } = redisConfig;
 const { resolveExpectedChainIdOrThrow } = require("./expectedChain");
-const { verifySiweSignature: verifyWalletSignature } = require("./signatureVerifier");
+const { verifySiweSignature: verifyWalletSignature, getSignatureProvider } = require("./signatureVerifier");
 const logger = require("../utils/logger");
 
 const JWT_SECRET = process.env.JWT_SECRET;
@@ -221,16 +221,6 @@ async function consumeNonce(walletAddress) {
   return redis.getDel(key);
 }
 
-// [TR] Paylaşılan provider; kurmak RPC çağrısı yapmaz. URL yoksa/bozuksa yalnız EOA yolu çalışır.
-function _getSignatureProvider() {
-  try {
-    return require("./rpcProvider").getSharedProvider();
-  } catch (err) {
-    logger.debug(`[Auth] İmza doğrulama için RPC provider yok: ${err.message}`);
-    return undefined;
-  }
-}
-
 /**
  * SIWE imzasını doğrular.
  *
@@ -304,7 +294,7 @@ async function verifySiweSignature(messageStr, signature) {
     address: message.address,
     message: prepared,
     signature,
-    provider: _getSignatureProvider(),
+    provider: getSignatureProvider(),
   });
   if (!valid) throw new AuthError("SIWE imza doğrulaması başarısız.");
 

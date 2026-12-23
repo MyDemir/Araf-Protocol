@@ -7,7 +7,14 @@ const { ethers } = require("ethers");
 const logger = require("../utils/logger");
 
 const ERC6492_MAGIC_SUFFIX = "6492649264926492649264926492649264926492649264926492649264926492";
-const EIP1271_MAGIC_VALUE = "0x1626ba7e";
+// [TR] ABI kodlu bytes4 dönüşünün TAMAMI: sihirli değer + 28 sıfır bayt. Ön ek kontrolü, calldata'yı yankılayan
+//      (selector'ı 0x1626ba7e) her kontratı "geçerli imza" sayardı.
+// [EN] The whole ABI-encoded bytes4 word; a prefix check would accept any contract echoing its calldata.
+const EIP1271_MAGIC_WORD = `0x1626ba7e${"0".repeat(56)}`;
+// [TR] RPC'ye giden (kontrat cüzdan) doğrulamalar için süreç içi eşzamanlılık sınırı.
+// [EN] In-process concurrency cap for the RPC-backed (contract wallet) verification path.
+const MAX_CONCURRENT_CONTRACT_VERIFICATIONS = 4;
+let activeContractVerifications = 0;
 
 // [TR] ERC-6492 ValidateSigOffchain (UniversalSigValidator) deployless bytecode'u.
 // [EN] ERC-6492 deployless validator. Copied verbatim from viem 2.48.8 (MIT License, (c) weth, LLC),
@@ -43,10 +50,21 @@ async function _rpc(operation) {
   }
 }
 
+// [TR] Paylaşılan provider; kurmak RPC çağrısı yapmaz. URL yoksa/bozuksa yalnız EOA yolu çalışır.
+function getSignatureProvider() {
+  try {
+    return require("./rpcProvider").getSharedProvider();
+  } catch (err) {
+    logger.debug(`[Auth] İmza doğrulama için RPC provider yok: ${err.message}`);
+    return undefined;
+  }
+}
+
 /**
  * @param {{ address: string, message: string, signature: string, provider?: object }} params
  * @returns {Promise<boolean>}
- * @throws {SignatureVerifierUnavailableError} RPC gerektiren yolda çağrı başarısızsa.
+ * @throws {SignatureVerifierUnavailableError} RPC gerektiren yolda çağrı başarısızsa ya da eşzamanlılık
+ *         sınırı doluysa. İstisna: 65 baytlık imzada getCode hatası "geçersiz imza"dır (false).
  */
 async function verifySiweSignature({ address, message, signature, provider }) {
   if (!ethers.isAddress(address) || !ethers.isHexString(signature) || signature.length % 2 !== 0) return false;
@@ -66,6 +84,18 @@ async function verifySiweSignature({ address, message, signature, provider }) {
     return false;
   }
 
+  if (activeContractVerifications >= MAX_CONCURRENT_CONTRACT_VERIFICATIONS) {
+    throw new SignatureVerifierUnavailableError(new Error("contract wallet verification concurrency limit"));
+  }
+  activeContractVerifications += 1;
+  try {
+    return await _verifyContractWallet({ address, message, signature, provider, is6492 });
+  } finally {
+    activeContractVerifications -= 1;
+  }
+}
+
+async function _verifyContractWallet({ address, message, signature, provider, is6492 }) {
   const hash = ethers.hashMessage(message);
 
   if (is6492) {
@@ -78,7 +108,16 @@ async function verifySiweSignature({ address, message, signature, provider }) {
     return result === "0x01";
   }
 
-  const code = await _rpc(() => provider.getCode(address));
+  let code;
+  try {
+    code = await _rpc(() => provider.getCode(address));
+  } catch (err) {
+    // [TR] 65 baytlık, ecrecover'da tutmayan imza çoğunlukla yanlış EOA imzasıdır: kesinti değil, 401.
+    // [EN] A 65-byte signature that failed ecrecover is most likely a wrong EOA signature: reject, not 503.
+    if (signature.length !== 132) throw err;
+    logger.warn(`[Auth] getCode okunamadı; 65 baytlık imza reddedildi: ${err.rpcCode || "?"}`);
+    return false;
+  }
   if (!code || code === "0x") return false;
 
   const data = new ethers.Interface([
@@ -86,11 +125,12 @@ async function verifySiweSignature({ address, message, signature, provider }) {
   ]).encodeFunctionData("isValidSignature", [hash, signature]);
   // [TR] enableCcipRead VERİLMEZ: kullanıcı seçimli kontrat sunucuya dış URL çektiremez.
   const result = await _rpc(() => provider.call({ to: address, data }));
-  return typeof result === "string" && result.slice(0, 10).toLowerCase() === EIP1271_MAGIC_VALUE;
+  return typeof result === "string" && result.toLowerCase() === EIP1271_MAGIC_WORD;
 }
 
 module.exports = {
   verifySiweSignature,
+  getSignatureProvider,
   SignatureVerifierUnavailableError,
   ERC6492_VALIDATOR_BYTECODE,
   ERC6492_MAGIC_SUFFIX,
