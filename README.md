@@ -181,13 +181,21 @@ actions are signed by the user's wallet directly against the contract.
 - `setTreasury` accepts only an `ArafRevenueVault` wired to this same escrow
   ([`ArafEscrow.sol#L1790`](contracts/src/ArafEscrow.sol#L1790)); other addresses revert with `TreasuryEscrowMismatch`.
 - The owner is a single address today. Moving it to a multisig is part of the mainnet checklist
-  ([GOVERNANCE_READINESS](docs/EN/GOVERNANCE_READINESS.md)).
+  ([MAINNET_READINESS_CHECKLIST](docs/TR/MAINNET_READINESS_CHECKLIST.md), Turkish; owner powers:
+  [GOVERNANCE_READINESS](docs/EN/GOVERNANCE_READINESS.md)).
 
 ## Project status
 
-- **Network:** built for Base. The Base Sepolia testnet deployment is in progress; no public contract address
-  or app URL is published yet. No mainnet deployment.
-  <!-- TODO: after the Base Sepolia deploy, add the BaseScan contract link and the live frontend URL here. -->
+- **Network:** built for Base. Deployed on the **Base Sepolia testnet** (chain id 84532). No mainnet deployment.
+
+  | Contract / token | Address |
+  |---|---|
+  | `ArafEscrow` (deploy block 48771074) | [`0xa042E919978e929e4D8f9beF73f9a2bCFFefEe8d`](https://sepolia.basescan.org/address/0xa042E919978e929e4D8f9beF73f9a2bCFFefEe8d) |
+  | `ArafRevenueVault` | [`0x89264BFf0eAa50a42a1B4eE169e8f4db2fE16dd1`](https://sepolia.basescan.org/address/0x89264BFf0eAa50a42a1B4eE169e8f4db2fE16dd1) |
+  | `ArafRewards` | [`0x559aBD907Dc27Ae9e54Cb21F7C70B866dA8010fE`](https://sepolia.basescan.org/address/0x559aBD907Dc27Ae9e54Cb21F7C70B866dA8010fE) |
+  | Test USDT (`MockERC20`) | [`0x1D03b9f2B1846a35bf03Aaadc009aA49c0A602f2`](https://sepolia.basescan.org/address/0x1D03b9f2B1846a35bf03Aaadc009aA49c0A602f2) |
+  | USDC (Circle testnet) | [`0x036CbD53842c5426634e7929541eC2318f3dCF7e`](https://sepolia.basescan.org/address/0x036CbD53842c5426634e7929541eC2318f3dCF7e) |
+
 - **Audit:** no external security audit has been done.
 - **Tests** (measured 22 October 2026 on commit `071817b`):
 
@@ -247,10 +255,10 @@ Contracts deploy in a fixed order (`ArafReputationLib`, then `ArafSettlementLib`
 `contracts/.env` and refuses a public deploy without explicit confirmation (`CONFIRM_PUBLIC_DEPLOY=yes`). The rewards stack (`ArafRevenueVault`, `ArafRewards`) is deployed separately with
 `deploy:rewards:base-sepolia`. The Actions runbook (full deploy and runtime-only backend/frontend deploy) is in
 [docs/EN/DEPLOY_BASE_SEPOLIA.md](docs/EN/DEPLOY_BASE_SEPOLIA.md)
-(Türkçe: [docs/TR/DEPLOY_BASE_SEPOLIA.md](docs/TR/DEPLOY_BASE_SEPOLIA.md)). The deploy, escrow registry adoption and
-escrow rotation workflows run in the `base-sepolia` environment (approval gate and CODEOWNERS setup:
+(Türkçe: [docs/TR/DEPLOY_BASE_SEPOLIA.md](docs/TR/DEPLOY_BASE_SEPOLIA.md)). The deploy, escrow registry adoption,
+escrow scope migration and escrow rotation workflows run in the `base-sepolia` environment (approval gate and CODEOWNERS setup:
 [docs/EN/DEPLOYMENT_GUIDE.md](docs/EN/DEPLOYMENT_GUIDE.md) section 3). The manual testnet steps, verification on
-BaseScan and the local Hardhat deployment are in the same guide.
+BaseScan and the local Hardhat deployment are in the same guide (manual testnet steps: its appendix).
 
 ## Documentation
 
@@ -304,8 +312,8 @@ Licensed under the [Apache License 2.0](LICENSE).
 emanet (escrow) kontratıdır. Satıcı token'ları ve teminatını kontrata kilitler, alıcı da teminat yatırır; alıcı
 havaleyi 48 saat içinde yapıp bildirir, satıcı serbest bırakır. Anlaşmazlıkta kimse hakemlik yapmaz: 48 saatlik
 ek süreden sonra iki tarafın teminatı saatlik erir, 144. saatten itibaren kilitli token da erir, 240. saatte kalan
-her şey hazineye gider. Yalan söylemek ya da oyalamak iki tarafa da pahalıya patlar. Durum: Base Sepolia testnet
-yayını hazırlanıyor, harici denetim yok, gerçek fonla kullanmayın. Kurulum: Node 22, `npm run setup`, testler
+her şey hazineye gider. Yalan söylemek ya da oyalamak iki tarafa da pahalıya patlar. Durum: Base Sepolia testnet'inde
+yayında (mainnet yok), harici denetim yok, gerçek fonla kullanmayın. Kurulum: Node 22, `npm run setup`, testler
 `npm run test:all`. Belgeler: [docs/README.md](docs/README.md), [Mimari](docs/TR/ARCHITECTURE.md),
 [Oyun teorisi](docs/TR/GAME_THEORY.md), [Base Sepolia deploy](docs/TR/DEPLOY_BASE_SEPOLIA.md),
 [Backlog](docs/TR/BACKLOG.md).
