@@ -77,6 +77,7 @@ Bu nedenle sponsor kampanyaları, external funding ve `rewardBps` artışları k
 - Oracle-free dispute modeli ve settlement authority daima kontratta kalır.
 - Reward bütçesi hiçbir zaman kullanıcıyı riskli release yapmaya ekonomik olarak teşvik edecek büyüklüğe taşınmamalıdır.
 - Reward dili kullanıcıya "getiri garantisi" veya "işlem başına cashback" olarak sunulmamalıdır.
+- **Sponsor fonlamasında hedef epoch (operatör uyarısı):** `fundGlobalRewards` / `fundProductRewards` öncesinde hedef epoch'u `ArafRewards.currentEpoch()` ile kıyaslayın; en fazla birkaç epoch ileri olsun. Kontrat yalnız geçmiş epoch'u reddeder, üst sınır uygulamaz; yanlış (çok ileri) epoch'a giden fon geri alınamaz.
 
 ## 5) Kontrat Parametreleri (`ArafRewards` / `ArafRevenueVault` kodundan doğrulanmıştır)
 

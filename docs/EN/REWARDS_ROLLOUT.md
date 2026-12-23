@@ -77,6 +77,7 @@ Therefore sponsor campaigns, external funding, and `rewardBps` increases should 
 - Oracle-free dispute model and settlement authority stay on-chain.
 - Reward budget must never become large enough to economically encourage risky release behavior.
 - Reward language must not be presented as guaranteed yield or per-trade cashback.
+- **Target epoch for sponsor funding (operator warning):** before `fundGlobalRewards` / `fundProductRewards`, compare the target epoch with `ArafRewards.currentEpoch()`; go at most a few epochs ahead. The contract only rejects past epochs and enforces no upper bound; funds sent to a wrong (far-future) epoch cannot be recovered.
 
 ## 5) Contract Parameters (verified from `ArafRewards` / `ArafRevenueVault`)
 

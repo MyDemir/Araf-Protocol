@@ -860,7 +860,7 @@ erDiagram
 - These are anti-fraud/risk signals, not contract enforcement authority.
 
 ### Reputation/ban mirror boundary
-- `reputation_cache` and ban mirrors (`is_banned`, `banned_until`, `consecutive_bans`, `max_allowed_tier`) support query/UI convenience.
+- `reputation_cache` and ban mirrors (`is_banned`, `banned_until`, `consecutive_bans`) support query/UI convenience.
 - If mirror state diverges from chain state, on-chain data remains authoritative.
 - Reputation extension includes `partialSettlementCount` as an event-taxonomy counter.
 - `partialSettlementCount` is not a penalty by itself and does not imply user failure.

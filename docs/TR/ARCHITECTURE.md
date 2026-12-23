@@ -857,7 +857,7 @@ erDiagram
 - Bu alanlar anti-fraud/risk sinyalidir; kontrat enforcement authority’si değildir.
 
 #### Reputation/ban mirror sınırı
-- `reputation_cache` ve ban mirror alanları (`is_banned`, `banned_until`, `consecutive_bans`, `max_allowed_tier`) query/UI kolaylığı içindir.
+- `reputation_cache` ve ban mirror alanları (`is_banned`, `banned_until`, `consecutive_bans`) query/UI kolaylığı içindir.
 - Kontrat ile çelişki durumunda otorite on-chain veridedir.
 - Reputation extension içinde `partialSettlementCount` event-taxonomy amaçlı sayaçtır.
 - `partialSettlementCount` tek başına ceza/failure anlamına gelmez.

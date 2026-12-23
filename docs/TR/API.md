@@ -212,7 +212,7 @@ Middleware: `requireAuth`, `requireSessionWalletMatch`, `authLimiter`.
 
 Kayıtlı ödeme profilini siler. Yanıt: `200 { "success": true }` (kayıtlı profil yoksa da).
 
-- `409 { code: "PROFILE_LOCKED_OPEN_ACTIVITY" }`: maker ya da taker olarak `OPEN/LOCKED/PAID/CHALLENGED` trade, ya da sahibi olunan `OPEN/PARTIALLY_FILLED` satış emri var (alış emri kilitlemez).
+- `409 { code: "PROFILE_LOCKED_OPEN_ACTIVITY" }`: maker ya da taker olarak `OPEN/LOCKED/PAID/CHALLENGED` trade, ya da sahibi olunan `OPEN/PARTIALLY_FILLED` emir (alış ya da satış) var.
 - `409 { code: "PROFILE_UPDATE_CONFLICT" }`: profil eşzamanlı yazıldı; tekrar deneyin.
 - Boşaltılan alanlar: `rail`, `country`, `contact.channel`, `contact.value_enc`, `payout_details_enc`, `fingerprint.hash`, `fingerprint.hash_scheme`.
 - Silme banka profili değişimi sayılır: `profileVersion` ve 7g/30g değişim sayaçları artar.

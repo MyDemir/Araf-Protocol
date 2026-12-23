@@ -212,7 +212,7 @@ Middleware: `requireAuth`, `requireSessionWalletMatch`, `authLimiter`.
 
 Deletes the saved payout profile. Response: `200 { "success": true }` (also when no profile is saved).
 
-- `409 { code: "PROFILE_LOCKED_OPEN_ACTIVITY" }`: there is an `OPEN/LOCKED/PAID/CHALLENGED` trade as maker or taker, or an owned `OPEN/PARTIALLY_FILLED` sell order (buy orders do not block).
+- `409 { code: "PROFILE_LOCKED_OPEN_ACTIVITY" }`: there is an `OPEN/LOCKED/PAID/CHALLENGED` trade as maker or taker, or an owned `OPEN/PARTIALLY_FILLED` order (buy or sell).
 - `409 { code: "PROFILE_UPDATE_CONFLICT" }`: the profile was written concurrently; retry.
 - Cleared fields: `rail`, `country`, `contact.channel`, `contact.value_enc`, `payout_details_enc`, `fingerprint.hash`, `fingerprint.hash_scheme`.
 - Deletion counts as a bank-profile change: `profileVersion` and the 7d/30d change counters increase.
