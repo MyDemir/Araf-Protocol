@@ -12,7 +12,7 @@ const ME = '0x1111111111111111111111111111111111111111';
 const USDT = '0x2222222222222222222222222222222222222222';
 
 const trade = (id, resolvedAt, extra = {}) => ({
-  _id: `m${id}`, onchain_escrow_id: String(id), status: 'RESOLVED', tier: 1,
+  _id: `m${id}`, onchain_escrow_id: String(id), status: 'RESOLVED', resolution_type: 'MANUAL_RELEASE', tier: 1,
   maker_address: ME, taker_address: USDT, timers: { resolved_at: new Date(resolvedAt * 1000).toISOString() }, ...extra,
 });
 

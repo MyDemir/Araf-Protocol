@@ -1,6 +1,6 @@
 import React from 'react';
 import { afterEach, describe, it, expect, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import SettlementProposalCard from '../../frontend/src/components/SettlementProposalCard';
 
 afterEach(() => cleanup());
@@ -11,8 +11,9 @@ const WARNING = /Sunucu önizlemesi alınamadı\. Tutarları kontrat kuralına g
 const okFetch = () => vi.fn().mockResolvedValue({ ok: true, json: async () => ({ preview: { pool: '1000000' } }) });
 const failFetch = () => vi.fn().mockRejectedValue(new TypeError('Failed to fetch'));
 
-const renderCard = ({ authenticatedFetch, tradeId = 'db-id', proposal = null, liveBps = 6000 }) => {
+const renderCard = async ({ authenticatedFetch, tradeId = 'db-id', proposal = null, liveBps = 6000 }) => {
   const fns = {
+    getTrade: vi.fn().mockResolvedValue({ maker: MAKER, taker: TAKER }), chainGuard: vi.fn(async () => {}),
     proposeSettlement: vi.fn().mockResolvedValue(undefined),
     acceptSettlement: vi.fn().mockResolvedValue(undefined),
     getSettlementProposal: vi.fn().mockResolvedValue({ id: 3n, proposer: MAKER, makerShareBps: liveBps, expiresAt: 4_000_000_000n, state: 1 }),
@@ -31,6 +32,7 @@ const renderCard = ({ authenticatedFetch, tradeId = 'db-id', proposal = null, li
       setIsContractLoading={vi.fn()}
     />,
   );
+  await act(async () => {});
   return fns;
 };
 
@@ -41,7 +43,7 @@ describe('ER-0004: sunucu önizlemesi isteğe bağlı', () => {
     ['önizleme hata verir', { authenticatedFetch: failFetch() }],
     ['backend trade kaydı yok', { authenticatedFetch: okFetch(), tradeId: null }],
   ])('teklif (%s): uyarı ve "Önizlemesiz gönder" görünür, propose çağrılır', async (_name, props) => {
-    const fns = renderCard(props);
+    const fns = await renderCard(props);
     expect(screen.queryByRole('button', { name: 'Önizlemesiz gönder' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Teklifi önizle' }));
     const send = await screen.findByRole('button', { name: 'Önizlemesiz gönder' });
@@ -52,7 +54,7 @@ describe('ER-0004: sunucu önizlemesi isteğe bağlı', () => {
   });
 
   it('önizleme başarılıyken ikinci düğme görünmez', async () => {
-    renderCard({ authenticatedFetch: okFetch() });
+    await renderCard({ authenticatedFetch: okFetch() });
     fireEvent.click(screen.getByRole('button', { name: 'Teklifi önizle' }));
     await screen.findByRole('button', { name: 'Teklifi zincire gönder' });
     expect(screen.queryByRole('button', { name: 'Önizlemesiz gönder' })).toBeNull();
@@ -60,7 +62,7 @@ describe('ER-0004: sunucu önizlemesi isteğe bağlı', () => {
   });
 
   it('kabul: canlı teklif zincirden okunur, gösterilir ve önizlemesiz kabul edilir', async () => {
-    const fns = renderCard({ authenticatedFetch: failFetch(), proposal: offer, liveBps: 7000 });
+    const fns = await renderCard({ authenticatedFetch: failFetch(), proposal: offer, liveBps: 7000 });
     fireEvent.click(screen.getByRole('button', { name: 'Kabul Et (Önizleme)' }));
     const accept = await screen.findByRole('button', { name: 'Önizlemesiz kabul et' });
     expect(screen.getByText(WARNING)).toBeTruthy();
@@ -71,7 +73,7 @@ describe('ER-0004: sunucu önizlemesi isteğe bağlı', () => {
   });
 
   it('kabul: teklif uyarıdan sonra değişirse tx gitmez, önce güncel değer onaylanır (CHANGED)', async () => {
-    const fns = renderCard({ authenticatedFetch: failFetch(), proposal: offer });
+    const fns = await renderCard({ authenticatedFetch: failFetch(), proposal: offer });
     fireEvent.click(screen.getByRole('button', { name: 'Kabul Et (Önizleme)' }));
     const accept = await screen.findByRole('button', { name: 'Önizlemesiz kabul et' });
     fns.getSettlementProposal.mockResolvedValue({ id: 4n, proposer: MAKER, makerShareBps: 9000, expiresAt: 4_000_000_000n, state: 1 });

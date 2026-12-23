@@ -9,6 +9,7 @@ import {
 const baseTrade = { id: 'db-trade', onchainId: '9' };
 
 const makeTradeRoomDeps = (overrides = {}) => ({
+  chainGuard: vi.fn(async () => {}),
   lang: 'EN',
   activeTrade: baseTrade,
   activeEscrows: [],

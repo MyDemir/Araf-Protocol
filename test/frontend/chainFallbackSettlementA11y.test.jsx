@@ -20,6 +20,8 @@ const renderRoom = (tradeOpts, extra = {}) => {
   const mapped = mapChainTradeToRoomTrade('7', chainTrade(tradeOpts), { viewer: ME, supportedTokens: { USDT }, tokenDecimalsMap: { USDT: 6 } });
   const { role, cancelStatus, ...trade } = mapped;
   const fns = {
+    getTrade: vi.fn().mockResolvedValue(chainTrade(tradeOpts)),
+    supportedTokenAddresses: { USDT },
     getSettlementProposal: vi.fn().mockResolvedValue(liveOffer()),
     proposeSettlement: vi.fn().mockResolvedValue(undefined),
     acceptSettlement: vi.fn().mockResolvedValue(undefined),
@@ -60,7 +62,7 @@ describe('yedek odada uzlaşma kartı (zincirden)', () => {
   });
 
   it('teklif yoksa (NONE) form açılır ve önizlemesiz gönderilir; hata vermez', async () => {
-    const fns = { getSettlementProposal: vi.fn().mockResolvedValue(liveOffer({ id: 0n, state: 0 })), proposeSettlement: vi.fn().mockResolvedValue(undefined) };
+    const fns = { getTrade: vi.fn().mockResolvedValue(chainTrade(challenged)), supportedTokenAddresses: { USDT }, getSettlementProposal: vi.fn().mockResolvedValue(liveOffer({ id: 0n, state: 0 })), proposeSettlement: vi.fn().mockResolvedValue(undefined) };
     const next = renderRoom(challenged, { settlementContractFns: fns });
     fireEvent.click(await screen.findByRole('button', { name: 'Teklifi önizle' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Önizlemesiz gönder' }));

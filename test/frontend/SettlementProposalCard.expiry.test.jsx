@@ -1,6 +1,6 @@
 import React from 'react';
 import { afterEach, describe, it, expect, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import SettlementProposalCard, {
   SETTLEMENT_EXPIRY_SAFETY_SEC,
   SETTLEMENT_MIN_EXPIRY_SEC,
@@ -47,6 +47,8 @@ describe('F18: settlement expiry is computed at TX time from chain time', () => 
       lang: 'EN',
       authenticatedFetch,
       settlementContractFns: {
+        getTrade: vi.fn().mockResolvedValue({ maker: '0x1111111111111111111111111111111111111111', taker: '0x2222222222222222222222222222222222222222' }),
+        chainGuard: vi.fn(async () => {}),
         proposeSettlement,
         acceptSettlement: vi.fn(),
         rejectSettlement: vi.fn(),
@@ -59,6 +61,7 @@ describe('F18: settlement expiry is computed at TX time from chain time', () => 
       setIsContractLoading: vi.fn(),
       nowOffsetMs: offsetMs,
     }));
+    await act(async () => {});
 
     fireEvent.click(screen.getByRole('button', { name: /Preview offer/i }));
     const confirm = await screen.findByRole('button', { name: /Submit proposal on-chain/i });

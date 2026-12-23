@@ -18,7 +18,7 @@ describe('P19b receipt belirsizliği yalnız viem receipt hata adlarıyla', () =
   it('report akışında HTTP timeout hata olarak gösterilir', async () => {
     const showToast = vi.fn();
     const deps = {
-      lang: 'EN', activeTrade: { id: 'db', onchainId: '9' }, activeEscrows: [], paymentIpfsHash: 'h', isContractLoading: false,
+      chainGuard: vi.fn(async () => {}), lang: 'EN', activeTrade: { id: 'db', onchainId: '9' }, activeEscrows: [], paymentIpfsHash: 'h', isContractLoading: false,
       reportPayment: vi.fn().mockRejectedValue(Object.assign(new Error('request timed out'), { name: 'HttpRequestTimeoutError' })),
       showToast, setIsContractLoading: vi.fn(), setPaymentIpfsHash: vi.fn(), setActiveTrade: vi.fn(), setTradeState: vi.fn(),
     };

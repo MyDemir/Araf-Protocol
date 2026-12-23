@@ -4,6 +4,7 @@ import { buildTradeRoomPanelCallbacks } from '../../frontend/src/app/contexts/tr
 import { buildTradeDecisionModel } from '../../frontend/src/app/contexts/trade-room/tradeDecisionModel';
 
 const deps = (over = {}) => ({
+  chainGuard: vi.fn(async () => {}),
   lang: 'EN',
   activeTrade: { id: 'db', onchainId: '9' },
   isContractLoading: false,

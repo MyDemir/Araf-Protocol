@@ -23,17 +23,19 @@ describe('P20 F3-11: kontrat sure araligi (10 dk .. 7 gun, ikisi dahil)', () => 
 });
 
 describe('P20 F3-05: tx basarili, liste yenileme hatasi', () => {
-  const setup = (fetchMyTrades) => {
+  const setup = async (fetchMyTrades) => {
     const deps = {
       activeTrade: { id: 'db', onchainId: '7', state: 'CHALLENGED', makerFull: maker, takerFull: taker, settlementProposal: null },
       userRole: 'maker', address: maker, lang: 'EN',
-      contractFns: { proposeSettlement: vi.fn().mockResolvedValue(undefined) },
+      contractFns: { getTrade: vi.fn().mockResolvedValue({ maker, taker }), chainGuard: vi.fn(async () => {}), proposeSettlement: vi.fn().mockResolvedValue(undefined) },
       fetchMyTrades, showToast: vi.fn(), isContractLoading: false, setIsContractLoading: vi.fn(),
     };
-    return { deps, ...renderHook(() => useSettlementActions(deps)) };
+    const hook = renderHook(() => useSettlementActions(deps));
+    await act(async () => {});
+    return { deps, ...hook };
   };
   it('yenileme firlatirsa hata toast i gosterilmez, sonuc true kalir', async () => {
-    const { deps, result } = setup(vi.fn().mockRejectedValue(new Error('network')));
+    const { deps, result } = await setup(vi.fn().mockRejectedValue(new Error('network')));
     let res;
     await act(async () => { res = await result.current.propose({ makerShareBps: 5000, expiresAt: now + 3600 }); });
     expect(deps.contractFns.proposeSettlement).toHaveBeenCalled();
@@ -43,7 +45,7 @@ describe('P20 F3-05: tx basarili, liste yenileme hatasi', () => {
     expect(deps.setIsContractLoading).toHaveBeenLastCalledWith(false);
   });
   it('tx firlatirsa hata toast i ve false', async () => {
-    const { deps, result } = setup(vi.fn());
+    const { deps, result } = await setup(vi.fn());
     deps.contractFns.proposeSettlement.mockRejectedValue(new Error('boom'));
     let res;
     await act(async () => { res = await result.current.propose({ makerShareBps: 5000, expiresAt: now + 3600 }); });

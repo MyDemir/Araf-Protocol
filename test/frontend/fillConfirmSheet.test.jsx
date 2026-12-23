@@ -14,6 +14,9 @@ const ADDR = '0xabc0000000000000000000000000000000000000';
 const OPEN_GATE = resolveNewTxGate({ rpcChecked: true });
 
 const chainOrder = (over = {}) => ({
+  owner: ADDR,
+  side: 0,
+  state: 0,
   tokenAddress: '0x0000000000000000000000000000000000000002',
   remainingAmount: 100_000_000n,
   minFillAmount: 10_000_000n,
@@ -25,7 +28,7 @@ const chainOrder = (over = {}) => ({
 
 const uiOrder = (over = {}) => ({
   id: 'order-1', onchainId: 12, crypto: 'USDT', side: 'SELL_CRYPTO', fiat: 'TRY', rate: 32.5, hasPrice: true,
-  tokenDecimals: 6, maker: '0x1234...abcd', tier: 2, ...over,
+  tokenDecimals: 6, maker: '0x1234...abcd', tier: 2, ownerAddress: ADDR, remainingAmountRaw: '100000000', ...over,
 });
 
 const makeDeps = (over = {}) => ({
@@ -33,7 +36,7 @@ const makeDeps = (over = {}) => ({
   address: ADDR,
   isBanned: false,
   isContractLoading: () => false,
-  supportedTokenAddresses: { USDT: '0x0000000000000000000000000000000000000001' },
+  supportedTokenAddresses: { USDT: '0x0000000000000000000000000000000000000002' },
   getOrder: vi.fn(async () => chainOrder()),
   getAllowance: vi.fn(async () => 1_000_000_000n),
   approveToken: vi.fn(async () => undefined),
@@ -107,7 +110,7 @@ describe('fill confirm sheet: values', () => {
   });
 
   it('sell direction on a buy order: amount + bond leave the wallet, maker fee comes from the bond', async () => {
-    await setup({ lang: 'TR', orderArg: uiOrder({ side: 'BUY_CRYPTO' }) });
+    await setup({ lang: 'TR', orderArg: uiOrder({ side: 'BUY_CRYPTO' }), depsOver: { getOrder: vi.fn(async () => chainOrder({ side: 1 })) } });
     await screen.findByTestId('fill-confirm-sheet');
     expect(screen.getByRole('dialog')).toHaveTextContent('Satıyorsun');
     // Tier 2 maker %6 -> 6 USDT teminat, toplam 106

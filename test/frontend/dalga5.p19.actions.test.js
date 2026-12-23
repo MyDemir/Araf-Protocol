@@ -5,7 +5,7 @@ import { diagnoseWriteError } from '../../frontend/src/app/walletRpcDiagnosis';
 import { setClockOffset } from '../../frontend/src/app/clock';
 
 const tradeDeps = (o = {}) => ({
-  lang: 'EN', activeTrade: { id: 'db', onchainId: '9' }, activeEscrows: [], paymentIpfsHash: 'h',
+  chainGuard: vi.fn(async () => {}), lang: 'EN', activeTrade: { id: 'db', onchainId: '9' }, activeEscrows: [], paymentIpfsHash: 'h',
   resolvedTradeState: 'PAID', chargebackAccepted: true, isContractLoading: false,
   canMakerStartChallengeFlow: true, canMakerChallenge: true,
   reportPayment: vi.fn().mockResolvedValue(undefined), releaseFunds: vi.fn().mockResolvedValue(undefined),

@@ -48,7 +48,7 @@ describe('App hash routing and chain wiring (F5, F11)', () => {
 
   it('reads the wallet chain from useAccount and passes the deployment chain to the contract hook', () => {
     expect(source).toContain('chainId: walletChainId } = useAccount()');
-    expect(source).toContain('useArafContract({ expectedChainId: deploymentChainId })');
+    expect(source).toContain('useArafContract()');
     expect(source).toContain('const chainId = walletChainId ?? configChainId;');
   });
 });

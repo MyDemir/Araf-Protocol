@@ -13,7 +13,7 @@ const live = (over = {}) => ({
   proposedAt: 1n, expiresAt: BigInt(now + 3600), state: 1, ...over,
 });
 
-const setup = (liveValue) => {
+const setup = async (liveValue) => {
   const deps = {
     activeTrade: {
       id: 'db', onchainId: '7', state: 'CHALLENGED', makerFull: maker, takerFull: taker,
@@ -21,6 +21,7 @@ const setup = (liveValue) => {
     },
     userRole: 'taker', address: taker, lang: 'EN',
     contractFns: {
+      getTrade: vi.fn().mockResolvedValue({ maker, taker }), chainGuard: vi.fn(async () => {}), 
       acceptSettlement: vi.fn().mockResolvedValue(undefined),
       getSettlementProposal: vi.fn().mockResolvedValue(liveValue),
     },
@@ -29,18 +30,19 @@ const setup = (liveValue) => {
   let latest;
   const H = () => { latest = useSettlementActions(deps); return null; };
   render(React.createElement(H));
+  await act(async () => {});
   return { deps, get: () => latest };
 };
 
 describe('F3: acceptSettlement verifies the live on-chain proposal', () => {
   it('sends acceptSettlement(tradeId, liveProposalId) when live matches the displayed offer', async () => {
-    const { deps, get } = setup(live());
+    const { deps, get } = await setup(live());
     await act(async () => { await get().accept(); });
     expect(deps.contractFns.acceptSettlement).toHaveBeenCalledWith(7n, 42n);
   });
 
   it('does NOT send a tx when makerShareBps changed on-chain; exposes live values for re-confirmation', async () => {
-    const { deps, get } = setup(live({ makerShareBps: 9000, takerShareBps: 1000 }));
+    const { deps, get } = await setup(live({ makerShareBps: 9000, takerShareBps: 1000 }));
     await act(async () => { await get().accept(); });
     expect(deps.contractFns.acceptSettlement).not.toHaveBeenCalled();
     expect(get().acceptReview.reason).toBe('CHANGED');
@@ -49,14 +51,14 @@ describe('F3: acceptSettlement verifies the live on-chain proposal', () => {
   });
 
   it('does NOT send a tx when proposal id changed (withdraw + re-propose with same bps)', async () => {
-    const { deps, get } = setup(live({ id: 43n }));
+    const { deps, get } = await setup(live({ id: 43n }));
     await act(async () => { await get().accept(); });
     expect(deps.contractFns.acceptSettlement).not.toHaveBeenCalled();
     expect(get().acceptReview.reason).toBe('CHANGED');
   });
 
   it('re-confirmation pins the new offer, after which accept sends the new id', async () => {
-    const { deps, get } = setup(live({ id: 43n, makerShareBps: 9000, takerShareBps: 1000 }));
+    const { deps, get } = await setup(live({ id: 43n, makerShareBps: 9000, takerShareBps: 1000 }));
     await act(async () => { await get().accept(); });
     await act(async () => { get().confirmAcceptReview(); });
     await act(async () => { await get().accept(); });
@@ -70,7 +72,7 @@ describe('F3: acceptSettlement verifies the live on-chain proposal', () => {
       [live({ expiresAt: BigInt(now - 5) }), 'EXPIRED'],
       [null, 'UNREADABLE'],
     ]) {
-      const { deps, get } = setup(liveValue);
+      const { deps, get } = await setup(liveValue);
       await act(async () => { await get().accept(); });
       expect(deps.contractFns.acceptSettlement).not.toHaveBeenCalled();
       expect(get().acceptReview.reason).toBe(reason);
@@ -78,7 +80,7 @@ describe('F3: acceptSettlement verifies the live on-chain proposal', () => {
   });
 
   it('prepareAccept pins the live offer at preview time', async () => {
-    const { get } = setup(live({ makerShareBps: 7000, takerShareBps: 3000 }));
+    const { get } = await setup(live({ makerShareBps: 7000, takerShareBps: 3000 }));
     let result;
     await act(async () => { result = await get().prepareAccept(); });
     expect(result.ok).toBe(true);

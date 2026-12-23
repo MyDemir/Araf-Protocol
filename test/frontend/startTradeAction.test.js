@@ -3,18 +3,18 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { buildStartTradeAction } from '../../frontend/src/app/actions/contractLifecycleActions';
 
+// [TR] Fill öncesi doğrulama: zincir emri ile ekrandaki emir aynı sahip/yön/token/miktarı taşır.
+const OWNER = '0x9999999999999999999999999999999999999999';
+// Sahte zincir emri; yön, ekrandaki emrin yönüne göre verilir.
+const chainOrder = (over = {}) => ({ owner: OWNER, side: 0, state: 0, tokenAddress: '0x0000000000000000000000000000000000000002', remainingAmount: 100_000_000n, minFillAmount: 10_000_000n, ...over });
+
 const makeDeps = (overrides = {}) => ({
   lang: 'EN',
   address: '0xabc0000000000000000000000000000000000000',
   isBanned: false,
   isContractLoading: vi.fn(() => false),
-  supportedTokenAddresses: { USDT: '0x0000000000000000000000000000000000000001' },
-  getOrder: vi.fn(async () => ({
-    tokenAddress: '0x0000000000000000000000000000000000000002',
-    remainingAmount: 100_000_000n,
-    minFillAmount: 10_000_000n,
-    tier: 1,
-  })),
+  supportedTokenAddresses: { USDT: '0x0000000000000000000000000000000000000002' },
+  getOrder: vi.fn(async () => chainOrder({ tier: 1 })),
   getAllowance: vi.fn(async () => 1_000_000_000n),
   approveToken: vi.fn(async () => undefined),
   fillSellOrder: vi.fn(async () => ({ tradeId: 77n })),
@@ -43,6 +43,8 @@ const sellOrder = (overrides = {}) => ({
   onchainId: 12,
   crypto: 'USDT',
   side: 'SELL_CRYPTO',
+  ownerAddress: OWNER,
+  remainingAmountRaw: '100000000',
   ...overrides,
 });
 
@@ -169,35 +171,18 @@ describe('start trade action', () => {
     expect(deps.showToast).toHaveBeenCalledWith('Trade locked successfully!', 'success');
   });
 
-  it('keeps env token when chain token is the zero address and reads order before fill', async () => {
-    const calls = [];
-    const deps = makeDeps({
-      getOrder: vi.fn(async () => {
-        calls.push('getOrder');
-        return {
-          tokenAddress: '0x0000000000000000000000000000000000000000',
-          remainingAmount: 100_000_000n,
-          minFillAmount: 10_000_000n,
-        };
-      }),
-      getAllowance: vi.fn(async () => {
-        calls.push('getAllowance');
-        return 1_000_000_000n;
-      }),
-      fillSellOrder: vi.fn(async () => {
-        calls.push('fillSellOrder');
-        return { tradeId: 77n };
-      }),
-    });
+  it('blocks the fill when the chain token differs from the displayed token (chain read comes first)', async () => {
+    const deps = makeDeps({ getOrder: vi.fn(async () => chainOrder({ tokenAddress: '0x0000000000000000000000000000000000000000' })) });
 
     await runAction(deps);
 
-    expect(calls).toEqual(['getOrder', 'getAllowance', 'fillSellOrder']);
-    expect(deps.getAllowance).toHaveBeenCalledWith('0x0000000000000000000000000000000000000001', deps.address);
+    expect(deps.getAllowance).not.toHaveBeenCalled();
+    expect(deps.fillSellOrder).not.toHaveBeenCalled();
+    expect(deps.showToast).toHaveBeenCalledWith(expect.stringContaining('do not match the chain'), 'error');
   });
 
   it('selects fillBuyOrder for BUY_CRYPTO without changing raw enum values', async () => {
-    const deps = makeDeps();
+    const deps = makeDeps({ getOrder: vi.fn(async () => chainOrder({ side: 1, tier: 1 })) });
     const order = sellOrder({ side: 'BUY_CRYPTO' });
 
     await runAction(deps, order);
@@ -248,7 +233,7 @@ describe('start trade action', () => {
   });
 
   it('sets the room role from the order side after a fill: buy order filler is maker, sell order filler is taker (F4)', async () => {
-    const buyDeps = makeDeps({ setUserRole: vi.fn() });
+    const buyDeps = makeDeps({ setUserRole: vi.fn(), getOrder: vi.fn(async () => chainOrder({ side: 1, tier: 1 })) });
     await runAction(buyDeps, sellOrder({ side: 'BUY_CRYPTO' }));
     expect(buyDeps.setUserRole).toHaveBeenCalledWith('maker');
 
@@ -260,6 +245,7 @@ describe('start trade action', () => {
   it('sets the role in the pending-backend-sync branch as well (F4)', async () => {
     const deps = makeDeps({
       setUserRole: vi.fn(),
+      getOrder: vi.fn(async () => chainOrder({ side: 1, tier: 1 })),
       authenticatedFetch: vi.fn(async () => ({ ok: false, json: async () => ({}) })),
     });
     await runAction(deps, sellOrder({ side: 'BUY_CRYPTO' }));
@@ -286,6 +272,7 @@ describe('start trade action', () => {
     const deps = makeDeps({
       getAllowance: vi.fn(async () => 0n),
       getReputation: vi.fn(async () => ({ successful: 1n, riskPoints: 5n })),
+      getOrder: vi.fn(async () => chainOrder({ side: 1, tier: 1 })),
     });
 
     await runAction(deps, sellOrder({ side: 'BUY_CRYPTO' }));
@@ -307,7 +294,7 @@ describe('start trade action', () => {
 
   it('needs no approval for a tier 0 taker (bond is zero) and skips approve entirely (F14)', async () => {
     const deps = makeDeps({
-      getOrder: vi.fn(async () => ({ tokenAddress: '0x0000000000000000000000000000000000000002', remainingAmount: 100_000_000n, minFillAmount: 1n, tier: 0 })),
+      getOrder: vi.fn(async () => chainOrder({ minFillAmount: 1n, tier: 0 })),
       getAllowance: vi.fn(async () => 0n),
     });
 
@@ -319,7 +306,7 @@ describe('start trade action', () => {
 
   it('falls back to the highest conservative rate when the order tier is unknown (F14)', async () => {
     const deps = makeDeps({
-      getOrder: vi.fn(async () => ({ tokenAddress: '0x0000000000000000000000000000000000000002', remainingAmount: 100_000_000n, minFillAmount: 1n })),
+      getOrder: vi.fn(async () => chainOrder({ minFillAmount: 1n })),
       getAllowance: vi.fn(async () => 0n),
     });
 
@@ -403,7 +390,7 @@ describe('item 6: fill reverts caused by the order owner ban are translated', ()
     vi.spyOn(console, 'error').mockImplementation(() => {});
     const err = Object.assign(new Error('x'), { arafErrorName: 'MakerBanActive', shortMessage: 'Your restriction is active; you cannot open orders now.' });
     const deps = makeDeps({ fillSellOrder: vi.fn(async () => { throw err; }) });
-    await buildStartTradeAction(deps)({ id: 'o', onchainId: 12, crypto: 'USDT', side: 'SELL_CRYPTO' });
+    await buildStartTradeAction(deps)({ id: 'o', onchainId: 12, crypto: 'USDT', side: 'SELL_CRYPTO', ownerAddress: OWNER, remainingAmountRaw: '100000000' });
     expect(deps.showToast).toHaveBeenCalledWith(expect.stringContaining('order owner (seller) is currently restricted'), 'error');
   });
 });

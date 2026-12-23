@@ -97,37 +97,40 @@ describe('madde 4: kabul aninda zincir saati', () => {
   const maker = '0x1111111111111111111111111111111111111111';
   const taker = '0x2222222222222222222222222222222222222222';
   const nowSec = Math.floor(Date.now() / 1000);
-  const setup = () => {
+  const setup = async () => {
     const deps = {
       activeTrade: { id: 'db', onchainId: '7', state: 'CHALLENGED', makerFull: maker, takerFull: taker,
         settlementProposal: { id: 42, state: 'PROPOSED', proposer: maker, makerShareBps: 6000, takerShareBps: 4000, expiresAt: nowSec + 3600 } },
       userRole: 'taker', address: taker, lang: 'EN',
       nowTs: nowSec, // bayat kart saati
       contractFns: {
+        getTrade: vi.fn().mockResolvedValue({ maker, taker }), chainGuard: vi.fn(async () => {}), 
         acceptSettlement: vi.fn().mockResolvedValue(undefined),
         getSettlementProposal: vi.fn().mockResolvedValue({ id: 42n, tradeId: 7n, proposer: maker, makerShareBps: 6000, takerShareBps: 4000, proposedAt: 1n, expiresAt: BigInt(nowSec + 60), state: 1 }),
       },
       fetchMyTrades: vi.fn(), showToast: vi.fn(), isContractLoading: false, setIsContractLoading: vi.fn(),
     };
-    return { deps, ...renderHook(() => useSettlementActions(deps)) };
+    const hook = renderHook(() => useSettlementActions(deps));
+    await act(async () => {});
+    return { deps, ...hook };
   };
 
   it('nowTs bayat olsa da zincir saati sureyi dolmus sayar', async () => {
     setClockOffset(120 * 1000);
-    const { deps, result } = setup();
+    const { deps, result } = await setup();
     await act(async () => { await result.current.accept(); });
     expect(deps.contractFns.acceptSettlement).not.toHaveBeenCalled();
     expect(result.current.acceptReview.reason).toBe('EXPIRED');
   });
 
   it('saat dolmadiysa kabul gider', async () => {
-    const { deps, result } = setup();
+    const { deps, result } = await setup();
     await act(async () => { await result.current.accept(); });
     expect(deps.contractFns.acceptSettlement).toHaveBeenCalledWith(7n, 42n);
   });
 
   it('resetAccept snapshot ve incelemeyi sifirlar', async () => {
-    const { result } = setup();
+    const { result } = await setup();
     await act(async () => { await result.current.prepareAccept(); });
     expect(result.current.acceptSnapshot).toEqual({ id: 42n, makerShareBps: 6000 });
     act(() => result.current.resetAccept());

@@ -56,7 +56,7 @@ describe('yedek mod yerel dekont özeti', () => {
     const fetchFn = vi.fn(); const authenticatedFetch = vi.fn();
     vi.stubGlobal('fetch', fetchFn);
     const deps = {
-      lang: 'EN', activeTrade: { id: 'x', onchainId: '7' }, paymentIpfsHash: '', resolvedTradeState: 'LOCKED', reportPayment: vi.fn(),
+      chainGuard: vi.fn(async () => {}), lang: 'EN', activeTrade: { id: 'x', onchainId: '7' }, paymentIpfsHash: '', resolvedTradeState: 'LOCKED', reportPayment: vi.fn(),
       authenticatedFetch, fetchFn, showToast: vi.fn(), setIsContractLoading: vi.fn(), setPaymentIpfsHash: vi.fn(), setActiveTrade: vi.fn(),
       setTradeState: vi.fn(), setCancelStatus: vi.fn(), setChargebackAccepted: vi.fn(), setCurrentView: vi.fn(), fetchMyTrades: vi.fn(),
     };

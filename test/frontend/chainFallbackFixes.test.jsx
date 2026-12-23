@@ -200,6 +200,7 @@ describe('CİLA 3: yedek mod açılıp kapanınca 30 sn sınırı atlanmaz', () 
 
 describe('CİLA 4: kapanan işlem bilinen işlemler kaydından çıkar', () => {
   const build = (overrides = {}) => buildTradeRoomActions({
+    chainGuard: vi.fn(async () => {}),
     lang: 'EN',
     activeTrade: { id: null, onchainId: '7', crypto: 'USDT' },
     resolvedTradeState: 'PAID',
