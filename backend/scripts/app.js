@@ -231,6 +231,8 @@ async function bootstrap() {
   let referenceTickerInterval = null;
   let reconciliationInterval = null;
   let recoveryLoop = null;
+  // [TR] Düz dekont geçici dosyaları yalnız yerel disktedir; degraded modda da 15 dk'da bir süpürülür.
+  const receiptTmpSweepInterval = require("./routes/receipts").startReceiptTmpSweeper();
 
   // [TR] Zincire/RPC'ye bağlı job'lar kısıtlı modda ATLANIR (zincir durumunu riske atmamak için).
   // [EN] Chain-bound jobs are skipped while degraded.
@@ -274,6 +276,7 @@ async function bootstrap() {
     if (userBankRiskCleanupInterval) clearInterval(userBankRiskCleanupInterval);
     if (referenceTickerInterval) clearInterval(referenceTickerInterval);
     if (reconciliationInterval) clearInterval(reconciliationInterval);
+    clearInterval(receiptTmpSweepInterval);
     if (recoveryLoop) recoveryLoop.stop();
     escrowGuard.stop();
   };
