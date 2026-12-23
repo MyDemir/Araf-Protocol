@@ -6,6 +6,8 @@ import { RAIL_LABELS, getRailLabel } from '../../railLabels';
 import {
   aliasTypeKey, getCatalogRail, groupRailsByRegion, isBlockedFreeCountry, isLegacyRail, regionLabel, useRailCatalogState, validateCatalogRail,
 } from '../../railCatalog';
+import { useFillConfirm } from '../../useFillConfirm';
+import PayoutSignConfirm from './PayoutSignConfirm';
 
 const identity = (draft) => draft;
 
@@ -27,6 +29,9 @@ export const PaymentProfilePanel = ({
   payoutAttested = null,
 }) => {
   const saveButtonRef = useRef(null);
+  // [TR] İmza öncesi onay; vazgeçiş, süre dolumu ve sayfadan ayrılma "hayır" sayılır.
+  // [EN] Pre-signature confirmation; dismissal, timeout and unmount all count as "no".
+  const { confirmFill, fillConfirmSummary: statement, settleFillConfirm } = useFillConfirm();
   const goToSave = () => {
     saveButtonRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
     saveButtonRef.current?.focus();
@@ -80,7 +85,7 @@ export const PaymentProfilePanel = ({
       setAttempted(true);
       return;
     }
-    handleUpdatePII(e);
+    handleUpdatePII(e, confirmFill);
   };
   // [TR] Alias alanı + `<anahtar>_type` enum kardeşi tek grup (tür seçimi, sonra değer); kardeş ayrıca çizilmez.
   const aliasTypeKeys = new Set((dynamicRail?.fields || []).filter((f) => f.kind === 'alias').map(aliasTypeKey));
@@ -258,6 +263,16 @@ export const PaymentProfilePanel = ({
         {isContractLoading ? (isTR ? 'Kaydediliyor…' : 'Saving…') : (isTR ? 'Kaydet' : 'Save')}
       </button>
       <p className="text-xs text-textMuted flex items-center justify-center gap-1.5"><Lock className="w-3.5 h-3.5" strokeWidth={1.8} aria-hidden="true" />{isTR ? 'Şifreli saklanır, zincire yazılmaz.' : 'Stored encrypted, never on-chain.'}</p>
+      {statement && (
+        <PayoutSignConfirm
+          key={statement.seq}
+          lang={lang}
+          statement={statement}
+          catalogRail={getCatalogRail(statement.payload.rail, catalog || [])}
+          onConfirm={() => settleFillConfirm(true)}
+          onCancel={() => settleFillConfirm(false)}
+        />
+      )}
     </form>
   );
 };

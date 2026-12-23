@@ -1021,7 +1021,9 @@ export const buildProfileActions = ({
   setIsWalletRegistered,
   setHasPayoutProfile = null,
 }) => {
-  const handleUpdatePII = async (e) => {
+  // [TR] confirmStatement(parsed) yalnız `true` dönerse imzalatılır; verilmezse hiçbir şey imzalanmaz.
+  // [EN] Nothing is signed unless confirmStatement(parsed) resolves to exactly `true`.
+  const handleUpdatePII = async (e, confirmStatement) => {
     e.preventDefault();
     if (isContractLoading) return;
     if (!requireSignedSessionForActiveWallet()) return;
@@ -1042,9 +1044,13 @@ export const buildProfileActions = ({
       const { message } = messageBody;
       // [TR] Körlemesine imza yok: yalnız kendi cüzdanımıza ait beyan biçimindeki metin imzalatılır.
       // [EN] No blind signing: only a payout statement for the connected wallet reaches the wallet.
-      if (!address || parseAttestationMessage(message)?.wallet !== String(address).toLowerCase()) {
+      const statement = parseAttestationMessage(message);
+      if (!address || statement?.wallet !== String(address).toLowerCase()) {
         throw new Error(lang === 'TR' ? 'Sunucudan gelen imza metni beklenen biçimde değil; imzalanmadı.' : 'The statement from the server is not in the expected form; nothing was signed.');
       }
+      // [TR] Satıcı, imzalayacağı metnin içeriğini cüzdan isteğinden önce okur (farklı IBAN fark edilsin).
+      // [EN] The seller reads the statement's content before the wallet prompt, so a swapped IBAN is visible.
+      if ((await confirmStatement?.(statement)) !== true) return;
       let signature;
       try {
         signature = await signMessageAsync({ message });

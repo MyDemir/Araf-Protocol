@@ -25,6 +25,15 @@ export const parseAttestationMessage = (message) => {
   }
 };
 
+// [TR] Onay ekranı için yükün null olmayan tüm yaprakları; bilinmeyen alan da listelenir, hiçbir şey saklanmaz.
+// [EN] Every non-null leaf of the payload for the confirmation screen; unknown fields are listed too.
+export const listPayloadRows = (payload, parents = []) => Object.entries(payload).flatMap(([key, value]) => {
+  const path = [...parents, key];
+  if (value === null) return [];
+  if (isPlainObject(value)) return listPayloadRows(value, path);
+  return [{ path, value: typeof value === 'string' ? value : JSON.stringify(value) }];
+});
+
 // [TR] Birebir eşitlik; yalnız anahtar sırası önemsizdir. Normalizasyon yapılmaz.
 const isSame = (a, b) => {
   if (a === b) return true;

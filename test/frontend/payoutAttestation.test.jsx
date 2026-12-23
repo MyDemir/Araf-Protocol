@@ -192,7 +192,8 @@ describe('handleUpdatePII signs the statement before saving', () => {
       showToast: vi.fn(), setIsContractLoading: vi.fn(), setHasPayoutProfile: vi.fn(), setPayoutAttested: vi.fn(),
       ...over,
     };
-    return { deps, run: () => buildProfileActions(deps).handleUpdatePII({ preventDefault: vi.fn() }) };
+    const confirm = vi.fn().mockResolvedValue(true);
+    return { deps, confirm, run: (ask = confirm) => buildProfileActions(deps).handleUpdatePII({ preventDefault: vi.fn() }, ask) };
   };
   const calls = (deps) => deps.authenticatedFetch.mock.calls.map(([url, o]) => [url.replace(/^.*\/auth\//, ''), o.method, JSON.parse(o.body)]);
 
@@ -205,6 +206,95 @@ describe('handleUpdatePII signs the statement before saving', () => {
       ['profile', 'PUT', { payoutProfile: profile, payout_attestation: { message: fixture.message, signature: '0xsigned' } }],
     ]);
     expect(deps.setPayoutAttested).toHaveBeenCalledWith(true);
+  });
+
+  it.each([[false], ['timeout'], [undefined]])('neither signs nor PUTs when the confirmation resolves %s', async (answer) => {
+    const { deps, confirm, run } = setup();
+    confirm.mockResolvedValue(answer);
+    await run();
+    expect(confirm).toHaveBeenCalledWith(parseAttestationMessage(fixture.message));
+    expect(deps.signMessageAsync).not.toHaveBeenCalled();
+    expect(deps.authenticatedFetch).toHaveBeenCalledTimes(1);
+    expect(deps.setIsContractLoading).toHaveBeenLastCalledWith(false);
+  });
+
+  it('signs nothing when no confirmation step is wired', async () => {
+    const { deps, run } = setup();
+    await run(null);
+    expect(deps.signMessageAsync).not.toHaveBeenCalled();
+    expect(deps.authenticatedFetch).toHaveBeenCalledTimes(1);
+  });
+
+  describe('confirmation screen', () => {
+    const SWAPPED = 'TR963456789012345678901234';
+    const typed = { rail: 'TR_IBAN', country: 'TR', contact: {}, fields: { account_holder_name: 'Ayşe Yılmaz', iban: fixture.payoutProfile.fields.iban } };
+    const served = (mutate = () => {}) => {
+      const payload = structuredClone(parseAttestationMessage(fixture.message).payload);
+      mutate(payload);
+      return fixture.message.replace(/Bilgi: .*$/, () => `Bilgi: ${JSON.stringify(payload)}`);
+    };
+    const save = async (message, lang = 'TR') => {
+      const { deps } = setup({ lang, payoutProfileDraft: typed, authenticatedFetch: vi.fn().mockResolvedValueOnce(ok({ message })).mockResolvedValue(ok({})) });
+      const user = userEvent.setup();
+      const view = render(<PaymentProfilePanel lang={lang} payoutProfileDraft={typed} setPayoutProfileDraft={vi.fn()} handleUpdatePII={buildProfileActions(deps).handleUpdatePII} />);
+      await user.click(screen.getByRole('button', { name: lang === 'TR' ? 'Kaydet' : 'Save' }));
+      return { deps, user, view };
+    };
+
+    it('shows the IBAN and name from the server statement, not from the form', async () => {
+      const { deps } = await save(served((p) => { p.payout_details.iban = SWAPPED; p.payout_details.account_holder_name = 'Mallory Example'; }));
+      const dialog = await screen.findByRole('dialog', { name: 'İmzalayacağınız ödeme bilgisi' });
+      expect(dialog).toHaveTextContent(SWAPPED);
+      expect(dialog).toHaveTextContent('Mallory Example');
+      expect(dialog).not.toHaveTextContent(typed.fields.iban);
+      expect(dialog).not.toHaveTextContent('Ayşe Yılmaz');
+      expect(dialog).toHaveTextContent(fixture.wallet);
+      expect(dialog).toHaveTextContent('Zincir8453');
+      expect(dialog).toHaveTextContent('Formda girdiğinizle aynı olduğunu kontrol edin.');
+      expect(deps.signMessageAsync).not.toHaveBeenCalled();
+    });
+
+    it('lists unknown fields, hides null ones and spells out invisible characters', async () => {
+      await save(served((p) => { p.payout_details.iban = `TR\u202E12`; p.payout_details.bic = null; p.extra = 'surprise'; }), 'EN');
+      const dialog = await screen.findByRole('dialog', { name: 'Payment details you are about to sign' });
+      expect(dialog).toHaveTextContent('TR⟨U+202E⟩12');
+      expect(dialog).toHaveTextContent('extrasurprise');
+      expect(dialog).not.toHaveTextContent('BIC');
+    });
+
+    it.each([['Vazgeç'], ['Kapat']])('%s neither signs nor PUTs', async (name) => {
+      const { deps, user } = await save(served());
+      await user.click(await screen.findByRole('button', { name }));
+      await waitFor(() => expect(deps.setIsContractLoading).toHaveBeenLastCalledWith(false));
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(deps.signMessageAsync).not.toHaveBeenCalled();
+      expect(deps.authenticatedFetch).toHaveBeenCalledTimes(1);
+    });
+
+    it('leaving the page neither signs nor PUTs', async () => {
+      const { deps, view } = await save(served());
+      await screen.findByRole('dialog');
+      view.unmount();
+      await waitFor(() => expect(deps.setIsContractLoading).toHaveBeenLastCalledWith(false));
+      expect(deps.signMessageAsync).not.toHaveBeenCalled();
+      expect(deps.authenticatedFetch).toHaveBeenCalledTimes(1);
+    });
+
+    it('signs exactly the server statement and PUTs after confirmation', async () => {
+      const message = served();
+      const { deps, user } = await save(message);
+      await user.click(await screen.findByRole('button', { name: 'İmzala ve kaydet' }));
+      await waitFor(() => expect(deps.setPayoutAttested).toHaveBeenCalledWith(true));
+      expect(deps.signMessageAsync).toHaveBeenCalledWith({ message });
+      expect(calls(deps).map(([path, method]) => [path, method])).toEqual([['profile/attestation-message', 'POST'], ['profile', 'PUT']]);
+    });
+
+    it('does not open for a message that is not a payout statement', async () => {
+      const { deps } = await save('example.org wants you to sign in');
+      await waitFor(() => expect(deps.showToast).toHaveBeenCalled());
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(deps.signMessageAsync).not.toHaveBeenCalled();
+    });
   });
 
   it('does not PUT when the signature is rejected', async () => {

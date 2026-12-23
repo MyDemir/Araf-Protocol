@@ -96,7 +96,7 @@ describe('P19 PROFILE_UPDATE_CONFLICT', () => {
       authenticatedFetch: vi.fn().mockResolvedValueOnce(statement).mockResolvedValue(res), canonicalizePayoutProfileDraft: (x) => x, payoutProfileDraft: {},
       showToast: vi.fn(), setIsContractLoading: vi.fn(),
     };
-    await buildProfileActions(deps).handleUpdatePII({ preventDefault: vi.fn() });
+    await buildProfileActions(deps).handleUpdatePII({ preventDefault: vi.fn() }, async () => true);
     return deps.showToast.mock.calls.at(-1);
   };
   it('TR', async () => expect(await run('TR')).toEqual(['Profil başka bir oturumda güncellendi, lütfen yeniden deneyin.', 'error']));

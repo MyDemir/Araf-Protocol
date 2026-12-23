@@ -157,7 +157,7 @@ describe('contract lifecycle action builders', () => {
     };
     const actions = buildProfileActions(deps);
 
-    await actions.handleUpdatePII({ preventDefault: vi.fn() });
+    await actions.handleUpdatePII({ preventDefault: vi.fn() }, async () => true);
     await actions.handleRegisterWallet();
 
     expect(deps.authenticatedFetch).toHaveBeenCalledWith(expect.stringContaining('/auth/profile'), expect.objectContaining({ method: 'PUT' }));
@@ -279,7 +279,7 @@ describe('contract lifecycle action builders', () => {
       registerWallet: vi.fn(), showToast: vi.fn(), setIsContractLoading: vi.fn(), setIsRegisteringWallet: vi.fn(), setIsWalletRegistered: vi.fn(),
       setHasPayoutProfile,
     };
-    await buildProfileActions(deps).handleUpdatePII({ preventDefault: vi.fn() });
+    await buildProfileActions(deps).handleUpdatePII({ preventDefault: vi.fn() }, async () => true);
     expect(setHasPayoutProfile).toHaveBeenCalledWith(true);
   });
 
@@ -293,15 +293,15 @@ describe('contract lifecycle action builders', () => {
     });
     vi.spyOn(console, 'error').mockImplementation(() => {});
     const locked = make({ ok: false, status: 409, json: async () => ({ code: 'BANK_PROFILE_LOCKED_DURING_ACTIVE_TRADE' }) });
-    await buildProfileActions(locked).handleUpdatePII({ preventDefault: vi.fn() });
+    await buildProfileActions(locked).handleUpdatePII({ preventDefault: vi.fn() }, async () => true);
     expect(locked.showToast).toHaveBeenCalledWith('Payout profile cannot be created or changed during active trades.', 'error');
 
     const mismatch = make({ ok: false, status: 409, json: async () => ({ code: 'SESSION_WALLET_MISMATCH' }) });
-    await buildProfileActions(mismatch).handleUpdatePII({ preventDefault: vi.fn() });
+    await buildProfileActions(mismatch).handleUpdatePII({ preventDefault: vi.fn() }, async () => true);
     expect(mismatch.showToast).not.toHaveBeenCalled();
 
     const badJson = make({ ok: false, status: 500, json: async () => { throw new Error('html'); } });
-    await buildProfileActions(badJson).handleUpdatePII({ preventDefault: vi.fn() });
+    await buildProfileActions(badJson).handleUpdatePII({ preventDefault: vi.fn() }, async () => true);
     expect(badJson.showToast).toHaveBeenCalledWith('Update failed.', 'error');
   });
 
