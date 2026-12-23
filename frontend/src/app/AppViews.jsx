@@ -61,7 +61,7 @@ const Row = ({ icon, label, count, active, tone = 'default', onClick }) => (
   </button>
 );
 const SectionLabel = ({ children }) => (
-  <p className="px-3 mb-1.5 text-[11px] font-semibold tracking-wider text-textMuted">{children}</p>
+  <p className="px-3 mb-1.5 text-xs font-semibold text-textSecondary">{children}</p>
 );
 
 // [TR] Ayarlanmamış sosyal linkler gösterilmez (önceden github.com / x.com ana sayfasına gidiyordu).
@@ -298,7 +298,7 @@ export const buildAppViews = (ctx) => {
           </div>
 
           <nav className="mb-5">
-            <SectionLabel>{tr ? 'PAZAR' : 'MARKET'}</SectionLabel>
+            <SectionLabel>{tr ? 'Pazar' : 'Market'}</SectionLabel>
             {/* [TR] Sayaç yalnız seçili varlıkta gösterilir: sunucu yalnız o varlığın emirlerini döndürür. */}
             {[
               { value: 'ALL', icon: ico(Layers), label: tr ? 'Tüm emirler' : 'All orders' },
@@ -319,7 +319,7 @@ export const buildAppViews = (ctx) => {
           {navUnlocked ? (
             <>
           <nav className="mb-5">
-            <SectionLabel>{tr ? 'İŞLEMLERİM' : 'MY TRADES'}</SectionLabel>
+            <SectionLabel>{tr ? 'İşlemlerim' : 'My trades'}</SectionLabel>
             {['LOCKED', 'PAID', 'CHALLENGED'].map(status => {
               const isExpanded = expandedStatus === status;
               const statusTrades = activeEscrows.filter(e => e.state === status);
@@ -349,7 +349,7 @@ export const buildAppViews = (ctx) => {
           </nav>
 
           <nav className="mb-5">
-            <SectionLabel>{tr ? 'UZLAŞMA' : 'SETTLEMENT'}</SectionLabel>
+            <SectionLabel>{tr ? 'Uzlaşma' : 'Settlement'}</SectionLabel>
             <Row icon={ico(Handshake)} label={tr ? 'Açık teklifler' : 'Open proposals'} count={Number(settlementCounts.PROPOSED || 0)} onClick={() => setCurrentView('operations')} />
             {Number(settlementCounts.ACTION_REQUIRED || 0) > 0 && (
               <Row icon={ico(Hourglass)} label={tr ? 'Yanıtını bekliyor' : 'Needs your reply'} count={Number(settlementCounts.ACTION_REQUIRED)} tone="danger" onClick={() => setCurrentView('operations')} />

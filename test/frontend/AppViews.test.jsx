@@ -634,7 +634,7 @@ describe('AppViews market side-aware rendering', () => {
     const views = buildAppViews({ ...baseCtx, isConnected: false, isAuthenticated: false, sidebarOpen: true });
     render(<div>{views.renderContextSidebar()}</div>);
     expect(screen.getByTestId('drawer-signin-card')).toBeInTheDocument();
-    expect(screen.queryByText('MY TRADES')).not.toBeInTheDocument();
+    expect(screen.queryByText('My trades')).not.toBeInTheDocument();
     // Create order does nothing without a session, so it is not offered in the drawer.
     expect(screen.queryByRole('button', { name: /Create order/ })).not.toBeInTheDocument();
   });

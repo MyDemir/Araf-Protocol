@@ -193,7 +193,7 @@ export const ThemeToggle = ({ lang: langProp }) => {
       style={{ position: 'fixed', left: position?.left ?? 0, top: position?.top ?? 0, visibility: position ? 'visible' : 'hidden' }}
       className="z-[110] w-44 rounded-card border border-borderStrong bg-surface p-1 shadow-2xl animate-menu-pop"
     >
-      <p aria-hidden="true" className="px-3 pt-1.5 pb-1 text-[11px] font-semibold uppercase tracking-wider text-textMuted">{themeWord}</p>
+      <p aria-hidden="true" className="px-3 pt-1.5 pb-1 text-[11px] font-semibold text-textMuted">{themeWord}</p>
       {THEME_OPTIONS.map((option, i) => {
         const checked = option.value === themeMode;
         const OptionIcon = option.Icon;
