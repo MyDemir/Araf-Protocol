@@ -13,6 +13,19 @@ const TOKEN_ADDRESSES = {
 };
 const EPOCHS_BACK = 5;
 const NOT_CONFIGURED = 'rewards_not_configured';
+// [TR] Geçmiş ucunun izin verdiği en büyük sayfa. [EN] Largest page the history endpoint allows.
+const RECORD_HISTORY_LIMIT = 50;
+const NO_TRADES = [];
+
+// [TR] Backend aynasındaki kapanış zamanından kayıt penceresinin sonu; süreler kontrattan (timing) gelir.
+//      ArafRewards._recordingDeadline: (dönem + 1) * epochDuration + claimDelay. Bilinmiyorsa null.
+// [EN] Recording window end from the mirrored close time; durations come from the contract (timing).
+const recordingDeadline = (trade, timing) => {
+  const resolvedAt = Math.floor(new Date(trade?.timers?.resolved_at || 0).getTime() / 1000);
+  const dur = Number(timing?.epochDuration);
+  if (!(resolvedAt > 0) || !(dur > 0) || timing?.claimDelay == null) return null;
+  return (Math.floor(resolvedAt / dur) + 1) * dur + Number(timing.claimDelay);
+};
 
 // [TR] Toplu okuma varsa (canlı hook: multicall) onu kullanır; yoksa (UI Lab okuyucusu, testler) tek tek okur.
 // [EN] Uses the batched reader when present (live hook: multicall); otherwise per-call reads (UI Lab reader, tests).
@@ -63,7 +76,7 @@ const STATUS_META = {
  *      claimed history from the backend mirror. Sponsors cannot select recipients, weights, outcomes,
  *      multipliers, or claim lists.
  */
-export const RewardsPanel = ({ lang = 'EN', address, showToast, tokenDecimalsMap = {}, rewardsReader = null, fetchClaimHistory = null, now: nowOverride = null }) => {
+export const RewardsPanel = ({ lang = 'EN', address, showToast, tokenDecimalsMap = {}, rewardsReader = null, fetchClaimHistory = null, fetchTradeHistory = null, tradeHistory = NO_TRADES, now: nowOverride = null }) => {
   const liveReader = useRewardsContract();
   const rewards = rewardsReader || liveReader;
   const tokens = React.useMemo(
@@ -74,6 +87,10 @@ export const RewardsPanel = ({ lang = 'EN', address, showToast, tokenDecimalsMap
   const [history, setHistory] = React.useState([]);
   const [busyKey, setBusyKey] = React.useState(null);
   const [refreshKey, setRefreshKey] = React.useState(0);
+  const [unrecorded, setUnrecorded] = React.useState({ owner: null, trades: [] });
+  // [TR] Bu oturumda kaydedilenler; yenilemede satır kaybolmasın diye ref, çizim için state.
+  const recordedRef = React.useRef(new Set());
+  const [recordedNow, setRecordedNow] = React.useState(() => new Set());
   const decimalsOf = (sym) => Number(tokenDecimalsMap?.[sym]) || 6;
   const symbolOfAddress = React.useCallback((addr) => {
     const hit = tokens.find(([, a]) => a.toLowerCase() === String(addr || '').toLowerCase());
@@ -124,6 +141,63 @@ export const RewardsPanel = ({ lang = 'EN', address, showToast, tokenDecimalsMap
     return () => { cancelled = true; };
   }, [address, fetchClaimHistory, symbolOfAddress, refreshKey]);
 
+  // [TR] Kaydedilmemiş kapanışlar: işlem listesi geçmiş ucundan (+ profilin elindeki sayfa), kayıt durumu kontrattan.
+  //      Okunamayan ya da penceresi bilinmeyen işlem için düğme gösterilmez.
+  // [EN] Unrecorded closes: trades from the history endpoint (+ the page the profile holds), recorded state from the
+  //      contract. No button when the state cannot be read or the window is unknown.
+  React.useEffect(() => {
+    let cancelled = false;
+    if (!address || !state.timing || !rewards.isConfigured || !rewards.isSupportedChain || typeof rewards.isTradeRecorded !== 'function') return undefined;
+    const load = fetchTradeHistory || (async (wallet) => {
+      const { res, data } = await fetchJsonWithTimeout(
+        () => buildApiUrl(`trades/history?page=1&limit=${RECORD_HISTORY_LIMIT}`),
+        { credentials: 'include', headers: { 'x-wallet-address': wallet.toLowerCase() } },
+      );
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return data?.trades || [];
+    });
+    (async () => {
+      const fetched = await load(address).catch(() => []);
+      const me = address.toLowerCase();
+      const now = nowOverride ?? (Math.floor(Date.now() / 1000) + (state.clockOffsetSec || 0));
+      const byId = new Map();
+      [...fetched, ...(tradeHistory || [])].forEach((trade) => {
+        const id = String(trade?.onchain_escrow_id ?? '');
+        const mine = [trade?.maker_address, trade?.taker_address].some((a) => String(a || '').toLowerCase() === me);
+        const deadline = recordingDeadline(trade, state.timing);
+        // [TR] Tier 0 kaydını kontrat reddeder (TierZeroNotRewardable).
+        if (!/^\d+$/.test(id) || !mine || trade.status !== 'RESOLVED' || Number(trade.tier) === 0 || deadline == null || now >= deadline) return;
+        byId.set(id, { id, deadline });
+      });
+      const checked = await Promise.all([...byId.values()].map(async (trade) => {
+        if (recordedRef.current.has(trade.id)) return trade;
+        try { return (await rewards.isTradeRecorded(trade.id)) ? null : trade; } catch { return null; }
+      }));
+      if (!cancelled) setUnrecorded({ owner: address, trades: checked.filter(Boolean) });
+    })();
+    return () => { cancelled = true; };
+  }, [address, rewards, state.timing, state.clockOffsetSec, tradeHistory, fetchTradeHistory, nowOverride]);
+
+  const handleRecord = async (id) => {
+    const markRecorded = () => {
+      recordedRef.current.add(id);
+      setRecordedNow(new Set(recordedRef.current));
+    };
+    try {
+      setBusyKey(`record-${id}`);
+      await rewards.recordTradeOutcome(id);
+      markRecorded();
+      showToast?.(tx(lang, 'İşlem sonucu ödül için kaydedildi.', 'Trade outcome recorded for rewards.'), 'success');
+      setRefreshKey((k) => k + 1);
+    } catch (err) {
+      // [TR] Relayer araya girmiş olabilir; son sözü kontrat söyler.
+      if (await rewards.isTradeRecorded(id).catch(() => false)) markRecorded();
+      else showToast?.(err?.shortMessage || err?.message || tx(lang, 'Kayıt başarısız.', 'Recording failed.'), 'error');
+    } finally {
+      setBusyKey(null);
+    }
+  };
+
   const handleClaim = async (row) => {
     const key = `${row.epoch}-${row.symbol}`;
     try {
@@ -168,6 +242,8 @@ export const RewardsPanel = ({ lang = 'EN', address, showToast, tokenDecimalsMap
   const historyRowsOf = (e) => epochRowsAll(e).filter((r) => (r.status === REWARD_STATUS.CLAIMED || r.status === REWARD_STATUS.EXPIRED) && visible(r));
   const sumLine = (field) => tokens.map(([sym]) => `${fmtAmount(summary.byToken[sym]?.[field] ?? 0n, decimalsOf(sym))} ${sym}`).join(' · ');
   const current = currentRows[0];
+  // [TR] Başka cüzdanın listesi gösterilmez; bu oturumda kaydedilen satır pencere boyunca "Kaydedildi" kalır.
+  const recordRows = (unrecorded.owner === address ? unrecorded.trades : []).filter((r) => nowSec < r.deadline);
 
   return (
     <div className="grid gap-3 max-w-4xl" data-testid="profile-rewards">
@@ -230,6 +306,37 @@ export const RewardsPanel = ({ lang = 'EN', address, showToast, tokenDecimalsMap
           {current.userWeight === 0n && (
             <p className="mt-2 text-sm text-textMuted">{tx(lang, 'Bu dönem henüz ağırlığın yok. Tier 1+ emirlerden temiz kapanan işlemler pay kazandırır.', 'No weight yet this epoch. Clean trades from Tier 1+ orders earn a share.')}</p>
           )}
+        </section>
+      )}
+
+      {state.timing && recordRows.length > 0 && (
+        <section className="bg-surface border border-warning/40 rounded-xl p-4" data-testid="rewards-unrecorded">
+          <h3 className="text-sm font-bold text-textPrimary">{tx(lang, 'Ödül kaydı bekleyen işlemler', 'Trades awaiting a reward record')}</h3>
+          <p className="text-sm text-textMuted mt-0.5 mb-2">
+            {tx(lang,
+              'Normalde otomatik kaydedilir. Kayıt görünmüyorsa kendiniz kaydedebilirsiniz; gaz ücretini siz ödersiniz.',
+              'Outcomes are normally recorded automatically. If yours is not, you can record it yourself; you pay the gas fee.')}
+          </p>
+          <div className="divide-y divide-borderSubtle">
+            {recordRows.map((r) => (
+              <div key={r.id} className="flex items-center justify-between gap-3 py-2.5" data-testid={`record-row-${r.id}`}>
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold text-textPrimary">{tx(lang, 'İşlem', 'Trade')} <span className="font-mono">#{r.id}</span></p>
+                  <p className="text-[11px] text-textMuted">{tx(lang, 'Son kayıt', 'Record by')} {fmtDateTime(r.deadline, lang)}</p>
+                </div>
+                {recordedNow.has(r.id) ? (
+                  <span className="shrink-0 inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-md border text-success bg-success/10 border-success/30">
+                    <CheckCircle2 className="w-3 h-3" strokeWidth={1.8} aria-hidden="true" />{tx(lang, 'Kaydedildi', 'Recorded')}
+                  </span>
+                ) : (
+                  <button type="button" onClick={() => handleRecord(r.id)} disabled={Boolean(busyKey)} className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-brand text-black text-xs font-bold hover:opacity-90 disabled:opacity-50">
+                    {busyKey === `record-${r.id}` ? <LoaderCircle className="w-3.5 h-3.5 animate-spin" strokeWidth={1.8} aria-hidden="true" /> : null}
+                    {tx(lang, 'Ödül için kaydet', 'Record for rewards')}
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
         </section>
       )}
 
