@@ -27,6 +27,7 @@ const REWARDS_ABI = parseAbi([
   'function recordedTrade(uint256) view returns (bool)',
   'function finalizeEpochToken(uint256,address)',
   'error EpochTokenNotFinalized()',
+  'error EpochTokenAlreadyFinalized()',
   'error EpochNotEnded()',
   'error ClaimDelayActive()',
   'error ClaimWindowClosed()',
