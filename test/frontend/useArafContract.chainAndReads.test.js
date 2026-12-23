@@ -167,3 +167,26 @@ describe('pending tx record cleanup on write failure (F7)', () => {
     expect(localStorage.getItem('araf_pending_tx')).not.toBeNull();
   });
 });
+
+describe('ER-0001: orderCounter okuması', () => {
+  beforeEach(() => {
+    readContract.mockReset();
+    configChainId = 31337;
+    accountState = { chainId: 31337, address: WALLET };
+  });
+  afterEach(() => vi.unstubAllEnvs());
+
+  it('getOrderCounter kontrattan orderCounter() okur; okunamazsa null döner', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { useArafContract } = await load();
+    const { result } = renderHook(() => useArafContract());
+    let fail = false;
+    readContract.mockImplementation(async ({ functionName, abi }) => {
+      if (functionName !== 'orderCounter' || !abi.some((f) => f.name === 'orderCounter') || fail) throw new Error('rpc');
+      return 12n;
+    });
+    await expect(result.current.getOrderCounter()).resolves.toBe(12n);
+    fail = true;
+    await expect(result.current.getOrderCounter()).resolves.toBeNull();
+  });
+});

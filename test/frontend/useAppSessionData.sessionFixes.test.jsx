@@ -444,3 +444,22 @@ describe('deepEqual', () => {
     expect(deepEqual([1], { 0: 1 })).toBe(false);
   });
 });
+
+describe('ER-0001: orders/my arıza bayrağı', () => {
+  it('orders/my 500 verince bayrak açılır; yeniden deneme başarılı olunca kapanır', async () => {
+    let status = 500;
+    routes = [['orders/my', () => mkRes(status, { orders: [], total: 0, page: 1, limit: 50 })], ...baseRoutes()];
+    const { hook } = await mount();
+    await waitFor(() => expect(hook.result.current.myOrdersUnavailable).toBe(true));
+    status = 200;
+    act(() => hook.result.current.retryMyOrders());
+    await waitFor(() => expect(hook.result.current.myOrdersUnavailable).toBe(false));
+  });
+
+  it('429 (hız sınırı) bayrağı açmaz', async () => {
+    routes = [['orders/my', () => mkRes(429, {})], ...baseRoutes()];
+    const { hook } = await mount();
+    await waitFor(() => expect(console.error).toHaveBeenCalledWith('My orders fetch error:', expect.anything()));
+    expect(hook.result.current.myOrdersUnavailable).toBe(false);
+  });
+});
