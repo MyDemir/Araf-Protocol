@@ -2,6 +2,7 @@ const { expect } = require("chai");
 const { ethers } = require("hardhat");
 const { loadFixture, time } = require("@nomicfoundation/hardhat-network-helpers");
 const { deployEscrowWithLibraries } = require("../../contracts/scripts/deploy");
+const { bindMockRewards } = require("./helpers/launch");
 
 // [TR] BLG-FL-0001: hazine işlem doğduğunda sabitlenir (tradeTreasury). Owner sonradan setTreasury ile sahte bir
 //      hazine bağlasa da açık işlemlerin geliri ve hook çağrıları sabit hazineye gider; sahte hazine açık işlemi
@@ -52,6 +53,10 @@ describe("BLG-FL-0001: işlem başına sabit hazine (tradeTreasury)", function (
     const vault = await Vault.deploy(escrowAddr, fin.address, owner.address);
     const vault2 = await Vault.deploy(escrowAddr, fin.address, owner.address);
     await escrow.setTreasury(await vault.getAddress());
+    // [TR] Açılış şartı: rewards bağlı olmalı (TreasuryRewardsNotBound); vault2 de açılış sonrası hazine olacağı için bağlanır.
+    // [EN] Launch gate: rewards must be bound (TreasuryRewardsNotBound); vault2 is bound too as a post-launch treasury.
+    await bindMockRewards(vault);
+    await bindMockRewards(vault2);
     await escrow.unpause(); // [TR] açılış şartı: hazine bağlı vault [EN] launch gate: treasury is the wired vault
     await escrow.setTokenConfig(await token.getAddress(), true, true, true, 6, [U(1500), U(15000), U(75000), U(300000)]);
     await escrow.setCooldownConfig(0, 0);
@@ -90,8 +95,10 @@ describe("BLG-FL-0001: işlem başına sabit hazine (tradeTreasury)", function (
     await c.escrow.connect(c.maker).challengeTrade(tid);
   }
 
+  // [TR] Hazine zaman kilidi: açılıştan sonra bu yalnız öneridir; çağıran 7 gün sonra executeTreasuryChange yapar.
+  // [EN] Treasury timelock: after launch this only proposes; the caller runs executeTreasuryChange 7 days later.
   async function deployFake(c) {
-    const fake = await (await ethers.getContractFactory("MockFakeTreasury")).deploy(await c.escrow.getAddress());
+    const fake = await (await ethers.getContractFactory("MockFakeTreasuryBound")).deploy(await c.escrow.getAddress());
     await c.escrow.setTreasury(await fake.getAddress());
     return fake;
   }
@@ -127,6 +134,12 @@ describe("BLG-FL-0001: işlem başına sabit hazine (tradeTreasury)", function (
 
   it("saldırı (a): açık işlemlerin release/autoRelease/uzlaşma/iptali sahte hazineye rağmen çalışır, gelir sabit hazineye gider", async function () {
     const c = await loadFixture(fixture);
+    // [TR] Zaman kilidi: sahte hazine önerilir; işlemler bekleme sırasında (hâlâ eski hazineyle) doğar. Son 2 gün
+    //      toChallenged içinde geçer; ardından öneri uygulanır.
+    // [EN] Timelock: the fake treasury is proposed; trades are born during the wait (still under the old
+    //      treasury). The last 2 days elapse inside toChallenged; then the proposal is executed.
+    const fake = await deployFake(c);
+    await time.increase(5 * DAY);
     const tRelease = await openTrade(c, U(1000), 1);
     const tAuto = await openTrade(c, U(1000), 1);
     const tSettle = await openTrade(c, U(1000), 1);
@@ -137,7 +150,7 @@ describe("BLG-FL-0001: işlem başına sabit hazine (tradeTreasury)", function (
     await c.escrow.connect(c.taker).reportPayment(tCancel, "Qm");
     await toChallenged(c, tSettle);
 
-    const fake = await deployFake(c);
+    await c.escrow.executeTreasuryChange();
     expect(await c.escrow.treasury()).to.equal(await fake.getAddress());
 
     // releaseFunds (MANUAL_RELEASE_FEE)
@@ -173,6 +186,9 @@ describe("BLG-FL-0001: işlem başına sabit hazine (tradeTreasury)", function (
     expect(tr.makerBond).to.be.gt(0n);
 
     const fake = await deployFake(c);
+    await time.increase(7 * DAY); // [TR] zaman kilidi [EN] timelock
+    await c.escrow.executeTreasuryChange();
+    expect(await c.escrow.treasury()).to.equal(await fake.getAddress());
     await fake.setBlockedTradeId(999_999); // [TR] burn'ü kilitlemez, parayı almayı dener. [EN] lets burn pass, tries to take funds.
     await time.increase(240 * H + 1);
 
@@ -194,8 +210,13 @@ describe("BLG-FL-0001: işlem başına sabit hazine (tradeTreasury)", function (
     const c = await loadFixture(fixture);
     const vaultAddr = await c.vault.getAddress();
     const vault2Addr = await c.vault2.getAddress();
-    const oldTid = await openTrade(c, U(1000), 1);
+    // [TR] Zaman kilidi: öneri -> 7 gün; eski işlem uygulamadan hemen önce (eski hazineyle) doğar.
+    // [EN] Timelock: propose -> 7 days; the old trade is born right before execution (under the old treasury).
     await c.escrow.setTreasury(vault2Addr);
+    expect(await c.escrow.treasury()).to.equal(vaultAddr);
+    await time.increase(7 * DAY);
+    const oldTid = await openTrade(c, U(1000), 1);
+    await c.escrow.executeTreasuryChange();
     const newTid = await openTrade(c, U(1000), 1);
 
     expect(await c.escrow.tradeTreasury(oldTid)).to.equal(vaultAddr);

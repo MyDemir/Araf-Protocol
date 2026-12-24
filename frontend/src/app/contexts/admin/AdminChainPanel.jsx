@@ -122,7 +122,6 @@ export default function AdminChainPanel({ lang = 'EN', readProtocolConfig }) {
 
           <Card title="ArafRewards" address={rewards?.address}>
             {rewards ? (<>
-              <Row label={t(lang, 'Durum', 'Status')}><PausedPill paused={rewards.paused} lang={lang} /></Row>
               <OwnerRow owner={rewards.owner} kind={rewards.ownerKind} lang={lang} />
               <Row label={t(lang, 'Geçerli dönem', 'Current epoch')}>{rewards.currentEpoch?.toString?.() ?? '—'}</Row>
               <Row label={t(lang, 'Dönem süresi', 'Epoch length')}>{dur(rewards.epochDurationSec, lang)}</Row>

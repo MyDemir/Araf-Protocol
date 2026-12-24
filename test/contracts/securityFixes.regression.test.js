@@ -3,6 +3,7 @@ const { ethers, artifacts } = require("hardhat");
 const { time, loadFixture } = require("@nomicfoundation/hardhat-network-helpers");
 const { deployEscrowWithLibraries } = require("../../contracts/scripts/deploy");
 const { deployRevenueEscrow, pushRevenue } = require("./helpers/revenue");
+const { bindMockRewards } = require("./helpers/launch");
 
 // [TR] Denetimde doğrulanan bulguların (K1–K14) ve gaz değişikliklerinin (G1/G2) regresyon testleri.
 // [EN] Regression tests for audited findings (K1–K14) and gas changes (G1/G2).
@@ -23,6 +24,7 @@ async function base() {
     await escrow.getAddress(), finalTreasury.address, owner.address
   );
   await escrow.setTreasury(await vault.getAddress());
+  const rewardsBinding = await bindMockRewards(vault); // [TR] açılış şartı: rewards bağlı [EN] launch gate: rewards bound
   await escrow.unpause(); // [TR] açılış şartı: hazine bağlı vault [EN] launch gate: treasury is the wired vault
   await escrow.setTokenConfig(await token.getAddress(), true, true, true, 6, [U(1500), U(15000), U(75000), U(300000)]);
   await escrow.setCooldownConfig(0, 0);
@@ -32,7 +34,7 @@ async function base() {
     await escrow.connect(w).registerWallet();
   }
   await time.increase(2 * DAY + 1);
-  return { owner, finalTreasury, maker, taker, helper, other, eoa, helper2, token, escrow, vault, libraries };
+  return { owner, finalTreasury, maker, taker, helper, other, eoa, helper2, token, escrow, vault, libraries, rewardsBinding };
 }
 
 async function eventArg(tx, contract, name, key) {
@@ -456,9 +458,11 @@ describe("Security fixes regression (K1–K14, G1/G2)", function () {
   describe("K4 vault.setRewards is set-once", function () {
     it("K4: second setRewards reverts; owner cannot repoint rewards to drain reserves", async function () {
       const c = await loadFixture(base);
-      // [TR] K3-04: rewards bu vault'a bağlı bir kontrat olmalı. [EN] K3-04: rewards must be a contract bound to the vault.
-      const first = await (await ethers.getContractFactory("MockRewardsBinding")).deploy(await c.vault.getAddress());
-      await c.vault.setRewards(await first.getAddress());
+      // [TR] K3-04: rewards bu vault'a bağlı bir kontrat olmalı. Açılış şartı (TreasuryRewardsNotBound) gereği ilk
+      //      setRewards fixture'da yapılır (bağlı MockRewardsBinding). [EN] K3-04: rewards must be a contract bound to
+      //      the vault. Per the launch gate (TreasuryRewardsNotBound) the first setRewards happens in the fixture.
+      const first = c.rewardsBinding;
+      expect(await first.revenueVault()).to.equal(await c.vault.getAddress());
       await expect(c.vault.setRewards(c.eoa.address)).to.be.revertedWithCustomError(c.vault, "RewardsAlreadySet");
       expect(await c.vault.rewards()).to.equal(await first.getAddress());
       await expect(c.vault.connect(c.eoa).transferEpochAllocation(1, await c.token.getAddress(), 1n))

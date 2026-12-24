@@ -325,6 +325,17 @@ contract ArafEscrow is IArafEscrowErrors, ReentrancyGuard, Ownable, Pausable {
     //      setTreasury only affects trades born afterwards. The owner cannot change an open trade's treasury.
     mapping(uint256 => address) public tradeTreasury;
 
+    // [TR] Hazine zaman kilidi: açılıştan (ilk unpause) sonra setTreasury yalnız önerir; değişiklik
+    //      TREASURY_CHANGE_DELAY sonra executeTreasuryChange ile uygulanır, cancelTreasuryChange ile iptal edilir.
+    //      launched ilk başarılı unpause'da true olur ve bir daha false olmaz (sonraki pause sıfırlamaz).
+    // [EN] Treasury timelock: after launch (first unpause) setTreasury only proposes; the change is applied by
+    //      executeTreasuryChange after TREASURY_CHANGE_DELAY and can be cancelled. launched becomes true on the
+    //      first successful unpause and never goes back to false (a later pause does not reset it).
+    uint256 public constant TREASURY_CHANGE_DELAY = 7 days;
+    bool public launched;
+    address public pendingTreasury;
+    uint256 public pendingTreasuryEta;
+
     // [TR] Struct mapping'leri internal: aynı veri getTrade/getOrder/getReputation/getSettlementProposal/
     //      getTokenConfig ile okunur. Otomatik public getter'lar EIP-170 (24KB) sınırını aşan kopya bytecode üretir.
     // [EN] Struct mappings are internal: the same data is served by the named getters above.
@@ -401,6 +412,8 @@ contract ArafEscrow is IArafEscrowErrors, ReentrancyGuard, Ownable, Pausable {
         uint32[5] maxRiskPoints
     );
     event TreasuryUpdated(address indexed newTreasury);
+    event TreasuryChangeProposed(address indexed newTreasury, uint256 eta);
+    event TreasuryChangeCancelled(address indexed cancelledTreasury);
     // [TR] V3 Order / Config event'leri
     // [EN] V3 Order / Config events
     event OrderCreated(
@@ -1812,12 +1825,66 @@ contract ArafEscrow is IArafEscrowErrors, ReentrancyGuard, Ownable, Pausable {
      *         [TR] BLG-FL-0001: yalnız bundan sonra doğan işlemleri etkiler; açık işlemler tradeTreasury'deki
      *         sabit hazineyi kullanır. [EN] BLG-FL-0001: only affects trades born afterwards; open trades keep
      *         their pinned tradeTreasury.
+     *         [TR] Zaman kilidi: açılıştan (ilk unpause) önce kurulum için anında uygular. Açılıştan sonra yalnız
+     *         önerir (pendingTreasury, eta = şimdi + TREASURY_CHANGE_DELAY); yeni öneri eskisinin üstüne yazar ve
+     *         saati yeniden başlatır. Açık işlemler zaten tradeTreasury'ye sabit; bekleme süresi yeni emir açanlara
+     *         yeni hazineyi görme ve ayrılma süresi verir.
+     *         [EN] Timelock: before launch (first unpause) it applies immediately for setup. After launch it only
+     *         proposes (pendingTreasury, eta = now + TREASURY_CHANGE_DELAY); a new proposal overwrites the old one
+     *         and restarts the clock. Open trades are already pinned to tradeTreasury; the delay gives new order
+     *         makers time to see the new treasury and leave.
+     *         [TR] Açılıştan sonra öneri, vault'un rewards()'ı bağlı değilse TreasuryRewardsNotBound ile reddedilir
+     *         (erken hata; execute yeniden denetler). Açılış öncesi bu kontrol yok; unpause yakalar.
+     *         [EN] After launch the proposal reverts TreasuryRewardsNotBound if the vault's rewards() is unbound
+     *         (early failure; execute re-checks). No such check before launch; unpause catches it.
      */
     function setTreasury(address _treasury) external onlyOwner {
         if (_treasury == address(0)) revert ZeroAddress();
         _requireWiredTreasury(_treasury);
-        treasury = _treasury;
-        emit TreasuryUpdated(_treasury);
+        if (!launched) {
+            treasury = _treasury;
+            emit TreasuryUpdated(_treasury);
+            return;
+        }
+        _requireRewardsBound(_treasury);
+        uint256 eta = block.timestamp + TREASURY_CHANGE_DELAY;
+        pendingTreasury = _treasury;
+        pendingTreasuryEta = eta;
+        emit TreasuryChangeProposed(_treasury, eta);
+    }
+
+    /**
+     * @notice Bekleme süresi dolan hazine önerisini uygular. / Applies a treasury proposal whose delay elapsed.
+     * @dev    [TR] Öneri yoksa NoPendingTreasury, süre dolmadıysa TreasuryChangeNotReady(eta). Hedef yeniden
+     *         denetlenir (bu escrow'a bağlı olmalı, rewards()'ı bağlı olmalı: TreasuryRewardsNotBound). Yalnız yeni
+     *         işlemleri etkiler (BLG-FL-0001).
+     *         [EN] Reverts NoPendingTreasury without a proposal, TreasuryChangeNotReady(eta) before the eta. The
+     *         target is re-checked (must be wired to this escrow and have rewards() bound: TreasuryRewardsNotBound).
+     *         Only affects new trades (BLG-FL-0001).
+     */
+    function executeTreasuryChange() external onlyOwner {
+        address next = pendingTreasury;
+        if (next == address(0)) revert NoPendingTreasury();
+        uint256 eta = pendingTreasuryEta;
+        if (block.timestamp < eta) revert TreasuryChangeNotReady(eta);
+        _requireWiredTreasury(next);
+        _requireRewardsBound(next);
+        treasury = next;
+        pendingTreasury = address(0);
+        pendingTreasuryEta = 0;
+        emit TreasuryUpdated(next);
+    }
+
+    /**
+     * @notice Bekleyen hazine önerisini iptal eder. / Cancels the pending treasury proposal.
+     * @dev    [TR] Öneri yoksa NoPendingTreasury. [EN] Reverts NoPendingTreasury without a proposal.
+     */
+    function cancelTreasuryChange() external onlyOwner {
+        address cancelled = pendingTreasury;
+        if (cancelled == address(0)) revert NoPendingTreasury();
+        pendingTreasury = address(0);
+        pendingTreasuryEta = 0;
+        emit TreasuryChangeCancelled(cancelled);
     }
 
     /**
@@ -1830,6 +1897,29 @@ contract ArafEscrow is IArafEscrowErrors, ReentrancyGuard, Ownable, Pausable {
         (bool ok, bytes memory ret) = _treasury.staticcall(abi.encodeWithSignature("escrow()"));
         if (!ok || ret.length < 32 || abi.decode(ret, (bytes32)) != bytes32(uint256(uint160(address(this))))) {
             revert TreasuryEscrowMismatch(_treasury);
+        }
+    }
+
+    /**
+     * @dev    [TR] Açılış şartı: hazine vault'unun `rewards()` staticcall'u başarılı olmalı, en az 32 bayt dönmeli ve
+     *         address(0) olmamalı; değilse TreasuryRewardsNotBound. Rewards bağlanmadan açılırsa o dönemlerin ödül
+     *         payı finalize edilemez ve owner setRewards'ı geciktirerek payı başka döneme kaydırabilir. unpause her
+     *         seferinde, açılıştan sonra setTreasury (öneri) ve executeTreasuryChange çağırır. Açılış öncesi
+     *         setTreasury çağırmaz (kurulum sırası: setTreasury -> vault.setRewards -> unpause; unpause yakalar).
+     *         [EN] Launch gate: the treasury vault's `rewards()` staticcall must succeed, return at least 32 bytes and
+     *         not be address(0); otherwise TreasuryRewardsNotBound. Launching before rewards is bound would leave
+     *         those epochs' reward share unfinalizable and let the owner delay setRewards to shift it to another
+     *         epoch. Called by every unpause and, after launch, by setTreasury (proposal) and executeTreasuryChange.
+     *         Not called by pre-launch setTreasury (setup order: setTreasury -> vault.setRewards -> unpause).
+     */
+    function _requireRewardsBound(address _treasury) internal view {
+        (bool ok, bytes memory ret) = _treasury.staticcall(abi.encodeWithSignature("rewards()"));
+        if (!ok || ret.length < 32) revert TreasuryRewardsNotBound(_treasury);
+        // ABI kuralı: address dönüşünün üst 96 biti sıfır olmalı; alt 20 bayt sıfır adres olamaz.
+        // ABI rule: upper 96 bits of an address return must be zero; low 20 bytes must not be zero.
+        uint256 w = uint256(abi.decode(ret, (bytes32)));
+        if (w >> 160 != 0 || address(uint160(w)) == address(0)) {
+            revert TreasuryRewardsNotBound(_treasury);
         }
     }
 
@@ -1986,10 +2076,18 @@ contract ArafEscrow is IArafEscrowErrors, ReentrancyGuard, Ownable, Pausable {
      * @dev    [TR] Açılış şartı: her unpause'da mevcut hazine bu escrow'a bağlı vault olmalı (setTreasury ile aynı
      *         kontrol); değilse TreasuryEscrowMismatch. [EN] Launch gate: on every unpause the current treasury must be
      *         a vault wired to this escrow (same check as setTreasury); otherwise TreasuryEscrowMismatch.
+     *         [TR] Ayrıca vault'un rewards()'ı bağlı olmalı; değilse TreasuryRewardsNotBound. Gelir bağsız vault'a akmaz.
+     *         [EN] The vault's rewards() must also be bound; otherwise TreasuryRewardsNotBound. Revenue never flows
+     *         into an unbound vault.
+     *         [TR] İlk başarılı unpause launched'ı true yapar; hazine zaman kilidi o andan itibaren geçerlidir.
+     *         [EN] The first successful unpause sets launched; the treasury timelock applies from then on.
      */
     function unpause() external onlyOwner {
-        _requireWiredTreasury(treasury);
+        address t = treasury;
+        _requireWiredTreasury(t);
+        _requireRewardsBound(t);
         _unpause();
+        if (!launched) launched = true;
     }
 
     // ═══════════════════════════════════════════════════

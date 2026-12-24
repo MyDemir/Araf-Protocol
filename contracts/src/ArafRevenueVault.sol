@@ -12,8 +12,13 @@ interface IArafRewardsEpochClock {
 }
 
 // [TR] K3-04: setRewards bağ kontrolü için ArafRewards'ın immutable getter'ı. [EN] K3-04 binding getter.
+// [TR] Dönem saati eşleşmesi: vault gelirin ödül payını block.timestamp / EPOCH_DURATION dönemine yazar; bağlanan
+//      Rewards'ın epochDuration() değeri aynı olmalı, yoksa finalize başka dönemin payını arardı.
+// [EN] Epoch clock parity: the vault books the reward share into block.timestamp / EPOCH_DURATION; the bound
+//      Rewards must report the same epochDuration() or finalize would look up the wrong epoch.
 interface IArafRewardsBinding {
     function revenueVault() external view returns (address);
+    function epochDuration() external view returns (uint256);
 }
 
 /**
@@ -44,6 +49,8 @@ contract ArafRevenueVault is Ownable, ReentrancyGuard, Pausable {
     uint256 public constant BPS = 10_000;
     uint256 public constant MIN_REWARD_BPS = 4_000;
     uint256 public constant MAX_REWARD_BPS = 7_000;
+    // [TR] ArafRewards.epochDuration ile aynı olmalı; setRewards bunu zorlar. [EN] Must equal ArafRewards.epochDuration.
+    uint256 public constant EPOCH_DURATION = 30 days;
 
     address public immutable escrow;
     address public finalTreasury;
@@ -51,7 +58,14 @@ contract ArafRevenueVault is Ownable, ReentrancyGuard, Pausable {
     uint256 public rewardBps;
 
     mapping(address => bool) public supportedToken;
+    // [TR] Tüm dönemlerde henüz havuza çekilmemiş ödül payı toplamı (= Σ rewardByEpoch[*][token]).
+    // [EN] Reward share not yet pulled into any epoch pool, summed over epochs (= Σ rewardByEpoch[*][token]).
     mapping(address => uint256) public rewardReserve;
+    // [TR] Dönem => token => o dönemde gelen ve henüz havuza çekilmemiş ödül payı. Gelirin ödül payı geldiği
+    //      dönemin havuzuna yazılır; owner dağıtımda seçim yapmaz, finalizeEpochToken herkese açıktır.
+    // [EN] Epoch => token => reward share that arrived in that epoch and is not yet pulled. Revenue's reward share
+    //      belongs to the epoch it arrived in; the owner has no choice in distribution, finalize is permissionless.
+    mapping(uint256 => mapping(address => uint256)) public rewardByEpoch;
     mapping(address => uint256) public treasuryReserve;
     mapping(address => uint256) public totalEscrowRevenue;
     mapping(address => uint256) public totalExternalFunding;
@@ -151,6 +165,9 @@ contract ArafRevenueVault is Ownable, ReentrancyGuard, Pausable {
         if (_rewards.code.length == 0 || IArafRewardsBinding(_rewards).revenueVault() != address(this)) {
             revert InvalidRewardsBinding(_rewards);
         }
+        // [TR] Dönem saatleri ayrışmasın: ödül payı vault'un dönemine yazılır, Rewards aynı dönemden çeker.
+        // [EN] Epoch clocks must not diverge: the share is booked by the vault's epoch and pulled by the same one.
+        if (IArafRewardsBinding(_rewards).epochDuration() != EPOCH_DURATION) revert InvalidRewardsBinding(_rewards);
         rewards = _rewards;
         emit RewardsUpdated(_rewards);
     }
@@ -216,6 +233,7 @@ contract ArafRevenueVault is Ownable, ReentrancyGuard, Pausable {
         uint256 treasuryShare = amount - rewardShare;
 
         rewardReserve[token] += rewardShare;
+        rewardByEpoch[block.timestamp / EPOCH_DURATION][token] += rewardShare;
         treasuryReserve[token] += treasuryShare;
         totalEscrowRevenue[token] += amount;
 
@@ -283,8 +301,11 @@ contract ArafRevenueVault is Ownable, ReentrancyGuard, Pausable {
     }
 
     /**
-     * @notice Epoch allocation transfer: önce epoch external funding, kalan varsa reward reserve'den karşılar.
-     * @dev    Sadece rewards kontratı çağırabilir.
+     * @notice Dönem tahsisi: önce o dönemin sponsor fonu, kalan o dönemin ödül payından (rewardByEpoch) karşılanır.
+     *         Başka dönemin payı kullanılamaz; düşülen ödül payı rewardReserve toplamından da düşer.
+     * @notice Epoch allocation: first the epoch's sponsor funding, the rest from that epoch's reward share
+     *         (rewardByEpoch). No other epoch's share can be used; the deducted share also leaves rewardReserve.
+     * @dev    Sadece rewards kontratı çağırabilir. [EN] Callable only by rewards.
      */
     function transferEpochAllocation(
         uint256 epoch,
@@ -305,7 +326,8 @@ contract ArafRevenueVault is Ownable, ReentrancyGuard, Pausable {
 
         uint256 remaining = amount - fromExternal;
         if (remaining > 0) {
-            if (rewardReserve[token] < remaining) revert InsufficientRewardReserve();
+            if (rewardByEpoch[epoch][token] < remaining) revert InsufficientRewardReserve();
+            rewardByEpoch[epoch][token] -= remaining;
             rewardReserve[token] -= remaining;
         }
 

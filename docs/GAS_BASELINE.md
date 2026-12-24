@@ -7,6 +7,8 @@ ArafRevenueVault, rewards connected, warm wallets, median of repeated runs). Val
 rewards bağlı, ısınmış cüzdanlar, tekrarların medyanı). Değerler `gasUsed`'dır.
 
 > Güncel değerler / Current values: "Launch gate (2026-12-23)" bölümündeki tablo / table (en altta / at the bottom).
+> "Epoch reward share is automatic (2026-12-24)" bölümündeki "After" satırları bu tabloyu günceller / its "After"
+> rows supersede that table.
 
 ## Storage packing (2026-09)
 
@@ -350,3 +352,124 @@ values in the two 2026-12-23 sections above, the listed rows match exactly excep
 | `recordTradeOutcomes_perTrade` | 57,404 |
 | `finalizeEpochToken` | 54,483 |
 | `claim` | 120,223 |
+
+## Epoch reward share is automatic (2026-12-24) / Dönemin geliri o döneme
+
+`ArafRevenueVault.onArafRevenue` now also books the reward share into `rewardByEpoch[block.timestamp / 30 days][token]`
+(one extra mapping write per revenue event). `ArafRewards.allocateEpochRewards` (owner-only) is removed;
+`finalizeEpochToken` (permissionless) pulls the epoch's sponsor funding + reward share in one `transferEpochAllocation`.
+The old flow needed two transactions per epoch/token (owner allocate + finalize); the new one needs one.
+/ Vault her gelirde ödül payını ayrıca `rewardByEpoch`'a yazar (gelir başına bir ek mapping yazımı). Owner'ın
+`allocateEpochRewards`'ı kalktı; herkese açık `finalizeEpochToken` dönemin sponsor fonu + ödül payını tek transferle çeker.
+
+Measured with `npm --prefix contracts run gas:baseline`; before = commit `1f61e68` sources with the script's
+`allocateEpochRewards` call wrapped in `measure` (not committed), after = this change.
+
+| Operation | Before | After | Δ gas | Δ % |
+|---|---:|---:|---:|---:|
+| `releaseFunds_t0` | 196,205 | 201,492 | +5,287 | +2.7% |
+| `releaseFunds_t2` | 224,231 | 229,518 | +5,287 | +2.4% |
+| `acceptSettlement` | 279,202 | 284,489 | +5,287 | +1.9% |
+| `autoRelease` | 277,690 | 282,977 | +5,287 | +1.9% |
+| `burnExpired` | 231,885 | 254,272 | +22,387 | +9.7% |
+| `allocateEpochRewards` (removed) | 119,513 | — | -119,513 | — |
+| `finalizeEpochToken` | 54,483 | 124,547 | +70,064 | +128.6% |
+| allocate + finalize per epoch/token | 173,996 | 124,547 | -49,449 | -28.4% |
+
+- +5,287 is a warm-epoch write (slot already non-zero this epoch); `burnExpired` is measured after time jumps and pays
+  the first (zero → non-zero) write of its epoch slot, ≈+22.4k. Every epoch/token pays that once on its first revenue.
+  / +5.287 dönem slotu zaten doluyken; `burnExpired` dönem slotunun ilk yazımını öder (≈+22,4k), her dönem/token bir kez.
+- `finalizeEpochToken` before had nothing to pull (owner had already allocated); now it carries the transfer.
+  / Önceki finalize çekecek şey bulmuyordu (owner önceden tahsis etmişti); şimdi transferi finalize yapar.
+- Other rows: `recordTradeOutcome_single` and `claim` -22 (dispatch order); the rest are identical.
+  / Diğer satırlar aynı; `recordTradeOutcome_single` ve `claim` -22 (dispatch sırası).
+
+| Bytecode (deployed) | Before | After | Δ |
+|---|---:|---:|---:|
+| `ArafRevenueVault` | 6,838 | 7,141 | +303 |
+| `ArafRewards` | 7,230 | 6,836 | -394 |
+| `ArafEscrow` | 23,056 | 23,056 | 0 |
+
+## Treasury change timelock (2026-12-24) / Hazine değişikliğine 7 gün bekleme
+
+After the first `unpause()` (`launched = true`, never reset) `setTreasury` only proposes (`pendingTreasury`,
+`pendingTreasuryEta = now + 7 days`); `executeTreasuryChange()` applies it after the delay, `cancelTreasuryChange()`
+cancels. Before launch `setTreasury` still applies immediately. No trade path reads the new storage; `unpause()` writes
+`launched` once. / İlk `unpause()` sonrası `setTreasury` yalnız önerir; 7 gün sonra `executeTreasuryChange()` uygular,
+`cancelTreasuryChange()` iptal eder. Açılış öncesi anında. İşlem yolları yeni depolamayı okumaz.
+
+Measured with `npm --prefix contracts run gas:baseline`; before = commit `bc86b7b` sources, after = this change.
+Only rows that changed are listed; all other rows of the 2026-12-24 epoch section above are identical.
+
+| Operation | Before | After | Δ gas |
+|---|---:|---:|---:|
+| `createSellOrder_t0` | 257,460 | 257,526 | +66 |
+| `reportPayment_t0` | 37,866 | 37,910 | +44 |
+| `releaseFunds_t0` | 201,492 | 201,536 | +44 |
+| `createSellOrder_t2` | 278,012 | 278,078 | +66 |
+| `reportPayment_t2` | 37,866 | 37,910 | +44 |
+| `releaseFunds_t2` | 229,518 | 229,562 | +44 |
+| `createBuyOrder_t2` | 263,850 | 263,982 | +132 |
+| `fillBuyOrder_t2` | 301,188 | 301,276 | +88 |
+| `pingTakerForChallenge` | 53,937 | 54,069 | +132 |
+| `challengeTrade` | 36,453 | 36,519 | +66 |
+| `proposeSettlement` | 147,010 | 147,142 | +132 |
+| `acceptSettlement` | 284,489 | 284,577 | +88 |
+| `pingMaker` | 53,976 | 54,108 | +132 |
+| `autoRelease` | 282,977 | 283,021 | +44 |
+| `proposeOrApproveCancel_first` | 36,030 | 36,118 | +88 |
+| `proposeOrApproveCancel_final` | 219,224 | 219,312 | +88 |
+| `expirePaymentWindow` | 183,037 | 183,169 | +132 |
+| `burnExpired` | 254,272 | 254,404 | +132 |
+
+- All deltas are multiples of 22 gas: seven new external selectors shift the function dispatch order; no trade path
+  gained storage reads or writes. / Tüm farklar 22'nin katı: yedi yeni harici seçici dispatch sırasını kaydırır; işlem
+  yollarına depolama okuma/yazma eklenmedi.
+- Unchanged: `fillSellOrder_t0`, `fillSellOrder_t2`, `fillSellOrder_t2_partial`, `recordTradeOutcome_single`,
+  `recordTradeOutcomes_batch10`, `recordTradeOutcomes_perTrade`, `finalizeEpochToken`, `claim`.
+
+| Bytecode (deployed) | Before | After | Δ | EIP-170 headroom |
+|---|---:|---:|---:|---:|
+| `ArafEscrow` | 23,056 | 23,704 | +648 | 872 |
+
+## Launch gate: rewards must be bound (2026-12-24) / Açılış şartı: rewards bağlı olmalı
+
+`unpause()` now also requires the treasury vault's `rewards()` to be non-zero (staticcall; failure, short return or
+`address(0)` reverts `TreasuryRewardsNotBound(treasury)`). After launch, `setTreasury` (proposal) and
+`executeTreasuryChange` apply the same check; pre-launch `setTreasury` does not (setup order: `setTreasury` →
+`vault.setRewards` → `unpause`). / `unpause()` artık hazine vault'unun `rewards()` değerinin sıfırdan farklı olmasını da
+ister; açılıştan sonra öneri ve execute da aynı kontrolü yapar. Açılış öncesi `setTreasury` yapmaz.
+
+Measured with `npm --prefix contracts run gas:baseline`; before = commit `c28168d`, after = this change.
+All 26 rows are identical (no new external selector, no trade-path change). / 26 satırın hepsi aynı (yeni harici
+seçici yok, işlem yolları değişmedi). Owner-only calls (`unpause`, post-launch `setTreasury`, `executeTreasuryChange`)
+gain one extra staticcall; they are not in the baseline table. / Owner çağrılarına bir staticcall eklenir; tabloda yok.
+
+| Bytecode (deployed) | Before | After | Δ | EIP-170 headroom |
+|---|---:|---:|---:|---:|
+| `ArafEscrow` | 23,704 | 23,875 | +171 | 701 |
+
+## Rewards pause removed + ABI-rule rewards() read (2026-12-24) / Rewards pause kaldırıldı + rewards() ABI kuralıyla okunur
+
+`ArafRewards`: `Pausable` (no function used `whenNotPaused`), `pause()`, `unpause()`, `paused()`, `Paused`/`Unpaused`
+and the unused errors `NotAllocationSource`, `EpochTokenFinalized` are removed (user decision "Kaldır").
+`ArafEscrow._requireRewardsBound` now reads the `rewards()` word under the ABI rule: dirty upper 96 bits or a zero low
+20 bytes revert `TreasuryRewardsNotBound`. / `ArafRewards`'tan hiçbir fonksiyonu durdurmayan `Pausable` ve kullanılmayan
+iki hata kaldırıldı; escrow `rewards()` kelimesini ABI kuralıyla okur (üst bitler kirliyse ya da adres sıfırsa revert).
+
+Measured with `npm --prefix contracts run gas:baseline`; before = commit `db4513e`, after = this change. Only rows that
+changed are listed; the other 24 rows are identical. / Yalnız değişen satırlar; diğer 24 satır aynı.
+
+| Operation | Before | After | Δ gas |
+|---|---:|---:|---:|
+| `recordTradeOutcome_single` | 143,021 | 142,955 | -66 |
+| `claim` | 120,201 | 120,135 | -66 |
+
+- Deltas come from the smaller `ArafRewards` dispatch table (three fewer selectors); no storage access changed.
+  `_requireRewardsBound` runs only on owner calls (`unpause`, post-launch `setTreasury`, `executeTreasuryChange`), not
+  in the table. / Farklar daha küçük dispatch tablosundan; depolama erişimi değişmedi.
+
+| Bytecode (deployed) | Before | After | Δ | EIP-170 headroom |
+|---|---:|---:|---:|---:|
+| `ArafEscrow` | 23,875 | 23,925 | +50 | 651 |
+| `ArafRewards` | 6,836 | 6,525 | -311 | 18,051 |

@@ -317,22 +317,34 @@ describe("ArafRewards global epoch weight accounting", function () {
     expect(await rewards.totalWeight(epoch)).to.equal(makerW + takerW + otherW);
   });
 
-  it("test_allocateEpochRewards_onlyAuthorized", async function () {
+  // [TR] Eski allocateEpochRewards (onlyOwner) kaldırıldı: dağıtımı owner dahil kimse seçemez; vault'tan dönem
+  //      tahsisi yalnız rewards kontratı (finalizeEpochToken) üzerinden çekilir.
+  // [EN] The old owner-only allocateEpochRewards is gone: nobody (owner included) picks the distribution; epoch
+  //      allocations leave the vault only through the rewards contract (finalizeEpochToken).
+  it("test_epochAllocation_onlyAuthorized", async function () {
     const { rewards, vault, token, owner, caller } = await loadFixture(deployFixture);
     await pushRevenue(vault, token, NOTIONAL, 0, 999, NOTIONAL);
 
-    await expect(rewards.connect(caller).allocateEpochRewards(1, await token.getAddress(), 1))
-      .to.be.revertedWithCustomError(rewards, "OwnableUnauthorizedAccount");
+    expect(rewards.interface.getFunction("allocateEpochRewards")).to.equal(null);
+    await expect(vault.connect(caller).transferEpochAllocation(1, await token.getAddress(), 1))
+      .to.be.revertedWithCustomError(vault, "UnauthorizedRewards");
+    await expect(vault.connect(owner).transferEpochAllocation(1, await token.getAddress(), 1))
+      .to.be.revertedWithCustomError(vault, "UnauthorizedRewards");
   });
 
-  it("test_allocateEpochRewards_increases_epochPool", async function () {
-    const { rewards, vault, token, owner } = await loadFixture(deployFixture);
+  it("test_finalize_increases_epochPool_by_epoch_reward_share", async function () {
+    const { rewards, vault, token, caller } = await loadFixture(deployFixture);
+    const epoch = BigInt(Math.floor((await time.latest()) / EPOCH));
     await pushRevenue(vault, token, NOTIONAL, 0, 1000, NOTIONAL);
 
     const alloc = (NOTIONAL * 4000n) / 10000n;
-    await expect(rewards.connect(owner).allocateEpochRewards(2, await token.getAddress(), alloc))
-      .to.emit(rewards, "EpochRewardAllocated");
-    expect(await rewards.epochRewardPool(2, await token.getAddress())).to.equal(alloc);
+    expect(await vault.rewardByEpoch(epoch, await token.getAddress())).to.equal(alloc);
+    await gotoClaimOpen(epoch);
+    await expect(rewards.connect(caller).finalizeEpochToken(epoch, await token.getAddress()))
+      .to.emit(rewards, "EpochRewardAllocated").withArgs(epoch, await token.getAddress(), alloc);
+    expect(await rewards.epochRewardPool(epoch, await token.getAddress())).to.equal(alloc);
+    expect(await vault.rewardByEpoch(epoch, await token.getAddress())).to.equal(0n);
+    expect(await vault.rewardReserve(await token.getAddress())).to.equal(0n);
   });
 
   it("test_claim_reverts_before_epoch_end", async function () {
@@ -356,7 +368,6 @@ describe("ArafRewards global epoch weight accounting", function () {
     await rewards.connect(caller).recordTradeOutcome(18);
 
     await pushRevenue(vault, token, NOTIONAL, 0, 1001, NOTIONAL);
-    await rewards.connect(owner).allocateEpochRewards(currentEpoch, await token.getAddress(), (NOTIONAL * 4000n) / 10000n);
 
     const epochEndPlusOne = ((currentEpoch + 1) * epochDuration) + 1;
     const currentBlock = await ethers.provider.getBlock("latest");
@@ -395,7 +406,6 @@ describe("ArafRewards global epoch weight accounting", function () {
     await setTrade(mockEscrow, trade);
     await rewards.connect(caller).recordTradeOutcome(19);
     await pushRevenue(vault, token, NOTIONAL, 0, 1002, NOTIONAL);
-    await rewards.connect(owner).allocateEpochRewards(epoch, await token.getAddress(), (NOTIONAL * 4000n) / 10000n);
     await gotoClaimOpen(epoch);
     await rewards.connect(owner).finalizeEpochToken(epoch, await token.getAddress());
     await time.increase(DAY);
@@ -414,7 +424,6 @@ describe("ArafRewards global epoch weight accounting", function () {
     await rewards.connect(caller).recordTradeOutcome(20);
     const alloc = (NOTIONAL * 4000n) / 10000n;
     await pushRevenue(vault, token, NOTIONAL, 0, 1003, NOTIONAL);
-    await rewards.connect(owner).allocateEpochRewards(epoch, await token.getAddress(), alloc);
     await gotoClaimOpen(epoch);
     await rewards.connect(owner).finalizeEpochToken(epoch, await token.getAddress());
     await time.increase(DAY);
@@ -433,7 +442,6 @@ describe("ArafRewards global epoch weight accounting", function () {
     await rewards.connect(caller).recordTradeOutcome(40);
     const alloc = (NOTIONAL * 4000n) / 10000n;
     await pushRevenue(vault, token, NOTIONAL, 0, 1040, NOTIONAL);
-    await rewards.connect(owner).allocateEpochRewards(epoch, await token.getAddress(), alloc);
     await gotoClaimOpen(epoch);
     await rewards.connect(owner).finalizeEpochToken(epoch, await token.getAddress());
     await ethers.provider.send("evm_increaseTime", [2 * 24 * 3600]);
@@ -469,7 +477,6 @@ describe("ArafRewards global epoch weight accounting", function () {
 
     await pushRevenue(vault, token, ethers.parseUnits("1000", DECIMALS), 0, 1004, ethers.parseUnits("1000", DECIMALS));
     const alloc = (ethers.parseUnits("1000", DECIMALS) * 4000n) / 10000n;
-    await rewards.connect(owner).allocateEpochRewards(epoch, await token.getAddress(), alloc);
     await gotoClaimOpen(epoch);
     await rewards.connect(owner).finalizeEpochToken(epoch, await token.getAddress());
 
@@ -494,7 +501,6 @@ describe("ArafRewards global epoch weight accounting", function () {
     await setTrade(mockEscrow, t);
     await rewards.connect(caller).recordTradeOutcome(23);
     await pushRevenue(vault, token, NOTIONAL, 0, 1005, NOTIONAL);
-    await rewards.connect(owner).allocateEpochRewards(epoch, await token.getAddress(), (NOTIONAL * 4000n) / 10000n);
     await gotoClaimOpen(epoch);
     await rewards.connect(owner).finalizeEpochToken(epoch, await token.getAddress());
     await time.increase(DAY);
@@ -514,7 +520,6 @@ describe("ArafRewards global epoch weight accounting", function () {
     await setTrade(mockEscrow, t);
     await rewards.connect(caller).recordTradeOutcome(24);
     await pushRevenue(vault, token, NOTIONAL, 0, 1006, NOTIONAL);
-    await rewards.connect(owner).allocateEpochRewards(epoch, await token.getAddress(), (NOTIONAL * 4000n) / 10000n);
     await gotoClaimOpen(epoch);
     await rewards.connect(owner).finalizeEpochToken(epoch, await token.getAddress());
     await time.increase(DAY);
@@ -532,7 +537,6 @@ describe("ArafRewards global epoch weight accounting", function () {
     await setTrade(mockEscrow, t);
     await rewards.connect(caller).recordTradeOutcome(25);
     await pushRevenue(vault, token, NOTIONAL, 0, 1007, NOTIONAL);
-    await rewards.connect(owner).allocateEpochRewards(epoch, await token.getAddress(), (NOTIONAL * 4000n) / 10000n);
     await gotoClaimOpen(epoch);
     await rewards.connect(owner).finalizeEpochToken(epoch, await token.getAddress());
     await time.increase(DAY);
@@ -559,7 +563,8 @@ describe("ArafRewards global epoch weight accounting", function () {
     await vault.connect(owner).fundGlobalRewards(await token.getAddress(), amount, epoch, ethers.id("ext-fund"));
 
     const beforeClaimable = await rewards.claimable(epoch, maker.address, await token.getAddress());
-    await rewards.connect(owner).allocateEpochRewards(epoch, await token.getAddress(), amount);
+    await gotoClaimOpen(epoch);
+    await rewards.connect(caller).finalizeEpochToken(epoch, await token.getAddress());
     const afterClaimable = await rewards.claimable(epoch, maker.address, await token.getAddress());
     expect(afterClaimable).to.be.gt(beforeClaimable);
   });
@@ -598,7 +603,7 @@ describe("ArafRewards global epoch weight accounting", function () {
     expect(await vault.externalFundingByEpoch(epoch, tokenAddr)).to.equal(0n);
   });
 
-  it("security_owner_pause_cannot_block_recording_or_claims", async function () {
+  it("security_owner_cannot_pause_rewards_recording_or_claims", async function () {
     const { rewards, vault, token, mockEscrow, owner, caller, maker, taker } = await loadFixture(deployFixture);
     const tokenAddr = await token.getAddress();
     const now = (await ethers.provider.getBlock("latest")).timestamp;
@@ -612,7 +617,14 @@ describe("ArafRewards global epoch weight accounting", function () {
     await token.connect(owner).approve(await vault.getAddress(), amount);
     await vault.connect(owner).fundGlobalRewards(tokenAddr, amount, epoch, ethers.id("pause-case"));
 
-    await rewards.connect(owner).pause();
+    // [TR] Rewards'ta pause yüzeyi yok (kaldırıldı): ABI'de pause/unpause/paused bulunmaz.
+    // [EN] Rewards has no pause surface (removed): pause/unpause/paused are absent from the ABI.
+    for (const fn of ["pause", "unpause", "paused"]) {
+      expect(rewards.interface.getFunction(fn)).to.equal(null);
+      expect(rewards[fn]).to.equal(undefined);
+    }
+    expect(rewards.interface.getEvent("Paused")).to.equal(null);
+    expect(rewards.interface.getEvent("Unpaused")).to.equal(null);
     await vault.connect(owner).pause();
     await rewards.connect(caller).recordTradeOutcome(61);
 
@@ -641,7 +653,6 @@ describe("ArafRewards global epoch weight accounting", function () {
     await rewards.connect(caller).recordTradeOutcome(27);
     await pushRevenue(vault, token, NOTIONAL, 0, 3000, NOTIONAL);
     const alloc = (NOTIONAL * 4000n) / 10000n;
-    await rewards.connect(owner).allocateEpochRewards(epoch, await token.getAddress(), alloc);
     await gotoClaimOpen(epoch);
     await rewards.connect(owner).finalizeEpochToken(epoch, await token.getAddress());
     await time.increase(DAY);
@@ -662,9 +673,11 @@ describe("ArafRewards global epoch weight accounting", function () {
     await rewards.connect(caller).recordTradeOutcome(31);
     await rewards.connect(caller).recordTradeOutcome(32);
 
-    await pushRevenue(vault, token, 20n, 0, 4000, 20n);
+    // [TR] 13 birim gelirin %40 ödül payı = 5 (taban); havuz 5, ağırlıklar 2:1:1 olduğundan claim'ler 2+1+1, 1 birim kalır.
+    // [EN] 40% reward share of 13 units = 5 (floor); pool 5 with weights 2:1:1 claims 2+1+1, leaving 1 unit of dust.
+    await pushRevenue(vault, token, 13n, 0, 4000, 13n);
     const epochPool = 5n;
-    await rewards.connect(owner).allocateEpochRewards(epoch, await token.getAddress(), epochPool);
+    expect(await vault.rewardByEpoch(epoch, await token.getAddress())).to.equal(epochPool);
 
     await gotoClaimOpen(epoch);
     await rewards.connect(owner).finalizeEpochToken(epoch, await token.getAddress());
@@ -713,7 +726,6 @@ describe("ArafRewards global epoch weight accounting", function () {
     await setTrade(mockEscrow, mkTrade({ tradeId: 90, maker: maker.address, taker: taker.address, tier: 1, terminalAt, paidAt: terminalAt - 100 }));
     await rewards.connect(caller).recordTradeOutcome(90);
     await pushRevenue(vault, token, NOTIONAL, 0, 9090, NOTIONAL);
-    await rewards.connect(owner).allocateEpochRewards(epoch, await token.getAddress(), (NOTIONAL * 4000n) / 10000n);
     await gotoClaimOpen(epoch);
     await rewards.connect(caller).finalizeEpochToken(epoch, await token.getAddress());
     await rewards.connect(maker).claim(epoch, await token.getAddress());

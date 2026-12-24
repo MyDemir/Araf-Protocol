@@ -167,8 +167,11 @@ async function main() {
     const batch = await measure("recordTradeOutcomes_batch10", rewards.recordTradeOutcomes(ids.slice(1)));
     results.recordTradeOutcomes_perTrade = [Math.round(Number(batch.gasUsed) / 10)];
     const epoch = BigInt((await ethers.provider.getBlock("latest")).timestamp) / (await rewards.epochDuration());
-    const reserve = await vault.rewardReserve(tokenAddress);
-    await (await rewards.allocateEpochRewards(epoch, tokenAddress, reserve)).wait();
+    // [TR] Owner tahsisi yok: bu dönemde gelen gelirin ödül payı (rewardByEpoch) finalize'da havuza çekilir.
+    //      Pay 0 ise finalize transfer yapmaz ve ölçüm gerçek akışı temsil etmez; bu yüzden durulur.
+    // [EN] No owner allocation: the epoch's reward share (rewardByEpoch) is pulled in at finalize. A zero share
+    //      would make finalize skip the transfer and misrepresent the real path, so stop instead.
+    if ((await vault.rewardByEpoch(epoch, tokenAddress)) === 0n) throw new Error("gasBaseline: epoch reward share is 0");
     const epochDuration = Number(await rewards.epochDuration());
     const target = (Number(epoch) + 1) * epochDuration + Number(await rewards.claimDelay()) + 60;
     const now = (await ethers.provider.getBlock("latest")).timestamp;

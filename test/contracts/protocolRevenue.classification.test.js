@@ -123,11 +123,11 @@ describe("ArafEscrow protocol revenue classification", function () {
 
     const { factory: Escrow } = await getEscrowFactory();
     const escrow = await Escrow.deploy(owner.address);
-    // [TR] Açılış şartı: hazine escrow() ile bağlı olmalı. MockFakeTreasury bağlıdır ve seçilen tradeId için
-    //      onArafRevenue'yu revert eder; hook hatası yolu böyle sınanır.
-    // [EN] Launch gate: treasury must be wired via escrow(). MockFakeTreasury is wired and reverts onArafRevenue
-    //      for the chosen tradeId, exercising the hook-failure path.
-    const reverter = await (await ethers.getContractFactory("MockFakeTreasury")).deploy(await escrow.getAddress());
+    // [TR] Açılış şartı: hazine escrow() ile bağlı ve rewards() sıfırdan farklı olmalı. MockFakeTreasuryBound ikisini
+    //      de sağlar ve seçilen tradeId için onArafRevenue'yu revert eder; hook hatası yolu böyle sınanır.
+    // [EN] Launch gate: treasury must be wired via escrow() with a non-zero rewards(). MockFakeTreasuryBound satisfies
+    //      both and reverts onArafRevenue for the chosen tradeId, exercising the hook-failure path.
+    const reverter = await (await ethers.getContractFactory("MockFakeTreasuryBound")).deploy(await escrow.getAddress());
     await escrow.connect(owner).setTreasury(await reverter.getAddress());
     await escrow.connect(owner).unpause();
 
