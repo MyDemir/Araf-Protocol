@@ -276,11 +276,14 @@ describe('SSS (homeContent.faq.items)', () => {
     expect(sol).toMatch(/WALLET_AGE_MIN\s*=\s*2 days/);
     // [TR] Düzeltme 1: owner cevabı onlyOwner fonksiyon listesiyle eşleşir; iptal "nötr" değil; yakım hazineye gider.
     const ownerFns = [...sol.matchAll(/function (\w+)\([^)]*\)[^{;]*\bonlyOwner\b/gs)].map((m) => m[1]).sort();
-    expect(ownerFns).toEqual(['pause', 'setCooldownConfig', 'setFeeConfig', 'setReputationPolicy', 'setReputationTierThresholds', 'setTokenConfig', 'setTreasury', 'unpause']);
+    expect(ownerFns).toEqual(['cancelTreasuryChange', 'executeTreasuryChange', 'pause', 'setCooldownConfig', 'setFeeConfig', 'setReputationPolicy', 'setReputationTierThresholds', 'setTokenConfig', 'setTreasury', 'unpause']);
     const ownerEn = en.find((i) => i.q === 'What can the contract owner do?').a;
     const ownerTr = tr.find((i) => i.q.startsWith('Kontrat sahibi')).a;
     for (const re of [/fees/, /cooldowns/, /supported tokens/, /reputation policy/, /tier thresholds/, /treasury/, /pause/]) expect(ownerEn).toMatch(re);
     for (const re of [/Ücreti/, /bekleme/, /token/, /itibar politikasını/, /tier eşiklerini/, /hazine/, /duraklat/]) expect(ownerTr).toMatch(re);
+    expect(sol).toMatch(/TREASURY_CHANGE_DELAY\s*=\s*7 days/);
+    expect(ownerEn).toMatch(/7 days/);
+    expect(ownerTr).toMatch(/7 gün/);
     expect(en.find((i) => i.q === 'How does mutual cancel work?').a).not.toMatch(/neutral/i);
     expect(tr.find((i) => i.q.startsWith('Karşılıklı iptal')).a).not.toMatch(/nötr/i);
     expect(sol).toMatch(/mutualCancelPenaltyPts\s*=\s*20/);
