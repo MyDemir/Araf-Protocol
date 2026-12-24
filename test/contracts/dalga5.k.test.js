@@ -423,8 +423,10 @@ describe("Dalga 5 K paketi: rewards and vault", function () {
     });
   });
 
-  describe("K3-05 (documented) permissionless finalize front-runs a late allocation", function () {
-    it("after recordingDeadline anyone finalizes; a later allocateEpochRewards reverts EpochTokenFinalized", async function () {
+  // [TR] K3-05 artık geç tahsis yolu yok (allocateEpochRewards kaldırıldı): finalize kesindir, tekrar finalize edilemez.
+  // [EN] K3-05: there is no late allocation path anymore (allocateEpochRewards removed): finalize is final.
+  describe("K3-05 (documented) permissionless finalize closes the epoch for good", function () {
+    it("after recordingDeadline anyone finalizes; there is no allocate path and a second finalize reverts", async function () {
       const c = await loadFixture(rewardsFixture);
       const [, , , anyone] = await ethers.getSigners();
       const epoch = await c.rewards.currentEpoch();
@@ -432,8 +434,9 @@ describe("Dalga 5 K paketi: rewards and vault", function () {
       await time.increaseTo(deadline);
       const tokenAddr = "0x0000000000000000000000000000000000000001";
       await c.rewards.connect(anyone).finalizeEpochToken(epoch, tokenAddr);
-      await expect(c.rewards.connect(c.owner).allocateEpochRewards(epoch, tokenAddr, 1n))
-        .to.be.revertedWithCustomError(c.rewards, "EpochTokenFinalized");
+      expect(c.rewards.interface.getFunction("allocateEpochRewards")).to.equal(null);
+      await expect(c.rewards.connect(c.owner).finalizeEpochToken(epoch, tokenAddr))
+        .to.be.revertedWithCustomError(c.rewards, "EpochTokenAlreadyFinalized");
     });
   });
 

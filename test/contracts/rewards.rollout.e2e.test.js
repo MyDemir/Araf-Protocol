@@ -61,9 +61,6 @@ describe('Proof of Peace Rewards rollout safety e2e', function () {
 
     await pushRevenue(vault, token, NOTIONAL, 0, 1, NOTIONAL);
 
-    const allocation = (NOTIONAL * 4000n) / 10000n;
-    await rewards.connect(owner).allocateEpochRewards(epoch, await token.getAddress(), allocation);
-
     // Absolute: talep penceresi (7 gün) dönemden kısa; göreli atlama pencereyi aşabilir.
     await time.increaseTo(Number((epoch + 1n) * epochDuration + (await rewards.claimDelay()) + 10n));
     await rewards.connect(owner).finalizeEpochToken(epoch, await token.getAddress());
@@ -88,7 +85,8 @@ describe('Proof of Peace Rewards rollout safety e2e', function () {
 
     await pushRevenue(vault, token, NOTIONAL, 1, 2, NOTIONAL);
     const allocation = (NOTIONAL * 4000n) / 10000n;
-    await rewards.connect(owner).allocateEpochRewards(epoch, await token.getAddress(), allocation);
+    await time.increaseTo(Number((epoch + 1n) * epochDuration + (await rewards.claimDelay()) + 10n));
+    await rewards.connect(owner).finalizeEpochToken(epoch, await token.getAddress());
 
     expect(await rewards.totalWeight(epoch)).to.equal(0n);
     expect(await rewards.epochRewardPool(epoch, await token.getAddress())).to.equal(allocation);
@@ -111,7 +109,6 @@ describe('Proof of Peace Rewards rollout safety e2e', function () {
     await token.connect(sponsor).approve(await vault.getAddress(), fundAmount);
     await vault.connect(sponsor).fundGlobalRewards(await token.getAddress(), fundAmount, epoch, ethers.id('e2e-fund'));
 
-    await rewards.connect(owner).allocateEpochRewards(epoch, await token.getAddress(), fundAmount);
     // Absolute: talep penceresi (7 gün) dönemden kısa; göreli atlama pencereyi aşabilir.
     await time.increaseTo(Number((epoch + 1n) * epochDuration + (await rewards.claimDelay()) + 10n));
     await rewards.connect(owner).finalizeEpochToken(epoch, await token.getAddress());
@@ -137,7 +134,10 @@ describe('Proof of Peace Rewards rollout safety e2e', function () {
     const { sponsor, token, vault, rewards } = await loadFixture(fixture);
     const f = (name) => rewards.interface.getFunction(name);
     expect(f('recordTradeOutcome')).to.not.equal(null);
-    expect(f('allocateEpochRewards')).to.not.equal(null);
+    expect(f('finalizeEpochToken')).to.not.equal(null);
+    // [TR] Dönem dağıtımında owner/sponsor seçimi yok: allocateEpochRewards kaldırıldı.
+    // [EN] No owner/sponsor choice in epoch distribution: allocateEpochRewards was removed.
+    expect(rewards.interface.getFunction('allocateEpochRewards')).to.equal(null);
     expect(rewards.interface.getFunction('setUserWeight')).to.equal(null);
     expect(rewards.interface.getFunction('setRecipient')).to.equal(null);
     expect(rewards.interface.getFunction('setMultiplier')).to.equal(null);
@@ -145,7 +145,7 @@ describe('Proof of Peace Rewards rollout safety e2e', function () {
     await token.mint(sponsor.address, NOTIONAL);
     await token.connect(sponsor).approve(await vault.getAddress(), NOTIONAL);
     await expect(
-      rewards.connect(sponsor).allocateEpochRewards(0, await token.getAddress(), 1)
-    ).to.be.revertedWithCustomError(rewards, 'OwnableUnauthorizedAccount');
+      vault.connect(sponsor).transferEpochAllocation(0, await token.getAddress(), 1)
+    ).to.be.revertedWithCustomError(vault, 'UnauthorizedRewards');
   });
 });

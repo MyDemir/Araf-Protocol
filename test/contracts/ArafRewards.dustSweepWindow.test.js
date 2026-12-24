@@ -65,9 +65,10 @@ describe("ArafRewards dust sweep claim window", function () {
     await mockEscrow.setRewardableTrade(1, mkTrade({ tradeId: 1, maker: maker.address, taker: taker.address, terminalAt, paidAt }));
     await rewards.connect(owner).recordTradeOutcome(1);
 
-    await pushRevenue(vault, token, 12n, 0, 9001, 12n);
-
-    await rewards.connect(owner).allocateEpochRewards(epoch, await token.getAddress(), 3n);
+    // [TR] 8 birim gelirin %40 ödül payı = 3 (taban); dönem havuzu finalize ile 3 olur, iki eşit ağırlık 1+1 alır.
+    // [EN] 40% reward share of 8 units = 3 (floor); finalize sets the epoch pool to 3, two equal weights claim 1+1.
+    await pushRevenue(vault, token, 8n, 0, 9001, 8n);
+    expect(await vault.rewardByEpoch(epoch, await token.getAddress())).to.equal(3n);
     const epochEndPlusOne = ((epoch + 1) * epochDuration) + 1;
     await ethers.provider.send("evm_increaseTime", [Math.max(1, epochEndPlusOne - now)]);
     await ethers.provider.send("evm_mine", []);
