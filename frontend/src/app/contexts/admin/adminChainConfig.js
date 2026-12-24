@@ -27,9 +27,9 @@ export const VAULT_ADMIN_ABI = parseAbi([
   'function rewardReserve(address) view returns (uint256)',
 ]);
 
+// [TR] ArafRewards'ta pause yüzeyi yok (kaldırıldı); paused okunmaz. [EN] ArafRewards has no pause surface; paused is not read.
 export const REWARDS_ADMIN_ABI = parseAbi([
   'function owner() view returns (address)',
-  'function paused() view returns (bool)',
   'function currentEpoch() view returns (uint256)',
   'function epochDuration() view returns (uint256)',
   'function claimDelay() view returns (uint256)',
@@ -99,9 +99,8 @@ export async function readProtocolConfig({ publicClient, escrowAddress, vaultAdd
   })() : null;
 
   const rewards = isAddress(rewardsAddress) ? await (async () => {
-    const [owner, paused, currentEpoch, epochDuration, claimDelay, claimWindow] = await Promise.all([
+    const [owner, currentEpoch, epochDuration, claimDelay, claimWindow] = await Promise.all([
       read(rewardsAddress, REWARDS_ADMIN_ABI, 'owner'),
-      read(rewardsAddress, REWARDS_ADMIN_ABI, 'paused'),
       read(rewardsAddress, REWARDS_ADMIN_ABI, 'currentEpoch'),
       read(rewardsAddress, REWARDS_ADMIN_ABI, 'epochDuration'),
       read(rewardsAddress, REWARDS_ADMIN_ABI, 'claimDelay'),
@@ -111,7 +110,6 @@ export async function readProtocolConfig({ publicClient, escrowAddress, vaultAdd
       address: rewardsAddress,
       owner,
       ownerKind: await ownerKind(publicClient, owner),
-      paused,
       currentEpoch: currentEpoch ?? null,
       epochDurationSec: epochDuration != null ? Number(epochDuration) : null,
       claimDelaySec: claimDelay != null ? Number(claimDelay) : null,
