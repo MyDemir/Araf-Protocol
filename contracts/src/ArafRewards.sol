@@ -3,7 +3,6 @@ pragma solidity ^0.8.24;
 
 import "@openzeppelin/contracts/access/Ownable.sol";
 import "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
-import "@openzeppelin/contracts/utils/Pausable.sol";
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import "./ArafRevenueVault.sol";
@@ -50,13 +49,12 @@ interface IArafEscrowRewardView {
         returns (RewardableTradeView memory);
 }
 
-contract ArafRewards is Ownable, ReentrancyGuard, Pausable {
+contract ArafRewards is Ownable, ReentrancyGuard {
     using SafeERC20 for IERC20;
     error AlreadyRecorded();
     error NonTerminalOutcome();
     error DirectEscrowNotRewardable();
     error TierZeroNotRewardable();
-    error NotAllocationSource();
     error EpochNotEnded();
     error ClaimDelayActive();
     error ClaimWindowActive();
@@ -67,7 +65,6 @@ contract ArafRewards is Ownable, ReentrancyGuard, Pausable {
     error ZeroAmount();
     error EpochTokenNotFinalized();
     error EpochTokenAlreadyFinalized();
-    error EpochTokenFinalized();
     error InvalidRecipient();
     error EpochDustAlreadySwept();
     error NothingToSweep();
@@ -304,9 +301,6 @@ contract ArafRewards is Ownable, ReentrancyGuard, Pausable {
         if (uWeight == 0) return 0;
         return (epochRewardPool[epoch][token] * uWeight) / tWeight;
     }
-
-    function pause() external onlyOwner { _pause(); }
-    function unpause() external onlyOwner { _unpause(); }
 
     function _recordingDeadline(uint256 epoch) internal pure returns (uint256) {
         return (epoch + 1) * epochDuration + claimDelay;

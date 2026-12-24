@@ -54,16 +54,17 @@ describe("Epoch reward share is automatic (no owner allocation)", function () {
     expect(rewards.interface.getFunction("finalizeEpochToken")).to.not.equal(null);
     expect(vault.interface.getFunction("rewardByEpoch")).to.not.equal(null);
     expect(await vault.EPOCH_DURATION()).to.equal(await rewards.epochDuration());
-    // [TR] Owner'ın yalnız pause/unpause + Ownable yönetimi kalır; tahsis miktarı/dönemi alan fonksiyon yok.
-    // [EN] Only pause/unpause + Ownable admin remain for the owner; nothing takes an allocation amount/epoch.
+    // [TR] Owner'ın yalnız Ownable yönetimi kalır (pause/unpause kaldırıldı); tahsis miktarı/dönemi alan fonksiyon yok.
+    // [EN] Only Ownable admin remains for the owner (pause/unpause removed); nothing takes an allocation amount/epoch.
     const ownerish = rewards.interface.fragments
       .filter((f) => f.type === "function" && f.stateMutability !== "view" && f.stateMutability !== "pure")
       .map((f) => f.name)
       .sort();
     expect(ownerish).to.deep.equal([
-      "claim", "finalizeEpochToken", "pause", "recordTradeOutcome", "recordTradeOutcomes",
-      "renounceOwnership", "sweepEpochDust", "transferOwnership", "unpause",
+      "claim", "finalizeEpochToken", "recordTradeOutcome", "recordTradeOutcomes",
+      "renounceOwnership", "sweepEpochDust", "transferOwnership",
     ]);
+    expect(rewards.interface.getFunction("paused")).to.equal(null);
   });
 
   it("(b) epoch E's reward share goes only to E; finalizing E+1 cannot take it", async function () {

@@ -603,7 +603,7 @@ describe("ArafRewards global epoch weight accounting", function () {
     expect(await vault.externalFundingByEpoch(epoch, tokenAddr)).to.equal(0n);
   });
 
-  it("security_owner_pause_cannot_block_recording_or_claims", async function () {
+  it("security_owner_cannot_pause_rewards_recording_or_claims", async function () {
     const { rewards, vault, token, mockEscrow, owner, caller, maker, taker } = await loadFixture(deployFixture);
     const tokenAddr = await token.getAddress();
     const now = (await ethers.provider.getBlock("latest")).timestamp;
@@ -617,7 +617,14 @@ describe("ArafRewards global epoch weight accounting", function () {
     await token.connect(owner).approve(await vault.getAddress(), amount);
     await vault.connect(owner).fundGlobalRewards(tokenAddr, amount, epoch, ethers.id("pause-case"));
 
-    await rewards.connect(owner).pause();
+    // [TR] Rewards'ta pause yüzeyi yok (kaldırıldı): ABI'de pause/unpause/paused bulunmaz.
+    // [EN] Rewards has no pause surface (removed): pause/unpause/paused are absent from the ABI.
+    for (const fn of ["pause", "unpause", "paused"]) {
+      expect(rewards.interface.getFunction(fn)).to.equal(null);
+      expect(rewards[fn]).to.equal(undefined);
+    }
+    expect(rewards.interface.getEvent("Paused")).to.equal(null);
+    expect(rewards.interface.getEvent("Unpaused")).to.equal(null);
     await vault.connect(owner).pause();
     await rewards.connect(caller).recordTradeOutcome(61);
 
