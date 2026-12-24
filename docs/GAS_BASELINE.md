@@ -7,6 +7,8 @@ ArafRevenueVault, rewards connected, warm wallets, median of repeated runs). Val
 rewards bağlı, ısınmış cüzdanlar, tekrarların medyanı). Değerler `gasUsed`'dır.
 
 > Güncel değerler / Current values: "Launch gate (2026-12-23)" bölümündeki tablo / table (en altta / at the bottom).
+> "Epoch reward share is automatic (2026-12-24)" bölümündeki "After" satırları bu tabloyu günceller / its "After"
+> rows supersede that table.
 
 ## Storage packing (2026-09)
 
