@@ -2,6 +2,7 @@ const { expect } = require("chai");
 const { ethers } = require("hardhat");
 const { loadFixture, time } = require("@nomicfoundation/hardhat-network-helpers");
 const { deployEscrowWithLibraries } = require("../../contracts/scripts/deploy");
+const { bindMockRewards } = require("./helpers/launch");
 
 // [TR] BLG-FL-0001: hazine işlem doğduğunda sabitlenir (tradeTreasury). Owner sonradan setTreasury ile sahte bir
 //      hazine bağlasa da açık işlemlerin geliri ve hook çağrıları sabit hazineye gider; sahte hazine açık işlemi
@@ -52,6 +53,10 @@ describe("BLG-FL-0001: işlem başına sabit hazine (tradeTreasury)", function (
     const vault = await Vault.deploy(escrowAddr, fin.address, owner.address);
     const vault2 = await Vault.deploy(escrowAddr, fin.address, owner.address);
     await escrow.setTreasury(await vault.getAddress());
+    // [TR] Açılış şartı: rewards bağlı olmalı (TreasuryRewardsNotBound); vault2 de açılış sonrası hazine olacağı için bağlanır.
+    // [EN] Launch gate: rewards must be bound (TreasuryRewardsNotBound); vault2 is bound too as a post-launch treasury.
+    await bindMockRewards(vault);
+    await bindMockRewards(vault2);
     await escrow.unpause(); // [TR] açılış şartı: hazine bağlı vault [EN] launch gate: treasury is the wired vault
     await escrow.setTokenConfig(await token.getAddress(), true, true, true, 6, [U(1500), U(15000), U(75000), U(300000)]);
     await escrow.setCooldownConfig(0, 0);
@@ -93,7 +98,7 @@ describe("BLG-FL-0001: işlem başına sabit hazine (tradeTreasury)", function (
   // [TR] Hazine zaman kilidi: açılıştan sonra bu yalnız öneridir; çağıran 7 gün sonra executeTreasuryChange yapar.
   // [EN] Treasury timelock: after launch this only proposes; the caller runs executeTreasuryChange 7 days later.
   async function deployFake(c) {
-    const fake = await (await ethers.getContractFactory("MockFakeTreasury")).deploy(await c.escrow.getAddress());
+    const fake = await (await ethers.getContractFactory("MockFakeTreasuryBound")).deploy(await c.escrow.getAddress());
     await c.escrow.setTreasury(await fake.getAddress());
     return fake;
   }

@@ -3,7 +3,7 @@ const { ethers, network } = require("hardhat");
 const { time, loadFixture } = require("@nomicfoundation/hardhat-network-helpers");
 const { deployEscrowWithLibraries, getEscrowFactory } = require("../../contracts/scripts/deploy");
 const { deployRevenueEscrow, pushRevenue } = require("./helpers/revenue");
-const { applyTreasuryChange } = require("./helpers/launch");
+const { applyTreasuryChange, bindMockRewards } = require("./helpers/launch");
 
 // [TR] Dalga 5 kontrat paketi (K): kullanıcı onaylı davranış değişiklikleri ve temizlikler.
 // [EN] Wave 5 contract package (K): user-approved behaviour changes and cleanups.
@@ -24,6 +24,7 @@ async function base() {
     await escrow.getAddress(), finalTreasury.address, owner.address
   );
   await escrow.setTreasury(await vault.getAddress());
+  const rewardsBinding = await bindMockRewards(vault); // [TR] açılış şartı: rewards bağlı [EN] launch gate: rewards bound
   await escrow.unpause(); // [TR] açılış şartı: hazine bağlı vault [EN] launch gate: treasury is the wired vault
   await escrow.setTokenConfig(await token.getAddress(), true, true, true, 6, [U(1500), U(15000), U(75000), U(300000)]);
   await escrow.setCooldownConfig(0, 0);
@@ -33,7 +34,7 @@ async function base() {
     await escrow.connect(w).registerWallet();
   }
   await time.increase(2 * DAY + 1);
-  return { owner, finalTreasury, maker, taker, helper, other, eoa, helper2, token, escrow, vault };
+  return { owner, finalTreasury, maker, taker, helper, other, eoa, helper2, token, escrow, vault, rewardsBinding };
 }
 
 function parseAll(receipt, iface) {
@@ -122,7 +123,7 @@ describe("Dalga 5 K paketi / Wave 5 contract package", function () {
 
     it("treasury hook already sees the terminal snapshot and reputation (no stale read-only window)", async function () {
       const c = await loadFixture(base);
-      const probe = await (await ethers.getContractFactory("MockRevenueProbe")).deploy(await c.escrow.getAddress());
+      const probe = await (await ethers.getContractFactory("MockRevenueProbeBound")).deploy(await c.escrow.getAddress());
       await applyTreasuryChange(c.escrow, await probe.getAddress()); // [TR] açılış sonrası: 7 gün zaman kilidi [EN] post-launch: 7-day timelock
       await probe.setProbeWallet(c.maker.address);
       expect(await c.escrow.getFirstSuccessfulTradeAt(c.maker.address)).to.equal(0n);
@@ -291,7 +292,7 @@ describe("Dalga 5 K paketi / Wave 5 contract package", function () {
   describe("K3-09 a failed revenue intent surfaces its root cause", function () {
     it("intent revert data is carried in RevenueIntentFailed(bytes); the exit still reverts", async function () {
       const c = await loadFixture(base);
-      const bad = await (await ethers.getContractFactory("MockRevenueIntentReverter")).deploy(await c.escrow.getAddress());
+      const bad = await (await ethers.getContractFactory("MockRevenueIntentReverterBound")).deploy(await c.escrow.getAddress());
       await applyTreasuryChange(c.escrow, await bad.getAddress()); // [TR] açılış sonrası: 7 gün zaman kilidi [EN] post-launch: 7-day timelock
       const tid = await sellTrade(c, U(100));
       await c.escrow.connect(c.taker).reportPayment(tid, "Qm");
@@ -311,7 +312,7 @@ describe("Dalga 5 K1-06 CEI: every revenue-producing terminal path", function ()
   // [TR] BLG-FL-0001: hazine işlem doğarken sabitlenir; probe işlem açılmadan önce bağlanır.
   // [EN] BLG-FL-0001: the treasury is pinned at trade birth, so the probe is wired before the trade opens.
   async function withProbe(c, wallet) {
-    const probe = await (await ethers.getContractFactory("MockRevenueProbe")).deploy(await c.escrow.getAddress());
+    const probe = await (await ethers.getContractFactory("MockRevenueProbeBound")).deploy(await c.escrow.getAddress());
     await applyTreasuryChange(c.escrow, await probe.getAddress()); // [TR] 7 gün zaman kilidi [EN] 7-day timelock
     if (wallet) await probe.setProbeWallet(wallet);
     return probe;

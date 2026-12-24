@@ -3,6 +3,7 @@ const { ethers, network } = require("hardhat");
 const { loadFixture, time } = require("@nomicfoundation/hardhat-network-helpers");
 const { anyValue } = require("@nomicfoundation/hardhat-chai-matchers/withArgs");
 const { deployEscrowWithLibraries } = require("../../contracts/scripts/deploy");
+const { bindMockRewards } = require("./helpers/launch");
 
 // [TR] Hazine zaman kilidi (kullanıcı kararı "7 gün bekleme"): açılıştan (ilk unpause) önce setTreasury kurulum için
 //      anında uygular; sonra yalnız önerir, executeTreasuryChange 7 gün sonra uygular, cancelTreasuryChange iptal eder.
@@ -39,6 +40,9 @@ describe("Hazine zaman kilidi / treasury timelock (TREASURY_CHANGE_DELAY)", func
     const vault = await Vault.deploy(escrowAddr, fin.address, owner.address);
     const vault2 = await Vault.deploy(escrowAddr, fin.address, owner.address);
     const vault3 = await Vault.deploy(escrowAddr, fin.address, owner.address);
+    // [TR] Açılış şartı: unpause ve açılış sonrası hazine değişikliği rewards bağlı vault ister (TreasuryRewardsNotBound).
+    // [EN] Launch gate: unpause and post-launch treasury changes require a vault with rewards bound (TreasuryRewardsNotBound).
+    for (const v of [vault, vault2, vault3]) await bindMockRewards(v);
     await escrow.setTokenConfig(await token.getAddress(), true, true, true, 6, [U(1500), U(15000), U(75000), U(300000)]);
     await escrow.setCooldownConfig(0, 0);
     for (const w of [maker, taker]) {

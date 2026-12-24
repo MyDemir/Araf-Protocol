@@ -2,6 +2,7 @@ const { expect } = require("chai");
 const { ethers } = require("hardhat");
 const { time, loadFixture } = require("@nomicfoundation/hardhat-network-helpers");
 const { deployEscrowWithLibraries } = require("../../contracts/scripts/deploy");
+const { bindMockRewards } = require("./helpers/launch");
 
 // [TR] Dalga 2 / K3-01: decayReputation ancak hem ban bitiminden hem son olumsuz olaydan (lastNegativeEventAt)
 //      sonra temiz dönem geçince af verir. Senaryo denetim repro'sundan (dogrulama/kontrat-repro.test.js "K3-01").
@@ -31,6 +32,7 @@ async function base() {
     await escrow.getAddress(), fin.address, owner.address
   );
   await escrow.setTreasury(await vault.getAddress());
+  await bindMockRewards(vault); // [TR] açılış şartı: rewards bağlı [EN] launch gate: rewards bound
   await escrow.unpause(); // [TR] açılış şartı: hazine bağlı vault [EN] launch gate: treasury is the wired vault
   await escrow.setTokenConfig(await token.getAddress(), true, true, true, 6, [U(1500), U(15000), U(75000), U(300000)]);
   await escrow.setCooldownConfig(0, 0);

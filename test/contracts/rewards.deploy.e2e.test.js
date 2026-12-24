@@ -10,6 +10,7 @@ const path = require('path');
 const deployScript = require('../../contracts/scripts/deploy');
 const rewardsScript = require('../../contracts/scripts/deployRewards');
 const rewardsOps = require('../../contracts/scripts/rewardsOps');
+const { bindMockRewards } = require('./helpers/launch');
 
 describe('deploy.js + deployRewards.js end-to-end (hardhat)', function () {
   this.timeout(120000);
@@ -241,6 +242,7 @@ describe('deploy.js + deployRewards.js end-to-end (hardhat)', function () {
     );
     const interimAddr = await interim.getAddress();
     await (await escrow.connect(deployer).setTreasury(interimAddr)).wait();
+    await bindMockRewards(interim, deployer); // [TR] açılış şartı: rewards bağlı [EN] launch gate: rewards bound
     await (await escrow.connect(deployer).unpause()).wait();
     expect(await escrow.launched()).to.equal(true);
 
