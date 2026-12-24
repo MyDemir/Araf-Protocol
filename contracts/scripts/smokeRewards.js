@@ -57,6 +57,22 @@ async function main() {
   // [EN] rewardReserve is only credited by escrow revenue (may be 0 here); use at least 1 so ZeroAmount cannot mask the check.
   const probeAmount = reserve > 0n ? reserve : 1n;
   const tokenAddress = await token.getAddress();
+
+  // [TR] Dönem tahsisinde owner seçimi yok: allocateEpochRewards ABI'de olmamalı, vault ile rewards aynı dönem saatini
+  //      kullanmalı ve dönem payı yalnız rewards kontratı (finalizeEpochToken) üzerinden çekilebilmeli.
+  // [EN] No owner choice in epoch allocation: allocateEpochRewards must be absent, vault and rewards share one epoch
+  //      clock, and the epoch share can only be pulled through the rewards contract (finalizeEpochToken).
+  if (rewards.interface.getFunction('allocateEpochRewards') !== null) {
+    throw new Error('allocateEpochRewards must not exist (epoch reward share is automatic)');
+  }
+  if ((await vault.EPOCH_DURATION()) !== (await rewards.epochDuration())) {
+    throw new Error('vault.EPOCH_DURATION != rewards.epochDuration');
+  }
+  const epochNow = await rewards.currentEpoch();
+  await expectCustomRevert(
+    () => vault.transferEpochAllocation(epochNow, tokenAddress, 1n),
+    vault.interface, 'UnauthorizedRewards'
+  );
   await expectCustomRevert(
     () => vault.withdrawTreasuryShare(tokenAddress, probeAmount, user.address),
     vault.interface, 'InsufficientTreasuryReserve'
