@@ -448,3 +448,28 @@ gain one extra staticcall; they are not in the baseline table. / Owner çağrıl
 | Bytecode (deployed) | Before | After | Δ | EIP-170 headroom |
 |---|---:|---:|---:|---:|
 | `ArafEscrow` | 23,704 | 23,875 | +171 | 701 |
+
+## Rewards pause removed + ABI-rule rewards() read (2026-12-24) / Rewards pause kaldırıldı + rewards() ABI kuralıyla okunur
+
+`ArafRewards`: `Pausable` (no function used `whenNotPaused`), `pause()`, `unpause()`, `paused()`, `Paused`/`Unpaused`
+and the unused errors `NotAllocationSource`, `EpochTokenFinalized` are removed (user decision "Kaldır").
+`ArafEscrow._requireRewardsBound` now reads the `rewards()` word under the ABI rule: dirty upper 96 bits or a zero low
+20 bytes revert `TreasuryRewardsNotBound`. / `ArafRewards`'tan hiçbir fonksiyonu durdurmayan `Pausable` ve kullanılmayan
+iki hata kaldırıldı; escrow `rewards()` kelimesini ABI kuralıyla okur (üst bitler kirliyse ya da adres sıfırsa revert).
+
+Measured with `npm --prefix contracts run gas:baseline`; before = commit `db4513e`, after = this change. Only rows that
+changed are listed; the other 24 rows are identical. / Yalnız değişen satırlar; diğer 24 satır aynı.
+
+| Operation | Before | After | Δ gas |
+|---|---:|---:|---:|
+| `recordTradeOutcome_single` | 143,021 | 142,955 | -66 |
+| `claim` | 120,201 | 120,135 | -66 |
+
+- Deltas come from the smaller `ArafRewards` dispatch table (three fewer selectors); no storage access changed.
+  `_requireRewardsBound` runs only on owner calls (`unpause`, post-launch `setTreasury`, `executeTreasuryChange`), not
+  in the table. / Farklar daha küçük dispatch tablosundan; depolama erişimi değişmedi.
+
+| Bytecode (deployed) | Before | After | Δ | EIP-170 headroom |
+|---|---:|---:|---:|---:|
+| `ArafEscrow` | 23,875 | 23,925 | +50 | 651 |
+| `ArafRewards` | 6,836 | 6,525 | -311 | 18,051 |
