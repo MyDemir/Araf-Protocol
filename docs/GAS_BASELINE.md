@@ -431,3 +431,20 @@ Only rows that changed are listed; all other rows of the 2026-12-24 epoch sectio
 | Bytecode (deployed) | Before | After | Δ | EIP-170 headroom |
 |---|---:|---:|---:|---:|
 | `ArafEscrow` | 23,056 | 23,704 | +648 | 872 |
+
+## Launch gate: rewards must be bound (2026-12-24) / Açılış şartı: rewards bağlı olmalı
+
+`unpause()` now also requires the treasury vault's `rewards()` to be non-zero (staticcall; failure, short return or
+`address(0)` reverts `TreasuryRewardsNotBound(treasury)`). After launch, `setTreasury` (proposal) and
+`executeTreasuryChange` apply the same check; pre-launch `setTreasury` does not (setup order: `setTreasury` →
+`vault.setRewards` → `unpause`). / `unpause()` artık hazine vault'unun `rewards()` değerinin sıfırdan farklı olmasını da
+ister; açılıştan sonra öneri ve execute da aynı kontrolü yapar. Açılış öncesi `setTreasury` yapmaz.
+
+Measured with `npm --prefix contracts run gas:baseline`; before = commit `c28168d`, after = this change.
+All 26 rows are identical (no new external selector, no trade-path change). / 26 satırın hepsi aynı (yeni harici
+seçici yok, işlem yolları değişmedi). Owner-only calls (`unpause`, post-launch `setTreasury`, `executeTreasuryChange`)
+gain one extra staticcall; they are not in the baseline table. / Owner çağrılarına bir staticcall eklenir; tabloda yok.
+
+| Bytecode (deployed) | Before | After | Δ | EIP-170 headroom |
+|---|---:|---:|---:|---:|
+| `ArafEscrow` | 23,704 | 23,875 | +171 | 701 |

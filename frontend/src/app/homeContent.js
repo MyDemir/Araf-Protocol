@@ -95,7 +95,7 @@ const TR = {
       { key: 'tier', title: 'Zincir üstü itibar ve tier', text: 'Beş kademe (0–4). Tier 0’da teminat yoktur; Tier 1’den 4’e çıktıkça teminat düşer (satıcı %8→%2, alıcı %10→%2). Tier 1 ve üstünde temiz sicil (risk puanı yok, en az bir başarılı işlem) oranı 1 yüzde puan düşürür; herhangi bir risk puanı 3 yüzde puan artırır.' },
       // ArafEscrow.sol:558, :583, :628, :659 whenNotPaused (yalnız bunlar). Çıkışlar taraf hareketi bekler; garanti verilmez.
       { key: 'pause', title: 'Duraklatma yalnız yeni işlemi durdurur', text: 'Duraklatma yeni emir ve eşleşmeyi engeller; açık işlemlerin çıkış fonksiyonları duraklatmadan etkilenmez.' },
-      // README.md "Trust boundaries"; ArafEscrow.sol:877 tradeTreasury, :1389 _payout, :1837 setTreasury, :1909 setFeeConfig, :310 MAX_FEE_CONFIG_BPS = 2000
+      // README.md "Trust boundaries"; ArafEscrow.sol:877 tradeTreasury, :1389 _payout, :1841 setTreasury, :1936 setFeeConfig, :310 MAX_FEE_CONFIG_BPS = 2000
       { key: 'owner', title: 'Sahip taraf payını alamaz', text: 'Sahip yalnız hazineye giden payı alabilir: ücretler, hazineye giden cezalar, erime ve süresi dolan itirazda hazineye aktarılan tutar. Alıcının ve satıcının payını alamaz; işlemin hazinesi açılışta sabitlenir. Ücretleri (taraf başına en fazla %20) ve ayarları değiştirebilir; işlemin sonucunu seçemez.' },
     ],
   },
@@ -126,7 +126,7 @@ const TR = {
       { q: 'Neden tier ve teminat var?', a: 'Tier sistemi yeni cüzdanların emir büyüklüğünü sınırlar; teminatlar kötü niyeti pahalı hale getirir. Temiz sicil teminatı %1 düşürür, risk puanı %3 artırır.' },
       // ArafEscrow.sol:263-264, :757-758
       { q: 'Ücret ne kadar?', a: 'Başarılı işlemde kontrat {fee} ücret keser.', aNoFee: 'Ücret oranı kontratta tanımlıdır ve emir oluşturulurken sabitlenir.' },
-      // ArafEscrow.sol:592, :614, :663, :691 (whenNotPaused yalnız create/fill), :1837-1893 (setTreasury, executeTreasuryChange, cancelTreasuryChange, _requireWiredTreasury: escrow() eşleşmesi), :1909 setFeeConfig, :1926, :1941, :1978, :2009, :2038, :2051; README.md "Trust boundaries"
+      // ArafEscrow.sol:592, :614, :663, :691 (whenNotPaused yalnız create/fill), :1841-1920 (setTreasury, executeTreasuryChange, cancelTreasuryChange, _requireWiredTreasury: escrow() eşleşmesi, _requireRewardsBound: rewards() bağlı), :1936 setFeeConfig, :1953, :1968, :2005, :2036, :2065, :2081; README.md "Trust boundaries"
       { q: 'Kontrat sahibi (owner) neler yapabilir?', a: 'Ücreti (taraf başına en çok %20), işlemler arası bekleme süresini, desteklenen token\'ları ve token bazlı tutar tavanlarını, itibar politikasını ve tier eşiklerini ayarlayabilir; yeni işlemlerin hazine adresini, bu escrow\'a bağlı olduğunu bildiren bir kontratla değiştirebilir (açık işlemlerin hazinesi değişmez; ancak bu kontrat gerçek kasa değilse, sonradan açılan işlemlerde hazineye ödeme yapan çıkışlar durdurulabilir); yeni emir ve dolumları duraklatabilir. Açılıştan sonra hazine değişikliği ancak 7 gün bekledikten sonra uygulanabilir; uygulanana kadar iptal edilebilir. Yalnız hazineye giden payı alabilir; alıcının ve satıcının payını alamaz, bir işlemin sonucuna karar veremez; duraklatma açık işlemlerin kapanmasını engellemez. Sahip bugün tek adrestir; çoklu imzaya geçiş ana ağ listesindedir.' },
       // ArafEscrow.sol:271, :893-916; README.md:46-47
       { q: 'Alıcı 48 saatte ödeme bildirmezse ne olur?', a: 'Taraflardan biri kilidi çözer: satıcı kriptosunu ve teminatını geri alır, alıcı teminatının %2\'sini satıcıya öder. Tier 0\'da teminat olmadığından bu ceza 0\'dır.' },
@@ -140,13 +140,13 @@ const TR = {
       { q: 'Karşılıklı iptal nasıl çalışır?', a: 'İki taraf da kendi işlemiyle onay verir; ikinci onayla iptal yürür. Onay, karşı taraf onaylamadan geri çekilebilir. Ödeme öncesi iptalde ücret yoktur; sonrasında ücret tarafın kendi teminatından kesilir. İptal başarılı işlem sayılmaz, her iki tarafa da varsayılan 20 risk puanı yazar ve ödül ağırlığı kazandırmaz.' },
       // README.md:80, :160; docs/TR/ARCHITECTURE.md:780-802 (kontrat rail/profil bilmez: :797, :1128)
       { q: 'Banka bilgilerim nasıl korunur, kim görür?', a: 'Ödeme bilgileri sunucuda AES-256-GCM ile şifreli saklanır; havale zincir dışında yapılır ve kontrat bunu görmez. Bilgileri yalnız o işlemin tarafları, işlem açıkken (kilitli, ödendi ya da itirazlı), işleme özel ve oturum cüzdanınızla eşleşen kısa ömürlü (varsayılan 15 dakika) bir jetonla görüntüleyebilir. İşlem kilitlenince bir kez anlık görüntü alınır ve işlem sürerken değiştirilemez. Ödeme profili şartı yalnız arayüz ve API düzeyindedir; kontrat bunu bilmez.' },
-      // ArafEscrow.sol:1846-1880; homeContent.js hero.lead; README.md:303
+      // ArafEscrow.sol:1851-1888; homeContent.js hero.lead; README.md:303
       { q: 'Hangi token\'lar kullanılır?', a: 'Arayüz USDT ve USDC için tasarlandı. Desteklenen token\'lar, alış ve satış yönü ile tier başına tutar tavanları kontratta sahip tarafından token bazında ayarlanır.' },
       // docs/TR/ARCHITECTURE.md:1126-1128
       { q: 'Ödeme yöntemlerini kim yönetir?', a: 'Yönetici panelinden bir ödeme yöntemi yalnız açılıp kapatılabilir ve en az biri açık kalır. Kapatma yalnız yeni işleri engeller; açık işlemler etkilenmez. Bu kapı arayüz ve API düzeyindedir, kontrat ödeme yöntemini bilmez.' },
       // README.md:21, :188-191, :289
       { q: 'Gerçek parayla kullanabilir miyim?', a: 'Hayır. Yazılım Base Sepolia testnet içindir ve harici bir güvenlik denetiminden geçmedi. Gerçek fon yatırmayın.' },
-      // README.md:116-117, :159-167; ArafEscrow.sol:541-545, :644, :1766-1769, :1991-2006, :2023-2029
+      // README.md:116-117, :159-167; ArafEscrow.sol:541-545, :644, :1766-1769, :2018-2033, :2050-2056
       { q: 'Cüzdanı nasıl bağlarım, alıcı olmak için ne gerekir?', a: 'Cüzdanla Ethereum ile giriş (SIWE) yapılır; fon hareketi doğrudan cüzdanınızla kontrata imzalanır. Alıcı olmak için cüzdanın kayıtlı olması, kayıttan 2 gün geçmesi ve en az 0,001 ETH bakiye gerekir. Banlı cüzdan yeni emir ya da dolum yapamaz.' },
       // README.md:156; docs/TR/ARCHITECTURE_INCENTIVES.md:56; docs/TR/GAME_THEORY.md:179, :206
       { q: 'Ödüller (Proof of Peace) nedir?', a: 'Hızlı ve temiz kapanan işlemlerden doğan, havuzdan paya göre dağıtılan ödüllerdir. Cashback değildir; sabit bir getiri vaadi de değildir. Tier 0 ve karşılıklı iptal ağırlık kazandırmaz.' },
@@ -258,7 +258,7 @@ const EN = {
       { q: 'Why tiers and bonds?', a: 'Tiers cap order size for new wallets; bonds make bad faith expensive. A clean record lowers the bond by 1%, risk points raise it by 3%.' },
       // ArafEscrow.sol:263-264, :757-758
       { q: 'What are the fees?', a: 'On a successful trade the contract charges {fee}.', aNoFee: 'The fee rate is defined in the contract and fixed when the order is created.' },
-      // ArafEscrow.sol:592, :614, :663, :691 (whenNotPaused only on create/fill), :1837-1893 (setTreasury, executeTreasuryChange, cancelTreasuryChange, _requireWiredTreasury: escrow() match), :1909 setFeeConfig, :1926, :1941, :1978, :2009, :2038, :2051; README.md "Trust boundaries"
+      // ArafEscrow.sol:592, :614, :663, :691 (whenNotPaused only on create/fill), :1841-1920 (setTreasury, executeTreasuryChange, cancelTreasuryChange, _requireWiredTreasury: escrow() match, _requireRewardsBound: rewards() bound), :1936 setFeeConfig, :1953, :1968, :2005, :2036, :2065, :2081; README.md "Trust boundaries"
       { q: 'What can the contract owner do?', a: 'The owner can set fees (at most 20% per side), trade cooldowns, supported tokens and per-token amount caps, the reputation policy and tier thresholds; can change the treasury address for new trades to a contract that reports this escrow as its own (open trades keep theirs, but if that contract is not a real vault, exits that pay the treasury can be blocked on later trades); and can pause new orders and fills. After launch, a treasury change can be applied only after 7 days and can be cancelled until it is applied. The owner can only take what goes to the treasury, cannot take the buyer’s or seller’s share and cannot decide a trade; pausing does not stop open trades from closing. The owner is a single address today; moving to a multisig is on the mainnet checklist.' },
       // ArafEscrow.sol:271, :893-916; README.md:46-47
       { q: 'What if the buyer does not report payment within 48 hours?', a: 'Either party can unwind the lock: the seller gets the crypto and bond back, and the buyer pays 2% of their bond to the seller. On Tier 0 there is no bond, so that penalty is 0.' },
@@ -272,13 +272,13 @@ const EN = {
       { q: 'How does mutual cancel work?', a: 'Each party consents with its own transaction; the second consent executes the cancel. A consent can be withdrawn before the other side confirms. Before payment there is no fee; afterwards each side\'s fee comes out of its own bond. A cancel does not count as a successful trade, writes 20 risk points by default to both sides and earns no reward weight.' },
       // README.md:80, :160; docs/TR/ARCHITECTURE.md:780-802 (contract knows no rail/profile: :797, :1128)
       { q: 'How is my bank info protected and who can see it?', a: 'Payment details are stored on the server with AES-256-GCM encryption; the bank transfer happens off-chain and the contract does not see it. Only the parties of that trade can view the details, only while the trade is open (locked, paid or challenged), with a trade-scoped, short-lived token (15 minutes by default) that matches your session wallet. A snapshot is taken once when the trade locks and cannot change while it runs. The payout-profile requirement exists only in the UI and API; the contract does not know about it.' },
-      // ArafEscrow.sol:1846-1880; homeContent.js hero.lead; README.md:303
+      // ArafEscrow.sol:1851-1888; homeContent.js hero.lead; README.md:303
       { q: 'Which tokens are supported?', a: 'The interface is built for USDT and USDC. Supported tokens, their buy and sell directions and per-tier amount caps are set per token in the contract by the owner.' },
       // docs/TR/ARCHITECTURE.md:1126-1128
       { q: 'Who manages payment methods?', a: 'From the admin panel a payment method can only be switched on or off, and at least one stays on. Switching one off blocks only new activity; open trades are unaffected. This gate lives in the UI and API, not the contract, which knows nothing about payment methods.' },
       // README.md:21, :188-191, :289
       { q: 'Can I use it with real money?', a: 'No. The software is for the Base Sepolia testnet and has not had an external security audit. Do not deposit real funds.' },
-      // README.md:116-117, :159-167; ArafEscrow.sol:541-545, :644, :1766-1769, :1991-2006, :2023-2029
+      // README.md:116-117, :159-167; ArafEscrow.sol:541-545, :644, :1766-1769, :2018-2033, :2050-2056
       { q: 'How do I connect a wallet and what does a buyer need?', a: 'You sign in with your wallet (SIWE) and sign fund-moving actions directly against the contract. To be a buyer the wallet must be registered, at least 2 days old since registration, and hold at least 0.001 ETH. A banned wallet cannot place new orders or fills.' },
       // README.md:156; docs/TR/ARCHITECTURE_INCENTIVES.md:56; docs/TR/GAME_THEORY.md:179, :206
       { q: 'What are the rewards (Proof of Peace)?', a: 'They come from fast, clean trades and are shared pro rata from a pool. They are not cashback and not a fixed return. Tier 0 and mutual cancel earn no weight.' },
