@@ -88,6 +88,10 @@ interface IArafEscrowErrors {
     // [TR] K1-02: setTreasury yalnız bu escrow'a bağlı vault'u kabul eder (vault.escrow() == address(this)).
     // [EN] K1-02: setTreasury only accepts a vault wired to this escrow (vault.escrow() == address(this)).
     error TreasuryEscrowMismatch(address treasury);
+    // [TR] Hazine zaman kilidi: bekleyen hazine önerisi yok. [EN] Treasury timelock: no pending treasury proposal.
+    error NoPendingTreasury();
+    // [TR] Hazine zaman kilidi: bekleme süresi dolmadı (eta). [EN] Treasury timelock: delay not elapsed yet (eta).
+    error TreasuryChangeNotReady(uint256 eta);
     // [TR] K2-07: sıfır treasury/token adresi (eskiden yanıltıcı OwnableInvalidOwner). [EN] K2-07: zero treasury/token address.
     error ZeroAddress();
     // [TR] K3-09: treasury intent çağrısı nedenli revert etti ve hook da başarısız oldu; kök neden intent revert verisidir.
