@@ -350,3 +350,40 @@ values in the two 2026-12-23 sections above, the listed rows match exactly excep
 | `recordTradeOutcomes_perTrade` | 57,404 |
 | `finalizeEpochToken` | 54,483 |
 | `claim` | 120,223 |
+
+## Epoch reward share is automatic (2026-12-24) / Dönemin geliri o döneme
+
+`ArafRevenueVault.onArafRevenue` now also books the reward share into `rewardByEpoch[block.timestamp / 30 days][token]`
+(one extra mapping write per revenue event). `ArafRewards.allocateEpochRewards` (owner-only) is removed;
+`finalizeEpochToken` (permissionless) pulls the epoch's sponsor funding + reward share in one `transferEpochAllocation`.
+The old flow needed two transactions per epoch/token (owner allocate + finalize); the new one needs one.
+/ Vault her gelirde ödül payını ayrıca `rewardByEpoch`'a yazar (gelir başına bir ek mapping yazımı). Owner'ın
+`allocateEpochRewards`'ı kalktı; herkese açık `finalizeEpochToken` dönemin sponsor fonu + ödül payını tek transferle çeker.
+
+Measured with `npm --prefix contracts run gas:baseline`; before = commit `1f61e68` sources with the script's
+`allocateEpochRewards` call wrapped in `measure` (not committed), after = this change.
+
+| Operation | Before | After | Δ gas | Δ % |
+|---|---:|---:|---:|---:|
+| `releaseFunds_t0` | 196,205 | 201,492 | +5,287 | +2.7% |
+| `releaseFunds_t2` | 224,231 | 229,518 | +5,287 | +2.4% |
+| `acceptSettlement` | 279,202 | 284,489 | +5,287 | +1.9% |
+| `autoRelease` | 277,690 | 282,977 | +5,287 | +1.9% |
+| `burnExpired` | 231,885 | 254,272 | +22,387 | +9.7% |
+| `allocateEpochRewards` (removed) | 119,513 | — | -119,513 | — |
+| `finalizeEpochToken` | 54,483 | 124,547 | +70,064 | +128.6% |
+| allocate + finalize per epoch/token | 173,996 | 124,547 | -49,449 | -28.4% |
+
+- +5,287 is a warm-epoch write (slot already non-zero this epoch); `burnExpired` is measured after time jumps and pays
+  the first (zero → non-zero) write of its epoch slot, ≈+22.4k. Every epoch/token pays that once on its first revenue.
+  / +5.287 dönem slotu zaten doluyken; `burnExpired` dönem slotunun ilk yazımını öder (≈+22,4k), her dönem/token bir kez.
+- `finalizeEpochToken` before had nothing to pull (owner had already allocated); now it carries the transfer.
+  / Önceki finalize çekecek şey bulmuyordu (owner önceden tahsis etmişti); şimdi transferi finalize yapar.
+- Other rows: `recordTradeOutcome_single` and `claim` -22 (dispatch order); the rest are identical.
+  / Diğer satırlar aynı; `recordTradeOutcome_single` ve `claim` -22 (dispatch sırası).
+
+| Bytecode (deployed) | Before | After | Δ |
+|---|---:|---:|---:|
+| `ArafRevenueVault` | 6,838 | 7,141 | +303 |
+| `ArafRewards` | 7,230 | 6,836 | -394 |
+| `ArafEscrow` | 23,056 | 23,056 | 0 |
