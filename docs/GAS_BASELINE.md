@@ -389,3 +389,45 @@ Measured with `npm --prefix contracts run gas:baseline`; before = commit `1f61e6
 | `ArafRevenueVault` | 6,838 | 7,141 | +303 |
 | `ArafRewards` | 7,230 | 6,836 | -394 |
 | `ArafEscrow` | 23,056 | 23,056 | 0 |
+
+## Treasury change timelock (2026-12-24) / Hazine değişikliğine 7 gün bekleme
+
+After the first `unpause()` (`launched = true`, never reset) `setTreasury` only proposes (`pendingTreasury`,
+`pendingTreasuryEta = now + 7 days`); `executeTreasuryChange()` applies it after the delay, `cancelTreasuryChange()`
+cancels. Before launch `setTreasury` still applies immediately. No trade path reads the new storage; `unpause()` writes
+`launched` once. / İlk `unpause()` sonrası `setTreasury` yalnız önerir; 7 gün sonra `executeTreasuryChange()` uygular,
+`cancelTreasuryChange()` iptal eder. Açılış öncesi anında. İşlem yolları yeni depolamayı okumaz.
+
+Measured with `npm --prefix contracts run gas:baseline`; before = commit `bc86b7b` sources, after = this change.
+Only rows that changed are listed; all other rows of the 2026-12-24 epoch section above are identical.
+
+| Operation | Before | After | Δ gas |
+|---|---:|---:|---:|
+| `createSellOrder_t0` | 257,460 | 257,526 | +66 |
+| `reportPayment_t0` | 37,866 | 37,910 | +44 |
+| `releaseFunds_t0` | 201,492 | 201,536 | +44 |
+| `createSellOrder_t2` | 278,012 | 278,078 | +66 |
+| `reportPayment_t2` | 37,866 | 37,910 | +44 |
+| `releaseFunds_t2` | 229,518 | 229,562 | +44 |
+| `createBuyOrder_t2` | 263,850 | 263,982 | +132 |
+| `fillBuyOrder_t2` | 301,188 | 301,276 | +88 |
+| `pingTakerForChallenge` | 53,937 | 54,069 | +132 |
+| `challengeTrade` | 36,453 | 36,519 | +66 |
+| `proposeSettlement` | 147,010 | 147,142 | +132 |
+| `acceptSettlement` | 284,489 | 284,577 | +88 |
+| `pingMaker` | 53,976 | 54,108 | +132 |
+| `autoRelease` | 282,977 | 283,021 | +44 |
+| `proposeOrApproveCancel_first` | 36,030 | 36,118 | +88 |
+| `proposeOrApproveCancel_final` | 219,224 | 219,312 | +88 |
+| `expirePaymentWindow` | 183,037 | 183,169 | +132 |
+| `burnExpired` | 254,272 | 254,404 | +132 |
+
+- All deltas are multiples of 22 gas: seven new external selectors shift the function dispatch order; no trade path
+  gained storage reads or writes. / Tüm farklar 22'nin katı: yedi yeni harici seçici dispatch sırasını kaydırır; işlem
+  yollarına depolama okuma/yazma eklenmedi.
+- Unchanged: `fillSellOrder_t0`, `fillSellOrder_t2`, `fillSellOrder_t2_partial`, `recordTradeOutcome_single`,
+  `recordTradeOutcomes_batch10`, `recordTradeOutcomes_perTrade`, `finalizeEpochToken`, `claim`.
+
+| Bytecode (deployed) | Before | After | Δ | EIP-170 headroom |
+|---|---:|---:|---:|---:|
+| `ArafEscrow` | 23,056 | 23,704 | +648 | 872 |
