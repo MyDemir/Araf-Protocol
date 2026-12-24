@@ -97,8 +97,22 @@ async function switchTreasury(env = process.env) {
   const expectedCurrent = addr(env.EXPECTED_CURRENT_TREASURY_ADDRESS, 'EXPECTED_CURRENT_TREASURY_ADDRESS');
   if (ethers.getAddress(current) !== expectedCurrent) throw new Error(`Escrow treasury mismatch. expected=${expectedCurrent} current=${current}`);
 
+  // [TR] Hazine zaman kilidi: escrow açıldıysa (launched) setTreasury yalnız önerir; değişiklik
+  //      TREASURY_CHANGE_DELAY (7 gün) sonra owner'ın executeTreasuryChange çağrısıyla uygulanır.
+  // [EN] Treasury timelock: once launched, setTreasury only proposes; the owner applies it with
+  //      executeTreasuryChange after TREASURY_CHANGE_DELAY (7 days).
+  const launched = await escrow.launched();
   console.warn('WARNING: switching escrow treasury to revenue vault.');
   await (await escrow.setTreasury(vaultAddr)).wait();
+  if (launched) {
+    const pending = ethers.getAddress(await escrow.pendingTreasury());
+    if (pending !== ethers.getAddress(vaultAddr)) throw new Error(`pendingTreasury read-back mismatch. expected=${vaultAddr} got=${pending}`);
+    const eta = await escrow.pendingTreasuryEta();
+    if (eta === 0n) throw new Error('pendingTreasuryEta read-back is zero');
+    console.log(`OK   escrow.pendingTreasury() == vault (${pending}), eta=${eta} (${new Date(Number(eta) * 1000).toISOString()})`);
+    console.warn('WARNING: escrow launched; treasury NOT changed yet. 7 gün sonra (eta sonrası) owner/multisig: escrow.executeTreasuryChange() / after the eta the owner must call executeTreasuryChange().');
+    return;
+  }
   // [TR] Geri-okuma (K4-20e): tx başarılı görünse de treasury gerçekten vault olmalı.
   // [EN] Read-back: after setTreasury, escrow.treasury() must equal the vault.
   const after = ethers.getAddress(await escrow.treasury());

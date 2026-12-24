@@ -223,4 +223,57 @@ describe('deploy.js + deployRewards.js end-to-end (hardhat)', function () {
     await (await escrow.connect(deployer).unpause()).wait();
     expect(await escrow.paused()).to.equal(false);
   });
+
+  // [TR] Hazine zaman kilidi: açılmış (launched) escrow'da switch-treasury yalnız önerir, pendingTreasury == vault ve
+  //      eta'yı doğrular, executeTreasuryChange uyarısını yazar; hazine 7 gün sonra execute ile değişir.
+  // [EN] Treasury timelock: on a launched escrow switch-treasury only proposes, verifies pendingTreasury == vault and
+  //      the eta, prints the executeTreasuryChange warning; the treasury changes via execute after 7 days.
+  it('switch-treasury on a launched escrow only proposes (pending + eta) and warns to executeTreasuryChange after 7 days', async function () {
+    const [deployer, treasury] = signers;
+    process.env.TREASURY_ADDRESS = treasury.address;
+    process.env.FINAL_OWNER_ADDRESS = deployer.address;
+    const { manifest: escrowManifest } = await deployScript.main();
+    const { manifest } = await rewardsScript.main(rewardsEnv(escrowManifest));
+    const escrow = await ethers.getContractAt('ArafEscrow', manifest.escrow);
+    // [TR] Önce geçici bir bağlı vault ile açılış. [EN] Launch first with an interim wired vault.
+    const interim = await (await ethers.getContractFactory('ArafRevenueVault')).deploy(
+      manifest.escrow, treasury.address, deployer.address
+    );
+    const interimAddr = await interim.getAddress();
+    await (await escrow.connect(deployer).setTreasury(interimAddr)).wait();
+    await (await escrow.connect(deployer).unpause()).wait();
+    expect(await escrow.launched()).to.equal(true);
+
+    const warnings = [];
+    const logs = [];
+    const origWarn = console.warn;
+    const origLog = console.log;
+    console.warn = (...a) => { warnings.push(a.join(' ')); };
+    console.log = (...a) => { logs.push(a.join(' ')); };
+    try {
+      await rewardsOps.switchTreasury({
+        CONFIRM_TREASURY_SWITCH: 'true',
+        ARAF_ESCROW_ADDRESS: manifest.escrow,
+        ARAF_REVENUE_VAULT_ADDRESS: manifest.vault,
+        ARAF_REWARDS_ADDRESS: manifest.rewards,
+        USDT_ADDRESS: manifest.usdt,
+        USDC_ADDRESS: manifest.usdc,
+        EXPECTED_CURRENT_TREASURY_ADDRESS: interimAddr,
+      });
+    } finally {
+      console.warn = origWarn;
+      console.log = origLog;
+    }
+    expect(await escrow.treasury()).to.equal(interimAddr);
+    expect(await escrow.pendingTreasury()).to.equal(manifest.vault);
+    const eta = await escrow.pendingTreasuryEta();
+    expect(eta).to.be.gt(0n);
+    expect(logs.some((l) => l.includes(`escrow.pendingTreasury() == vault (${manifest.vault}), eta=${eta}`))).to.equal(true);
+    expect(logs.some((l) => /escrow\.treasury\(\) == vault/.test(l))).to.equal(false);
+    expect(warnings.some((w) => /executeTreasuryChange/.test(w))).to.equal(true);
+
+    await ethers.provider.send('evm_increaseTime', [Number(await escrow.TREASURY_CHANGE_DELAY())]);
+    await (await escrow.connect(deployer).executeTreasuryChange()).wait();
+    expect(await escrow.treasury()).to.equal(manifest.vault);
+  });
 });
