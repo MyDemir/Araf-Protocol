@@ -1914,7 +1914,11 @@ contract ArafEscrow is IArafEscrowErrors, ReentrancyGuard, Ownable, Pausable {
      */
     function _requireRewardsBound(address _treasury) internal view {
         (bool ok, bytes memory ret) = _treasury.staticcall(abi.encodeWithSignature("rewards()"));
-        if (!ok || ret.length < 32 || abi.decode(ret, (bytes32)) == bytes32(0)) {
+        if (!ok || ret.length < 32) revert TreasuryRewardsNotBound(_treasury);
+        // ABI kuralı: address dönüşünün üst 96 biti sıfır olmalı; alt 20 bayt sıfır adres olamaz.
+        // ABI rule: upper 96 bits of an address return must be zero; low 20 bytes must not be zero.
+        uint256 w = uint256(abi.decode(ret, (bytes32)));
+        if (w >> 160 != 0 || address(uint160(w)) == address(0)) {
             revert TreasuryRewardsNotBound(_treasury);
         }
     }

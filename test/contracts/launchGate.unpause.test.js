@@ -205,5 +205,52 @@ describe("Açılış şartı: paused doğum ve unpause hazine kontrolü", functi
       await escrow.setTreasury(await fake.getAddress());
       await expect(escrow.unpause()).to.emit(escrow, "Unpaused");
     });
+
+    // [TR] rewards() dönüşü ABI kuralıyla okunur: üst 96 bit kirliyse ya da alt 20 bayt sıfırsa bağlı sayılmaz.
+    //      Eski "kelime != 0" kontrolü bu iki kelimeyi kabul ederdi.
+    // [EN] The rewards() return is read under the ABI rule: dirty upper 96 bits or zero low 20 bytes are not bound.
+    //      The old "word != 0" check would have accepted both words.
+    const DIRTY_HIGH_ZERO_LOW = "0x" + "ff".repeat(12) + "00".repeat(20);
+    const DIRTY_HIGH_NONZERO_LOW = "0x" + "00".repeat(11) + "01" + "00".repeat(18) + "be" + "ef";
+    const CLEAN_NONZERO = "0x" + "00".repeat(30) + "be" + "ef";
+
+    async function deployRaw(escrow, word) {
+      const F = await ethers.getContractFactory("MockFakeTreasuryRawRewards");
+      return F.deploy(await escrow.getAddress(), word);
+    }
+
+    it("(i) rewards() üst bitleri kirli, alt 20 baytı sıfır dönen hazine reddedilir (unpause, öneri)", async function () {
+      const { owner, escrow, vault } = await loadFixture(fixture);
+      const raw = await deployRaw(escrow, DIRTY_HIGH_ZERO_LOW);
+      const rawAddr = await raw.getAddress();
+      await escrow.setTreasury(rawAddr); // açılış öncesi kabul edilir
+      await expect(escrow.unpause())
+        .to.be.revertedWithCustomError(escrow, "TreasuryRewardsNotBound")
+        .withArgs(rawAddr);
+      expect(await escrow.paused()).to.equal(true);
+
+      await escrow.setTreasury(await vault.getAddress());
+      await bindMockRewards(vault, owner);
+      await escrow.unpause();
+      await expect(escrow.setTreasury(rawAddr))
+        .to.be.revertedWithCustomError(escrow, "TreasuryRewardsNotBound")
+        .withArgs(rawAddr);
+    });
+
+    it("(j) rewards() üst bitleri kirli, alt 20 baytı sıfır olmayan hazine de reddedilir; temiz kelime kabul edilir", async function () {
+      const { escrow } = await loadFixture(fixture);
+      const raw = await deployRaw(escrow, DIRTY_HIGH_NONZERO_LOW);
+      const rawAddr = await raw.getAddress();
+      await escrow.setTreasury(rawAddr);
+      await expect(escrow.unpause())
+        .to.be.revertedWithCustomError(escrow, "TreasuryRewardsNotBound")
+        .withArgs(rawAddr);
+      expect(await escrow.paused()).to.equal(true);
+
+      // Aynı hazine temiz (ABI kuralına uyan) sıfır olmayan adres döndürünce açılış geçer.
+      await raw.setRawRewardsWord(CLEAN_NONZERO);
+      await expect(escrow.unpause()).to.emit(escrow, "Unpaused");
+      expect(await escrow.launched()).to.equal(true);
+    });
   });
 });

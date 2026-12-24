@@ -36,3 +36,27 @@ contract MockRevenueIntentReverterBound is MockRevenueIntentReverter {
         return MOCK_BOUND_REWARDS;
     }
 }
+
+// [TR] Yalnız test: rewards() ham 32 baytlık bir kelime döndürür (ABI kuralı dışı değerler dahil: üst 96 bit kirli,
+// alt 20 bayt sıfır vb.). Escrow'un rewards() dönüşünü ABI kuralıyla okuduğunu göstermek için kullanılır.
+// [EN] Test only: rewards() returns a raw 32-byte word (including non-ABI-conformant values: dirty upper 96 bits,
+// zero low 20 bytes, etc.). Used to show the escrow reads the rewards() return under the ABI rule.
+contract MockFakeTreasuryRawRewards is MockFakeTreasury {
+    bytes32 public rawRewardsWord;
+
+    constructor(address _escrow, bytes32 _word) MockFakeTreasury(_escrow) {
+        rawRewardsWord = _word;
+    }
+
+    function setRawRewardsWord(bytes32 _word) external {
+        rawRewardsWord = _word;
+    }
+
+    function rewards() external view returns (address) {
+        bytes32 word = rawRewardsWord;
+        assembly {
+            mstore(0x00, word)
+            return(0x00, 0x20)
+        }
+    }
+}
