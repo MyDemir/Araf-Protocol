@@ -111,7 +111,6 @@ contract ArafRewards is Ownable, ReentrancyGuard, Pausable {
     mapping(uint256 => mapping(address => uint256)) public epochRewardPool;
     mapping(uint256 => mapping(address => uint256)) public epochClaimedAmount;
     mapping(uint256 => mapping(address => uint256)) public epochClaimedWeight;
-    mapping(uint256 => mapping(address => bool)) public epochTokenAllocated;
     mapping(uint256 => mapping(address => bool)) public epochTokenFinalized;
     mapping(uint256 => mapping(address => bool)) public epochDustSwept;
 
@@ -220,24 +219,6 @@ contract ArafRewards is Ownable, ReentrancyGuard, Pausable {
     }
 
     /**
-     * @notice Epoch havuzuna reward reserve'den tahsis ekler.
-     * @dev    Fon kaynağı revenueVault'tur; owner yalnız allocation tetikler.
-     */
-    function allocateEpochRewards(uint256 epoch, address token, uint256 amount)
-        external
-        onlyOwner
-        nonReentrant
-        whenNotPaused
-    {
-        if (amount == 0) revert ZeroAmount();
-        if (epochTokenFinalized[epoch][token]) revert EpochTokenFinalized();
-        revenueVault.transferEpochAllocation(epoch, token, amount);
-        epochRewardPool[epoch][token] += amount;
-        epochTokenAllocated[epoch][token] = true;
-        emit EpochRewardAllocated(epoch, token, amount);
-    }
-
-    /**
      * @notice Pause edilemez: owner claim penceresini durdurup ödülü süpürme yoluna itemez.
      * @notice Not pausable: the owner cannot freeze the claim window to push rewards into a sweep.
      */
@@ -266,19 +247,23 @@ contract ArafRewards is Ownable, ReentrancyGuard, Pausable {
 
     /**
      * @notice Kayıt penceresi kapandıktan sonra herkes finalize edebilir; owner claim'i geciktiremez.
-     *         O epoch'a hedeflenmiş sponsor fonları da bu anda havuza çekilir, böylece kasada unutulmaz.
+     *         O dönemde gelen gelirin ödül payı (vault.rewardByEpoch) ve o döneme hedeflenmiş sponsor fonu bu anda
+     *         tamamen havuza çekilir. Owner'ın dağıtımda seçimi yoktur: miktarı ve dönemi kontrat belirler.
      * @notice Anyone can finalize once the recording window has closed; the owner cannot delay claims.
-     *         Sponsor funding targeted at the epoch is pulled into the pool so it is never stranded.
+     *         The reward share of revenue that arrived in the epoch (vault.rewardByEpoch) and sponsor funding
+     *         targeted at it are pulled into the pool in full. The owner has no say: the contract fixes amount and epoch.
+     * @dev    Ağırlığı 0 olan dönemin havuzu sweepEpochDust ile içinde bulunulan döneme devreder.
+     *         A zero-weight epoch's pool rolls into the current epoch via sweepEpochDust.
      */
     function finalizeEpochToken(uint256 epoch, address token) external nonReentrant {
         if (epochTokenFinalized[epoch][token]) revert EpochTokenAlreadyFinalized();
         if (block.timestamp < _recordingDeadline(epoch)) revert RecordingWindowOpen();
 
-        uint256 external_ = revenueVault.externalFundingByEpoch(epoch, token);
-        if (external_ > 0) {
-            revenueVault.transferEpochAllocation(epoch, token, external_);
-            epochRewardPool[epoch][token] += external_;
-            emit EpochRewardAllocated(epoch, token, external_);
+        uint256 amount = revenueVault.externalFundingByEpoch(epoch, token) + revenueVault.rewardByEpoch(epoch, token);
+        if (amount > 0) {
+            revenueVault.transferEpochAllocation(epoch, token, amount);
+            epochRewardPool[epoch][token] += amount;
+            emit EpochRewardAllocated(epoch, token, amount);
         }
 
         epochTokenFinalized[epoch][token] = true;
